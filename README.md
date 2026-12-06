@@ -64,4 +64,5 @@ bun run test        # typecheck, format check, tests
 
 ## License
 
-AGPL-3.0-only
+[AGPL-3.0](LICENSE). A modified lens-plan that you distribute, or run for others over a network, must share its
+source under the same license.
