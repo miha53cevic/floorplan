@@ -1,0 +1,246 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Decision } from '../src/shared/types.ts';
+import {
+  $,
+  $$,
+  click,
+  fromSdk,
+  key,
+  must,
+  openPage,
+  startPlanner,
+  state,
+  stopPlanner,
+  text,
+  type,
+  until,
+  type Planner,
+} from './fixtures/page.ts';
+
+const STORAGE: Decision = {
+  id: 'storage',
+  title: 'Where do plans live?',
+  kind: 'choice',
+  options: [
+    { value: 'lens', label: '.lens/plans/' },
+    { value: 'docs', label: 'docs/plans/' },
+  ],
+};
+const ORDER: Decision = {
+  id: 'order',
+  title: 'In what order?',
+  kind: 'choice',
+  options: [
+    { value: 'all', label: 'All at once' },
+    { value: 'steps', label: 'In steps' },
+  ],
+};
+
+let planner: Planner;
+const settings = () => JSON.parse(readFileSync(join(planner.home, 'settings.json'), 'utf8')) as Record<string, unknown>;
+const call = (path: string, method = 'POST', body?: unknown) =>
+  fetch(`${planner.url}/api/plans/sample${path}`, {
+    method,
+    headers: { 'x-planner': '1', 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+const agent = () => must('[data-part=status]').dataset.agent;
+
+beforeAll(async () => {
+  planner = await startPlanner();
+  await openPage(planner, '?plan=sample');
+  await until(() => $('[data-part=frame]'));
+});
+afterAll(() => stopPlanner(planner));
+
+describe('the shell, as lens lays it out', () => {
+  test('no sidebar; the rail opens on Chat; the page arrives in lens’s default theme', () => {
+    expect($('[data-part=nav]')).toBeNull();
+    expect(must('[data-part=rail]').dataset.tab).toBe('chat');
+    expect(document.documentElement.dataset.appearance).toBe('dark');
+    expect(document.documentElement.style.getPropertyValue('--code-bg')).toBe('#23262E');
+    expect(existsSync(join(planner.home, 'settings.json'))).toBe(false);
+  });
+
+  test('the theme menu has lens’s four themes and no System', () => {
+    expect($$('[id^=theme-]:not(#theme-btn)').map((item) => item.id)).toEqual([
+      'theme-andromeda-italic',
+      'theme-github-dark',
+      'theme-github-light',
+      'theme-monokai',
+    ]);
+  });
+});
+
+describe('defaults are not answers', () => {
+  test('a pre-picked option shows as the recommendation, not an answer, and sends nothing', async () => {
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
+    await click('#rail-tab-decisions');
+    await until(() => $$('[data-part=decision]').length === 2, 'the decisions');
+    const [storage] = $$('[data-part=decision]');
+    expect(storage!.dataset.answered).toBe('false');
+    expect(storage!.querySelector('[data-value=lens]')!.textContent).toContain('recommended');
+    expect(text('#rail-tab-decisions')).toContain('2');
+    expect((must('[data-part=send]') as HTMLButtonElement).disabled).toBe(true);
+    await until(() => state(planner).defaults.storage === 'lens', 'the defaults saved');
+    expect(state(planner).answers).toEqual({});
+  });
+
+  test('only the decision the reader changed becomes an answer', async () => {
+    await fromSdk({ type: 'answers', answers: { storage: 'docs', order: 'all' }, changed: ['storage'] });
+    await until(() => state(planner).answers.storage === 'docs', 'the answer saved');
+    expect(state(planner).answers).toEqual({ storage: 'docs' });
+    expect($$('[data-part=decision]')[1]!.dataset.answered).toBe('false');
+  });
+
+  test('a pick in the rail is saved and goes to the plan', async () => {
+    await click(must('[data-decision-id=order] input'));
+    await until(() => state(planner).answers.order !== undefined, 'the rail answer');
+    expect($$('[data-part=decision]').every((row) => row.dataset.answered === 'true')).toBe(true);
+    expect(text('[data-part=send]')).toBe('Send 2 answers');
+  });
+});
+
+describe('comments and the message box', () => {
+  test('a pick in the plan opens its box in Chat; Enter adds, Shift+Enter does not', async () => {
+    await fromSdk({ type: 'pick', target: { selector: '#goal', label: 'Goal', quote: null } });
+    expect(must('[data-part=rail]').dataset.tab).toBe('chat');
+    await type('[name=pick-text]', 'Why?');
+    await key('[name=pick-text]', 'Enter', { shiftKey: true });
+    expect(state(planner).queue).toEqual([]);
+    await key('[name=pick-text]', 'Enter');
+    await until(() => state(planner).queue.length === 1, 'the comment');
+  });
+
+  test('Enter sends feedback and shows Chat; with nobody listening it says so', async () => {
+    expect(text('[data-part=message-hint]')).toContain('Enter sends');
+    await type('[name=message]', 'Close.');
+    await key('[name=message]', 'Enter', { shiftKey: true });
+    expect(state(planner).outbox).toEqual([]);
+    await key('[name=message]', 'Enter');
+    await until(() => state(planner).outbox.length === 1, 'the send');
+    expect(state(planner).outbox[0]).toMatchObject({ kind: 'feedback', message: 'Close.' });
+    await until(() => must('[data-part=rail]').dataset.tab === 'chat', 'the chat');
+    await until(() => text('[data-part=agent]').includes('Sent, but no agent is listening'), 'the notice');
+    expect(must('[data-part=agent]').dataset.state).toBe('none');
+    // what it carried shows in the chat
+    expect(text('[data-part=user-send]')).toContain('Close.');
+  });
+});
+
+describe('what changed since the previous revision', () => {
+  test('the top bar counts the changes and steps through them, wrapping at both ends', async () => {
+    expect($('[data-part=changes]')).toBeNull();
+    await fromSdk({ type: 'changes', count: 3 });
+    expect(text('[data-part=changes-count]')).toBe('3 changed');
+    await click('[data-part=changes-next]');
+    expect(text('[data-part=changes-count]')).toBe('1 of 3 changed');
+    await click('[data-part=changes-prev]');
+    expect(text('[data-part=changes-count]')).toBe('3 of 3 changed');
+    await click('[data-part=changes-next]');
+    expect(text('[data-part=changes-count]')).toBe('1 of 3 changed');
+    await click('[data-part=changes-count]');
+    expect(text('[data-part=changes-count]')).toBe('1 of 3 changed');
+  });
+
+  test('nothing changed: no stepper', async () => {
+    await fromSdk({ type: 'changes', count: 0 });
+    expect($('[data-part=changes]')).toBeNull();
+  });
+});
+
+describe('what the agent is doing', () => {
+  test('once listen takes the send, the agent is working, not gone', async () => {
+    const taken = await fetch(`${planner.url}/api/plans/sample/listen`);
+    expect(taken.status).toBe(200);
+    await until(() => agent() === 'working', 'the working state');
+    expect(must('[data-part=agent]').dataset.state).toBe('working');
+    expect(text('[data-part=agent]')).toMatch(/agent working · \d+s/);
+  });
+
+  test('a reply ends the working state; on another tab it marks Chat, in a hidden tab the title', async () => {
+    await click('#rail-tab-decisions');
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    expect((await call('/reply', 'POST', { text: 'Updated.' })).status).toBe(200);
+    await until(() => $('[data-part=chat-unseen]'), 'the Chat mark');
+    expect(document.title).toBe('● sample · lens.plan');
+    expect(agent()).toBe('none');
+
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await until(() => document.title === 'sample · lens.plan', 'the title cleared');
+    await click('#rail-tab-chat');
+    expect($('[data-part=chat-unseen]')).toBeNull();
+    expect(text('[data-part=agent-reply]')).toContain('Updated.');
+  });
+});
+
+describe('Build it and End plan ask first', () => {
+  test('Build it opens a confirm; Cancel sends nothing; confirming builds', async () => {
+    await click('[data-part=build]');
+    await until(() => $('[data-part=confirm][data-kind=build]'), 'the confirm');
+    await click('[data-part=confirm-cancel]');
+    await until(() => !$('[data-part=confirm][data-kind]'), 'the confirm closed');
+    expect(state(planner).outbox).toEqual([]);
+    await click('[data-part=build]');
+    await click(await until(() => $('[data-part=confirm-ok]')));
+    await until(() => state(planner).outbox.length === 1, 'the build');
+    expect(state(planner).outbox[0]!.kind).toBe('build');
+  });
+
+  test('End plan is in the ⋯ menu, confirms in red, and leaves the Ended view', async () => {
+    await click('#end-plan');
+    const ok = await until(() => $('[data-part=confirm][data-kind=end] [data-part=confirm-ok]'));
+    expect(ok.dataset.variant).toBe('danger');
+    await click(ok);
+    await until(() => state(planner).status === 'ended', 'the end');
+    await until(() => $('[data-part=ended]'), 'the Ended view');
+    expect(text('[data-part=ended]')).toContain('lens-plan open sample');
+    expect((must('[data-part=build]') as HTMLButtonElement).disabled).toBe(true);
+    await click('[data-part=show-ended]');
+    await until(() => $('[data-part=frame]'), 'the plan again');
+  });
+});
+
+describe('the rail and the theme, saved per machine', () => {
+  test('the rail closes and opens, and that is saved; closed, it shows the queued count', async () => {
+    writeFileSync(
+      join(planner.root, '.lens-plan/sample/state.json'),
+      JSON.stringify({ ...state(planner), status: 'open' }),
+    );
+    await call('/comments', 'POST', { target: { selector: '#goal', label: 'Goal', quote: null }, text: 'More?' });
+    await click('[data-part=rail-toggle]');
+    await until(() => !$('[data-part=rail]'), 'the rail closed');
+    await until(() => settings().railOpen === false, 'the setting saved');
+    expect(await until(() => $('[data-part=rail-badge]')?.textContent)).toBe('1');
+    await click('[data-part=rail-toggle]');
+    await until(() => $('[data-part=rail]'), 'the rail open');
+  });
+
+  test('a theme pick paints the page and is saved', async () => {
+    await click(must('#theme-github-light'));
+    await until(() => settings().theme === 'github-light', 'the theme saved');
+    expect(document.documentElement.dataset.appearance).toBe('light');
+    expect(document.documentElement.style.getPropertyValue('--code-bg')).toBe('#fff');
+  });
+
+  test('the server hands the saved settings to a new page; old fields are dropped', async () => {
+    const html = await (await fetch(`${planner.url}/`)).text();
+    expect(html).toContain('"theme":"github-light"');
+    expect(html).not.toContain('navOpen');
+  });
+});
+
+describe('the plan menu', () => {
+  test('lists the other plans, finished ones under Done, and opens one', async () => {
+    writeFileSync(join(planner.root, '.lens-plan/other.html'), '<html><body><main>other</main></body></html>');
+    await until(() => $('#plan-other'), 'the other plan');
+    expect(must('[role=group][aria-label=Plans]').textContent).toContain('other');
+    await click('#plan-other');
+    await until(() => $('[data-part=frame]')?.getAttribute('src') === '/plan/other.html?rev=1', 'the other plan');
+    expect(location.search).toBe('?plan=other');
+    expect(document.title).toBe('other · lens.plan');
+  });
+});

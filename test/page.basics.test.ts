@@ -1,0 +1,87 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { reply } from '../src/cli/store.ts';
+import type { Decision } from '../src/shared/types.ts';
+import {
+  $,
+  $$,
+  click,
+  fromSdk,
+  must,
+  openPage,
+  startPlanner,
+  state,
+  stopPlanner,
+  text,
+  type,
+  until,
+  type Planner,
+} from './fixtures/page.ts';
+
+const STORAGE: Decision = {
+  id: 'storage',
+  title: 'Where do plans live?',
+  kind: 'choice',
+  options: [
+    { value: 'lens', label: '.lens/plans/' },
+    { value: 'docs', label: 'docs/plans/' },
+  ],
+};
+
+let planner: Planner;
+beforeAll(async () => {
+  planner = await startPlanner();
+  await openPage(planner, '?plan=sample');
+});
+afterAll(() => stopPlanner(planner));
+
+describe('the planner page', () => {
+  test('frames the plan at its revision, names it in the top bar and the tab', async () => {
+    const frame = await until(() => $('[data-part=frame]'));
+    expect(frame.getAttribute('src')).toBe('/plan/sample.html?rev=1');
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    expect(text('#plan-menu')).toContain('sample');
+    expect(document.title).toBe('sample · lens.plan');
+    expect(must('[data-part=status]').dataset.agent).toBe('none');
+  });
+
+  test('lists the plan’s decisions once its SDK is ready', async () => {
+    await fromSdk({ type: 'ready', decisions: [STORAGE], answers: { storage: 'lens' } });
+    await click('#rail-tab-decisions');
+    await until(() => $$('[data-part=decision]').length === 1, 'the decision');
+    expect(text('[data-part=decision]')).toContain('Where do plans live?');
+  });
+
+  test('an answer picked in the plan shows in the rail and is saved', async () => {
+    await fromSdk({ type: 'answers', answers: { storage: 'docs' }, changed: ['storage'] });
+    await until(() => text('[data-part=decision]').includes('docs/plans/'), 'the answer');
+    await until(() => state(planner).answers.storage === 'docs', 'the answer saved');
+  });
+
+  test('a pick opens the comment box; a comment is queued and can be removed', async () => {
+    await fromSdk({ type: 'pick', target: { selector: '#goal > p', label: 'Goal › Make it faster.', quote: null } });
+    expect(text('[data-part=composer]')).toContain('Goal › Make it faster.');
+    await type('[name=pick-text]', 'By how much?');
+    await click('[data-part=add-comment]');
+    await until(() => $$('[data-part=queued-comment]').length === 1, 'the queued comment');
+    expect(state(planner).queue.map((comment) => comment.text)).toEqual(['By how much?']);
+
+    await click(must('[data-part=queued-comment] [data-part=remove-comment]'));
+    await until(() => $$('[data-part=queued-comment]').length === 0, 'the comment removed');
+    expect(state(planner).queue).toEqual([]);
+  });
+
+  test('Send feedback sends the message and shows it in the conversation', async () => {
+    await type('[name=message]', 'Looks close.');
+    await click('[data-part=send]');
+    await until(() => state(planner).outbox.length === 1, 'the send');
+    expect(state(planner).outbox[0]).toMatchObject({ kind: 'feedback', message: 'Looks close.' });
+    // after a send, the rail shows the chat
+    await until(() => $$('[data-part=user-send]').length === 1, 'the conversation');
+    expect((must('[name=message]') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  test('the agent’s reply shows without a reload', async () => {
+    reply(planner.root, 'sample', 'Added numbers.');
+    await until(() => text('[data-part=agent-reply]').includes('Added numbers.'), 'the reply');
+  });
+});

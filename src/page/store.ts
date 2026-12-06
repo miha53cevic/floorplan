@@ -1,0 +1,71 @@
+// The page's one state, read with `usePlanner(selector)`. Changed only by actions.ts.
+import { create } from 'zustand';
+import { DEFAULT_SETTINGS, type Settings } from '../shared/settings.ts';
+import type { Answers, Decision, PlanSummary, PlanView, Target } from '../shared/types.ts';
+
+export type Pick = { target: Target; text: string };
+export type RailTab = 'chat' | 'decisions';
+
+export type PageState = {
+  /** Every plan in the repository, for the plan menu */
+  plans: PlanSummary[];
+  /** The open plan's name: one tab is one plan */
+  name: string | null;
+  view: PlanView | null;
+  /** The open plan's decisions, as its SDK read them (the stored ones until it has) */
+  decisions: Decision[];
+  /** The reader's answers: a decision is answered only once they pick */
+  answers: Answers;
+  /** What the plan pre-picks: its recommendation */
+  defaults: Answers;
+  commenting: boolean;
+  pick: Pick | null;
+  message: string;
+  /** A send is on its way: the send buttons wait */
+  busy: boolean;
+  /** What the last request to the server failed with; null when it went through */
+  error: string | null;
+  /** The server stopped answering */
+  gone: boolean;
+  settings: Settings;
+  /** The confirm dialog that's open */
+  confirm: 'build' | 'end' | null;
+  /** The queued comment being rewritten, and its text so far */
+  editing: { id: string; text: string } | null;
+  railTab: RailTab;
+  /** The agent replied while Chat wasn't the tab in front */
+  chatUnseen: boolean;
+  /** The agent replied while this browser tab wasn't in front: the tab's title is marked */
+  tabUnseen: boolean;
+  /**
+   * What the plan's frame marked as changed since the previous revision, and which of them the
+   * reader stepped to (-1: none yet). Null until the frame says; comes again with every load.
+   */
+  changes: { count: number; at: number } | null;
+};
+
+export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState => ({
+  plans: [],
+  name: null,
+  view: null,
+  decisions: [],
+  answers: {},
+  defaults: {},
+  commenting: true,
+  pick: null,
+  message: '',
+  busy: false,
+  error: null,
+  gone: false,
+  settings,
+  confirm: null,
+  editing: null,
+  railTab: 'chat',
+  chatUnseen: false,
+  tabUnseen: false,
+  changes: null,
+});
+
+export const usePlanner = create<PageState>(() => initialState());
+export const getState = usePlanner.getState;
+export const update = usePlanner.setState;

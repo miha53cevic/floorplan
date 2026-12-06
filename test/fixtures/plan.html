@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sample</title>
+    <link rel="stylesheet" href="planner.css" />
+  </head>
+  <body>
+    <main>
+      <section id="goal">
+        <h2>Goal</h2>
+        <p>Make the thing faster.</p>
+      </section>
+      <section id="decide">
+        <fieldset data-decision="storage">
+          <legend>Where do plans live?</legend>
+          <label
+            ><input type="radio" name="storage" value="lens" checked /><span
+              >.lens/plans/ <span class="recommended">recommended</span><small>Ignored by git.</small></span
+            ></label
+          >
+          <label><input type="radio" name="storage" value="docs" /><span>docs/plans/</span></label>
+        </fieldset>
+      </section>
+    </main>
+  </body>
+</html>

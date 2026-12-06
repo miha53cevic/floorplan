@@ -1,0 +1,237 @@
+/*
+ * Plain element styles for plans that link `planner.css`: enough that a plan written as ordinary
+ * HTML reads like lens. A plan adds its own <style> for anything more.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+/* nothing here reaches inside .app-mock: a mock of the project's UI brings its own styles */
+@scope (:root) to (.app-mock) {
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: var(--text-base) / 1.55 var(--font-sans);
+    padding: var(--space-8) var(--space-4);
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    display: grid;
+    gap: var(--space-8);
+    min-width: 0;
+  }
+  section {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  h1 {
+    font-size: var(--text-2xl);
+    line-height: 1.2;
+    margin: 0;
+  }
+  h2 {
+    font-size: var(--text-xl);
+    margin: 0;
+  }
+  h3 {
+    font-size: var(--text-lg);
+    margin: 0;
+  }
+  p {
+    margin: 0;
+  }
+  a {
+    color: var(--accent);
+  }
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  code {
+    background: var(--surface-2);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-xs);
+    overflow-wrap: anywhere;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    overflow-x: auto;
+    line-height: 1.6;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-md);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  th,
+  td {
+    text-align: left;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  th {
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .eyebrow {
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: var(--space-5);
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    align-content: start;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: var(--space-3);
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  /* a callout: `--tone` is its color (good, risk, bad) */
+  .note {
+    --tone: var(--muted);
+    border-left: 3px solid var(--tone);
+    padding: var(--space-2) var(--space-3);
+    background: color-mix(in oklab, var(--tone) var(--tint), transparent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .note.good {
+    --tone: var(--add);
+  }
+  .note.risk {
+    --tone: var(--risk);
+  }
+  .note.bad {
+    --tone: var(--del);
+  }
+
+  /* decisions: a fieldset with data-decision, its options as labels */
+  fieldset[data-decision] {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  fieldset[data-decision] legend {
+    font-weight: 600;
+    font-size: var(--text-lg);
+    padding: 0;
+    margin-bottom: var(--space-1);
+  }
+  fieldset[data-decision] label {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+    min-width: 0;
+  }
+  fieldset[data-decision] label:hover {
+    background: var(--hover-bg);
+  }
+  fieldset[data-decision] label:has(input:checked) {
+    background: var(--selected-bg);
+    border-color: var(--selected-ring);
+  }
+  fieldset[data-decision] input {
+    margin-top: var(--space-1);
+    accent-color: var(--accent);
+    flex: none;
+  }
+  /* a visual option: the picture is the option, so the label is a card to click */
+  fieldset[data-decision] label:has(> figure) {
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  fieldset[data-decision] label:has(> figure):has(input:checked) {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  fieldset[data-decision] label:has(> figure) > input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  fieldset[data-decision] label:has(> figure) > figure {
+    margin: 0;
+    min-width: 0;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  fieldset[data-decision] label:has(> figure):has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  fieldset[data-decision] small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  fieldset[data-decision] textarea {
+    width: 100%;
+    min-height: 72px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    padding: var(--space-2) var(--space-3);
+    font: inherit;
+    resize: vertical;
+  }
+  .recommended {
+    color: var(--add);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    margin-left: var(--space-1);
+  }
+}

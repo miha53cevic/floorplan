@@ -1,0 +1,42 @@
+{
+  "name": "lens-plan",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Plan with your agent in the browser: it writes an HTML plan, you answer its decisions and comment on it, and nothing gets built until you press Build it",
+  "type": "module",
+  "bin": {
+    "lens-plan": "src/cli/cli.ts"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "scripts": {
+    "planner": "bun src/cli/cli.ts",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.page.json",
+    "format": "prettier --write src test scripts",
+    "format:check": "prettier --check src test scripts",
+    "test": "bun run typecheck && bun run format:check && bun test --isolate test/",
+    "install-local": "bun scripts/link.ts install",
+    "uninstall-local": "bun scripts/link.ts uninstall"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@testing-library/dom": "^10.4.2",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "bun-plugin-tailwind": "0.1.2",
+    "clsx": "^2.1.1",
+    "lucide-react": "1.48.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^4.3.3",
+    "zustand": "^5.0.15"
+  }
+}

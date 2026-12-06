@@ -1,0 +1,346 @@
+// Runs inside the plan's frame (sandboxed, no same origin), injected by the server. It reads the
+// plan's decisions, lets the reader pick what to comment on, and marks what changed since the
+// previous revision. It talks only to the planner page, by postMessage, and only when framed: a
+// plan opened on its own is left alone.
+import { changedBlocks, collapse, type Block } from '../shared/blocks.ts';
+import { applyTheme } from '../shared/theme.ts';
+import type { Answers, Decision, FromSdk, Target, ToSdk } from '../shared/types.ts';
+
+const PREFIX = '__lp';
+
+/**
+ * A plan on planner.css wears the reader's theme, as the planner does. One that brings its own
+ * styles is left as it is: its colors are its own.
+ */
+export function paintTheme(theme: Parameters<typeof applyTheme>[1]): void {
+  if (document.querySelector('link[rel="stylesheet"][href$="planner.css"]'))
+    applyTheme(document.documentElement, theme);
+}
+
+function post(message: FromSdk): void {
+  window.parent.postMessage(message, '*');
+}
+
+// ---- decisions ----
+
+function labelText(input: HTMLInputElement): string {
+  const label = input.closest('label');
+  if (!label) return input.value;
+  const copy = label.cloneNode(true) as HTMLElement;
+  // a label's <small> is the option's description, .recommended its badge, and a picture (a visual
+  // option) its look: none of them is its name
+  copy.querySelectorAll('small, .recommended, figure, img, svg, picture, .app-mock').forEach((part) => part.remove());
+  return collapse(copy.textContent ?? '') || input.value;
+}
+
+/** An option's description, its <small>, for the rail to show under it. */
+function hintText(input: HTMLInputElement): string {
+  return collapse(input.closest('label')?.querySelector('small')?.textContent ?? '');
+}
+
+export function readDecisions(): Decision[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-decision]')].flatMap((box): Decision[] => {
+    const id = box.dataset.decision?.trim();
+    if (!id) return [];
+    const legend = box.querySelector('legend');
+    const title = box.dataset.title?.trim() || collapse(legend?.textContent ?? '') || id;
+    const choices = [...box.querySelectorAll<HTMLInputElement>('input[type=radio], input[type=checkbox]')];
+    if (choices.length) {
+      const kind = choices.some((input) => input.type === 'checkbox') ? 'multi' : 'choice';
+      const options = choices.map((input) => {
+        const hint = hintText(input);
+        return { value: input.value, label: labelText(input), ...(hint ? { hint } : {}) };
+      });
+      return [{ id, title, kind, options }];
+    }
+    if (box.querySelector('textarea, input')) return [{ id, title, kind: 'text', options: [] }];
+    return [];
+  });
+}
+
+function decisionBox(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-decision="${CSS.escape(id)}"]`);
+}
+
+export function readAnswers(decisions: Decision[]): Answers {
+  const answers: Answers = {};
+  for (const decision of decisions) {
+    const box = decisionBox(decision.id);
+    if (!box) continue;
+    if (decision.kind === 'text') {
+      const field = box.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input');
+      const value = field?.value.trim() ?? '';
+      if (value) answers[decision.id] = value;
+      continue;
+    }
+    const picked = [...box.querySelectorAll<HTMLInputElement>('input:checked')].map((input) => input.value);
+    if (decision.kind === 'multi') answers[decision.id] = picked;
+    else if (picked[0] !== undefined) answers[decision.id] = picked[0];
+  }
+  return answers;
+}
+
+export function applyAnswers(decisions: Decision[], answers: Answers): void {
+  for (const decision of decisions) {
+    const answer = answers[decision.id];
+    const box = decisionBox(decision.id);
+    if (answer === undefined || !box) continue;
+    if (decision.kind === 'text') {
+      const field = box.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input');
+      if (field && typeof answer === 'string') field.value = answer;
+      continue;
+    }
+    const values = Array.isArray(answer) ? answer : [answer];
+    box.querySelectorAll<HTMLInputElement>('input[type=radio], input[type=checkbox]').forEach((input) => {
+      input.checked = values.includes(input.value);
+    });
+  }
+}
+
+// ---- where a comment points ----
+
+export function selectorFor(element: Element): string {
+  const parts: string[] = [];
+  let at: Element | null = element;
+  while (at && at !== document.body && at !== document.documentElement) {
+    if (at.id) {
+      parts.unshift(`#${CSS.escape(at.id)}`);
+      break;
+    }
+    const tag = at.tagName.toLowerCase();
+    const same = at.parentElement
+      ? [...at.parentElement.children].filter((child) => child.tagName === at!.tagName)
+      : [];
+    parts.unshift(same.length > 1 ? `${tag}:nth-of-type(${same.indexOf(at) + 1})` : tag);
+    at = at.parentElement;
+  }
+  return parts.join(' > ') || 'body';
+}
+
+const HEADING = 'h1, h2, h3, h4, h5, h6, legend';
+
+export function labelFor(element: Element): string {
+  if (element.matches(HEADING)) return collapse(element.textContent ?? '');
+  const own = collapse(element.textContent ?? '');
+  const box = element.closest('section, article, fieldset, header, aside, details, li, td');
+  const heading = box?.querySelector(HEADING) ?? box?.querySelector('summary');
+  const named = heading ? collapse(heading.textContent ?? '') : '';
+  const short = own.length > 60 ? `${own.slice(0, 60)}…` : own;
+  if (named && short && named !== short) return `${named} › ${short}`;
+  return named || short || element.tagName.toLowerCase();
+}
+
+function targetFor(element: Element, quote: string | null): Target {
+  return { selector: selectorFor(element), label: labelFor(element), quote };
+}
+
+// ---- revision marks ----
+
+const CONTAINER = 'section, article, header, footer, aside, fieldset, details, [data-block]';
+const LEAF = 'p, li, h1, h2, h3, h4, h5, h6, pre, table, blockquote, figure, svg';
+
+/**
+ * The plan's blocks in document order, keyed so a block is found again in another revision:
+ * a container by its id or first heading, a leaf by its own text under its container (so an
+ * inserted paragraph doesn't shift the ones after it).
+ */
+export function readBlocks(root: Document): { blocks: Block[]; elements: Element[] } {
+  const elements = [...root.body.querySelectorAll(`${CONTAINER}, ${LEAF}`)].filter(
+    // a leaf inside another leaf (a <p> in an <li>, a cell's list) is part of that leaf
+    (element) => !(element.matches(LEAF) && element.parentElement?.closest(LEAF)),
+  );
+  const index = new Map(elements.map((element, at) => [element, at]));
+  const keys: string[] = [];
+  const blocks = elements.map((element, at): Block => {
+    const container = element.parentElement?.closest(CONTAINER) ?? null;
+    const parent = container ? (index.get(container) ?? -1) : -1;
+    const text = collapse(element.textContent ?? '');
+    const under = parent >= 0 ? keys[parent] : '';
+    let key: string;
+    if (element.id) key = `#${element.id}`;
+    else if (element.matches(CONTAINER)) {
+      const heading = element.querySelector(HEADING);
+      key = `${under}/${heading ? collapse(heading.textContent ?? '') : `${element.tagName}@${at}`}`;
+    } else key = `${under}/${element.tagName}:${text}`;
+    keys.push(key);
+    return { key, text, parent };
+  });
+  return { blocks, elements };
+}
+
+/** The blocks marked as changed, in document order, for the top bar's stepper. */
+let changedElements: Element[] = [];
+
+export function markChanged(previous: string): Element[] {
+  const before = readBlocks(new DOMParser().parseFromString(previous, 'text/html')).blocks;
+  const now = readBlocks(document);
+  changedElements = changedBlocks(now.blocks, before).flatMap((at) => now.elements[at] ?? []);
+  for (const element of changedElements) element.classList.add(`${PREFIX}-changed`);
+  post({ type: 'changes', count: changedElements.length });
+  return changedElements;
+}
+
+// ---- the reader's picks ----
+
+const INTERACTIVE = 'input, textarea, select, button, label, summary, a[href], [contenteditable], [role=button]';
+
+let commenting = false;
+let readOnly = true;
+let hovered: Element | null = null;
+
+function setHovered(element: Element | null): void {
+  hovered?.classList.remove(`${PREFIX}-hover`);
+  hovered = element;
+  hovered?.classList.add(`${PREFIX}-hover`);
+}
+
+function onMove(event: MouseEvent): void {
+  if (!commenting || readOnly) return setHovered(null);
+  const element = event.target instanceof Element ? event.target : null;
+  setHovered(element && !element.closest(INTERACTIVE) && element !== document.body ? element : null);
+}
+
+function onClick(event: MouseEvent): void {
+  if (!commenting || readOnly) return;
+  const element = event.target instanceof Element ? event.target : null;
+  if (!element || element.closest(INTERACTIVE) || element.closest(`.${PREFIX}-ui`)) return;
+  if (!document.getSelection()?.isCollapsed) return;
+  event.preventDefault();
+  event.stopPropagation();
+  post({ type: 'pick', target: targetFor(element, null) });
+}
+
+let selectionButton: HTMLButtonElement | null = null;
+
+function hideSelectionButton(): void {
+  selectionButton?.remove();
+  selectionButton = null;
+}
+
+function onSelectionEnd(): void {
+  if (readOnly) return;
+  // after the click that ended the selection has settled
+  setTimeout(() => {
+    const selection = document.getSelection();
+    const quote = selection?.toString().trim() ?? '';
+    if (!selection || selection.isCollapsed || quote.length < 2 || selection.rangeCount === 0) {
+      return hideSelectionButton();
+    }
+    const range = selection.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const element = node instanceof Element ? node : node.parentElement;
+    if (!element || element.closest(`.${PREFIX}-ui`)) return;
+    const box = range.getBoundingClientRect();
+    hideSelectionButton();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `${PREFIX}-ui ${PREFIX}-quote`;
+    button.textContent = 'Comment';
+    button.style.top = `${window.scrollY + box.bottom + 6}px`;
+    button.style.left = `${window.scrollX + Math.max(4, box.left)}px`;
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      post({ type: 'pick', target: targetFor(element, quote.slice(0, 500)) });
+      hideSelectionButton();
+      selection.removeAllRanges();
+    });
+    document.body.append(button);
+    selectionButton = button;
+  }, 0);
+}
+
+function reveal(selector: string): void {
+  let element: Element | null = null;
+  try {
+    element = document.querySelector(selector);
+  } catch {
+    return;
+  }
+  if (element) flash(element);
+}
+
+/** Scrolls to an element and rings it for a moment. */
+export function flash(element: Element): void {
+  element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  element.classList.remove(`${PREFIX}-flash`);
+  void (element as HTMLElement).offsetWidth;
+  element.classList.add(`${PREFIX}-flash`);
+}
+
+const STYLE = `
+.${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }
+.${PREFIX}-changed { box-shadow: inset 3px 0 0 #e0b45c !important; padding-left: 12px; }
+.${PREFIX}-flash { animation: ${PREFIX}-flash 1.2s ease-out; }
+@keyframes ${PREFIX}-flash { 0%, 40% { outline: 3px solid #8fb3ff; outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
+.${PREFIX}-quote { position: absolute; z-index: 2147483647; height: 26px; padding: 0 10px; border-radius: 5px;
+  border: 0; background: #8fb3ff; color: #1b1e24; font: 600 12px ui-sans-serif, system-ui, sans-serif;
+  box-shadow: 0 8px 20px -8px #000a; cursor: pointer; }
+`;
+
+function start(): void {
+  if (window.parent === window) return;
+  const style = document.createElement('style');
+  style.textContent = STYLE;
+  document.head.append(style);
+
+  const decisions = readDecisions();
+  let sendTimer: ReturnType<typeof setTimeout> | undefined;
+  // what the reader changed since the last post: only those count as answered (the rest are defaults)
+  const changed = new Set<string>();
+  const onDecisionEvent = (event: Event): void => {
+    const box = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-decision]') : null;
+    const id = box?.dataset.decision?.trim();
+    if (readOnly || !id) return;
+    changed.add(id);
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(() => {
+      post({ type: 'answers', answers: readAnswers(decisions), changed: [...changed] });
+      changed.clear();
+    }, 250);
+  };
+
+  window.addEventListener('message', (event: MessageEvent<ToSdk>) => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (message.type === 'init') {
+      readOnly = message.readOnly;
+      commenting = message.commenting;
+      paintTheme(message.theme);
+      applyAnswers(decisions, message.answers);
+      if (message.previous) markChanged(message.previous);
+      if (message.scrollY) window.scrollTo(0, message.scrollY);
+    } else if (message.type === 'commenting') {
+      commenting = message.on;
+      if (!commenting) setHovered(null);
+    } else if (message.type === 'reveal') reveal(message.selector);
+    else if (message.type === 'step') {
+      const element = changedElements[message.index];
+      if (element) flash(element);
+    } else if (message.type === 'theme') paintTheme(message.theme);
+    else if (message.type === 'answers' && !readOnly) applyAnswers(decisions, message.answers);
+  });
+
+  document.addEventListener('change', onDecisionEvent);
+  document.addEventListener('input', onDecisionEvent);
+  document.addEventListener('mousemove', onMove, { passive: true });
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('mouseup', onSelectionEnd);
+  // a plan's own form must not navigate the frame away; its answers are read from the inputs
+  document.addEventListener('submit', (event) => event.preventDefault());
+
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener(
+    'scroll',
+    () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => post({ type: 'scroll', y: window.scrollY }), 150);
+    },
+    { passive: true },
+  );
+
+  post({ type: 'ready', decisions, answers: readAnswers(decisions) });
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();

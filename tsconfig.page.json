@@ -1,0 +1,22 @@
+{
+  // The planner page (src/page, React) and lens's design system (src/ui), as server.ts bundles them.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["src/page/**/*", "src/ui/**/*", "src/shared/**/*"],
+  "exclude": ["src/page/plan-base.css"]
+}

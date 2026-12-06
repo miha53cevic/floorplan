@@ -1,0 +1,204 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startServer, type PlannerServer } from '../src/cli/server.ts';
+import type { Delivery, PlanSummary, PlanView } from '../src/shared/types.ts';
+import { tempRoot } from './helpers.ts';
+
+// the settings file goes to a temp folder, never the real ~/.lens-plan
+process.env.LENS_PLAN_HOME = join(tempRoot(), '.home');
+
+let running: PlannerServer[] = [];
+afterEach(() => {
+  for (const server of running) server.stop();
+  running = [];
+});
+
+async function serve(): Promise<{ root: string; url: string }> {
+  const root = tempRoot();
+  const server = await startServer(root);
+  running.push(server);
+  return { root, url: server.url };
+}
+
+const change = (url: string, method: string, body?: unknown): Promise<Response> =>
+  fetch(url, {
+    method,
+    headers: { 'x-planner': '1', 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+const plan = (url: string): string => `${url}/api/plans/sample`;
+
+describe('serving', () => {
+  test('the page, and a plan with the SDK injected under a CSP that only the planner may frame', async () => {
+    const { url } = await serve();
+    const page = await fetch(`${url}/`);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('<title>lens.plan</title>');
+
+    const served = await fetch(`${url}/plan/sample.html`);
+    const html = await served.text();
+    const csp = served.headers.get('content-security-policy') ?? '';
+    expect(html).toContain('data-decision="storage"');
+    expect(html.indexOf('__lp')).toBeGreaterThan(html.indexOf('</main>'));
+    expect(csp).toContain(`frame-ancestors ${url}`);
+    expect(csp).toContain("connect-src 'none'");
+  });
+
+  test('the injected SDK and the page script run as classic scripts', async () => {
+    const { url } = await serve();
+    const scripts = [await (await fetch(`${url}/plan/sample.html`)).text(), await (await fetch(`${url}/`)).text()].map(
+      (html) => html.match(/<script>([\s\S]*)<\/script>/)![1]!,
+    );
+    // a parse error here is a page or plan that silently does nothing in the browser
+    for (const code of scripts) expect(() => new Function(code)).not.toThrow();
+  });
+
+  test('planner.css is there for every plan, and a plan’s own file beside it wins', async () => {
+    const { root, url } = await serve();
+    const css = await (await fetch(`${url}/plan/planner.css`)).text();
+    expect(css).toContain('--surface');
+    expect(css).toContain('prefers-color-scheme: light');
+    writeFileSync(join(root, '.lens-plan/planner.css'), 'body{}');
+    expect(await (await fetch(`${url}/plan/planner.css`)).text()).toBe('body{}');
+  });
+
+  test('nothing outside the plans folder, and not a plan’s state', async () => {
+    const { url } = await serve();
+    await fetch(`${plan(url)}`);
+    for (const path of [
+      '/plan/..%2fplanner-server.json',
+      '/plan/%2e%2e/%2e%2e/etc/passwd',
+      '/plan/sample/state.json',
+      '/plan/server.json',
+      '/plan/server.log',
+      '/plan/.gitignore',
+      '/plan/sample.assets/../sample/state.json',
+    ]) {
+      expect((await fetch(`${url}${path}`)).status).toBe(404);
+    }
+  });
+
+  test('a plan’s <name>.assets/ folder is served', async () => {
+    const { root, url } = await serve();
+    mkdirSync(join(root, '.lens-plan', 'sample.assets'));
+    writeFileSync(join(root, '.lens-plan', 'sample.assets', 'a.css'), 'main{}');
+    expect(await (await fetch(`${url}/plan/sample.assets/a.css`)).text()).toBe('main{}');
+  });
+
+  test('another Host is refused (DNS rebinding)', async () => {
+    const { url } = await serve();
+    const response = await fetch(`${url}/api/plans`, { headers: { host: 'evil.example' } });
+    expect(response.status).toBe(403);
+  });
+
+  test('a change without the planner header is refused', async () => {
+    const { url } = await serve();
+    const response = await fetch(`${plan(url)}/send`, { method: 'POST', body: '{"kind":"build"}' });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('the API', () => {
+  test('a view syncs the revision; an edited file is the next one', async () => {
+    const { root, url } = await serve();
+    expect(((await (await fetch(plan(url))).json()) as PlanView).state.revision).toBe(1);
+    appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- 2 -->');
+    expect(((await (await fetch(plan(url))).json()) as PlanView).state.revision).toBe(2);
+    expect(await (await fetch(`${plan(url)}/revisions/1`)).text()).not.toContain('<!-- 2 -->');
+  });
+
+  test('the stamp changes when something does', async () => {
+    const { url } = await serve();
+    const stamp = async (): Promise<string> =>
+      ((await (await fetch(`${url}/api/stamp`)).json()) as { stamp: string }).stamp;
+    const before = await stamp();
+    expect(await stamp()).toBe(before);
+    await change(`${plan(url)}/comments`, 'POST', {
+      target: { selector: null, label: 'Plan', quote: null },
+      text: 'x',
+    });
+    expect(await stamp()).not.toBe(before);
+  });
+
+  test('listen waits for a send, hands it over once, and shows as listening meanwhile', async () => {
+    const { url } = await serve();
+    const listening = fetch(`${plan(url)}/listen`);
+    await Bun.sleep(100);
+    expect(((await (await fetch(plan(url))).json()) as PlanView).listening).toBe(true);
+    await change(`${plan(url)}/answers`, 'POST', {
+      decisions: [{ id: 'storage', title: 'Where?', kind: 'choice', options: [{ value: 'docs', label: 'docs/' }] }],
+      answers: { storage: 'docs', unknown: 'dropped' },
+    });
+    await change(`${plan(url)}/send`, 'POST', { kind: 'build', message: '' });
+    const response = await listening;
+    const { deliveries } = (await response.json()) as { deliveries: Delivery[] };
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0]).toMatchObject({ kind: 'build', answers: { storage: 'docs' } });
+  });
+
+  test('stopping tells a waiting listen so, and lists it as listening until then', async () => {
+    const root = tempRoot();
+    const server = await startServer(root);
+    const held = fetch(`${server.url}/api/plans/sample/listen`);
+    await Bun.sleep(100);
+    const listed = (await (await fetch(`${server.url}/api/plans`)).json()) as PlanSummary[];
+    expect(listed[0]).toMatchObject({ name: 'sample', listening: true });
+    const stop = (await (await change(`${server.url}/api/stop`, 'POST')).json()) as { told: number };
+    expect(stop.told).toBe(1);
+    expect(await (await held).json()).toEqual({ stopped: true });
+  });
+
+  test('a queued comment can be edited over the API', async () => {
+    const { url } = await serve();
+    const added = (await (
+      await change(`${plan(url)}/comments`, 'POST', {
+        target: { selector: null, label: 'Plan', quote: null },
+        text: 'a',
+      })
+    ).json()) as { id: string };
+    expect((await change(`${plan(url)}/comments/${added.id}`, 'PATCH', { text: 'b' })).status).toBe(200);
+    const view = (await (await fetch(plan(url))).json()) as PlanView;
+    expect(view.state.queue[0]!.text).toBe('b');
+  });
+
+  test('a send nobody listened for waits on disk for the next listen', async () => {
+    const { url } = await serve();
+    await change(`${plan(url)}/send`, 'POST', { kind: 'end', message: '' });
+    const response = await fetch(`${plan(url)}/listen`);
+    expect(((await response.json()) as { deliveries: Delivery[] }).deliveries[0]?.kind).toBe('end');
+  });
+
+  test('settings: only valid fields are kept, widths clamped, and the page is served with them', async () => {
+    const { url } = await serve();
+    const response = await change(`${url}/api/settings`, 'POST', {
+      theme: 'system',
+      navWidth: 300,
+      railWidth: 10,
+      railOpen: false,
+    });
+    expect(await response.json()).toEqual({ theme: 'andromeda-italic', railOpen: false, railWidth: 280 });
+    expect((await fetch(`${url}/api/settings`, { method: 'POST', body: '{}' })).status).toBe(403);
+    await change(`${url}/api/settings`, 'POST', { theme: 'github-light' });
+    expect(await (await fetch(`${url}/`)).text()).toContain('"theme":"github-light"');
+  });
+
+  test('bad input is a 400 with a reason', async () => {
+    const { url } = await serve();
+    const empty = await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: '' });
+    expect(empty.status).toBe(400);
+    expect(((await empty.json()) as { error: string }).error).toContain('nothing new to send');
+    expect((await change(`${plan(url)}/send`, 'POST', { kind: 'deploy' })).status).toBe(400);
+    expect((await change(`${url}/api/plans/..%2fx/send`, 'POST', { kind: 'build' })).status).toBe(400);
+  });
+
+  test('plans are listed by name, and nothing outside .lens-plan/ is a plan', async () => {
+    const { root, url } = await serve();
+    mkdirSync(join(root, '.lavish'));
+    writeFileSync(join(root, '.lavish', 'old.html'), '<p>old</p>');
+    const plans = (await (await fetch(`${url}/api/plans`)).json()) as PlanSummary[];
+    expect(plans.map((item) => item.name)).toEqual(['sample']);
+    expect((await fetch(`${url}/lavish/old.html`)).status).toBe(404);
+  });
+});

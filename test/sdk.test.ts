@@ -1,0 +1,127 @@
+// The SDK's reading of a plan, in happy-dom. Importing it outside a frame starts nothing.
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { changedBlocks } from '../src/shared/blocks.ts';
+import { FIXTURE } from './helpers.ts';
+
+type Sdk = typeof import('../src/page/sdk.ts');
+let sdk: Sdk;
+
+beforeAll(async () => {
+  GlobalRegistrator.register();
+  sdk = await import('../src/page/sdk.ts');
+});
+afterAll(async () => {
+  await GlobalRegistrator.unregister();
+});
+
+function load(html: string): void {
+  document.documentElement.innerHTML = new DOMParser().parseFromString(html, 'text/html').documentElement.innerHTML;
+}
+
+describe('decisions', () => {
+  test('reads each kind with its title and option labels (without descriptions or badges)', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    document.querySelector('main')!.insertAdjacentHTML(
+      'beforeend',
+      `<fieldset data-decision="extras" data-title="Extras">
+         <label><input type="checkbox" value="a" checked> Alpha</label>
+         <label><input type="checkbox" value="b"> Beta</label>
+       </fieldset>
+       <fieldset data-decision="notes"><legend>Notes</legend><textarea></textarea></fieldset>
+       <fieldset data-decision="empty"><legend>Nothing to answer</legend></fieldset>`,
+    );
+    const decisions = sdk.readDecisions();
+    expect(decisions).toEqual([
+      {
+        id: 'storage',
+        title: 'Where do plans live?',
+        kind: 'choice',
+        options: [
+          { value: 'lens', label: '.lens/plans/', hint: 'Ignored by git.' },
+          { value: 'docs', label: 'docs/plans/' },
+        ],
+      },
+      {
+        id: 'extras',
+        title: 'Extras',
+        kind: 'multi',
+        options: [
+          { value: 'a', label: 'Alpha' },
+          { value: 'b', label: 'Beta' },
+        ],
+      },
+      { id: 'notes', title: 'Notes', kind: 'text', options: [] },
+    ]);
+    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'lens', extras: ['a'] });
+
+    sdk.applyAnswers(decisions, { storage: 'docs', extras: ['a', 'b'], notes: 'Keep it small.' });
+    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'docs', extras: ['a', 'b'], notes: 'Keep it small.' });
+  });
+});
+
+describe('where a comment points', () => {
+  test('a selector by the nearest id, and a label by the nearest heading', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    const paragraph = document.querySelector('#goal p')!;
+    expect(sdk.selectorFor(paragraph)).toBe('#goal > p');
+    expect(document.querySelector(sdk.selectorFor(paragraph))).toBe(paragraph);
+    expect(sdk.labelFor(paragraph)).toBe('Goal › Make the thing faster.');
+    expect(sdk.labelFor(document.querySelector('#goal h2')!)).toBe('Goal');
+
+    load('<html><body><div><p>one</p><p>two</p></div></body></html>');
+    const second = document.querySelectorAll('p')[1]!;
+    expect(document.querySelector(sdk.selectorFor(second))).toBe(second);
+  });
+});
+
+describe('changed since the previous revision', () => {
+  const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
+  const before = `<main><section id="a"><h2>A</h2><p>one</p><p>two</p></section>
+    <section><h2>B</h2><p>three</p></section></main>`;
+
+  test('an inserted paragraph is the only mark; the ones after it are found by their text', () => {
+    const now = parse(before.replace('<p>one</p>', '<p>one</p><p>new</p>'));
+    const read = sdk.readBlocks(now);
+    const marked = changedBlocks(read.blocks, sdk.readBlocks(parse(before)).blocks).map(
+      (at) => read.elements[at]!.textContent,
+    );
+    expect(marked).toEqual(['new']);
+  });
+
+  test('an edited paragraph in a section found by its heading', () => {
+    const now = parse(before.replace('three', 'three, edited'));
+    const read = sdk.readBlocks(now);
+    const marked = changedBlocks(read.blocks, sdk.readBlocks(parse(before)).blocks).map(
+      (at) => read.elements[at]!.textContent,
+    );
+    expect(marked).toEqual(['three, edited']);
+  });
+
+  test('marks the changed blocks in document order, once each, for the stepper', () => {
+    load(before.replace('<p>one</p>', '<p>one, edited</p>').replace('three', 'three, edited'));
+    const marked = sdk.markChanged(before);
+    expect(marked.map((element) => element.textContent)).toEqual(['one, edited', 'three, edited']);
+    expect(document.querySelectorAll('.__lp-changed').length).toBe(2);
+  });
+});
+
+describe('the reader’s theme', () => {
+  const light = { name: 'github-light', bg: '#fff', fg: '#24292e', accent: '#6f42c1', chrome: null };
+
+  test('a plan on planner.css wears it', () => {
+    load('<html><head><link rel="stylesheet" href="planner.css"></head><body><main>x</main></body></html>');
+    sdk.paintTheme(light);
+    expect(document.documentElement.dataset.appearance).toBe('light');
+    expect(document.documentElement.style.getPropertyValue('--code-bg')).toBe('#fff');
+  });
+
+  test('a plan with its own styles keeps them', () => {
+    document.documentElement.removeAttribute('data-appearance');
+    document.documentElement.removeAttribute('style');
+    load('<html><head><style>body{}</style></head><body><main>x</main></body></html>');
+    sdk.paintTheme(light);
+    expect(document.documentElement.dataset.appearance).toBeUndefined();
+  });
+});

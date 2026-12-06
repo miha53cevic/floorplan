@@ -1,0 +1,41 @@
+# lens-plan — notes for Claude
+
+- Don't use Claude's memory feature for this project. Durable guidance goes in this file.
+- README.md is for users and stays short: what it does, install, use, the commands. Update it in the same change as a command or flag.
+
+## Running and testing
+
+- Bun (>= 1.4) runs the `.ts` sources directly; no build step. `bun run planner …` runs the live source. The server bundles the page and the SDK with `Bun.build` when it starts.
+- `bun run install-local` / `uninstall-local` (`scripts/link.ts`): symlinks the CLI onto the PATH and the skill into `~/.claude/skills`; it only removes links that point into this checkout.
+- `bun run test`: typecheck, Prettier check, then `bun test test/`. Run it before calling a change done. Tests import from `bun:test`; server tests start a real server on a temp folder (`test/helpers.ts`), SDK tests run in happy-dom.
+- Prettier formats all code (`.prettierrc`, lens's: 2 spaces, single quotes, 120 columns). `src/cli/guide.md` is excluded: agents read its examples as written.
+
+## Layout
+
+```
+src/cli/      the `lens-plan` command, the server, state on disk
+src/page/     the planner page (React + Zustand: main.tsx, store.ts, actions.ts, components/), the SDK
+              injected into plans (sdk.ts), plan-base.css (planner.css's element styles)
+src/ui/       the design system, forked from lens's; ours now, changed here
+scripts/      link.ts (install-local), themes.ts (regenerates src/shared/themes.json from lens)
+src/shared/   wire types and pure helpers both sides use
+skills/       the /lens-plan skill (points at `lens-plan guide`)
+```
+
+`src/page/` imports from `src/shared/` and `src/ui/` only. `src/cli/` never imports `src/page/`; it bundles it by path. The page is checked by `tsconfig.page.json`, the rest by `tsconfig.json`.
+
+## Rules that hold it together
+
+- **Plan only, until Build it.** `listen`'s first line names the kind (`FEEDBACK`, `BUILD`, `ENDED`, `format.ts`); the guide and skill say only `BUILD` permits building. Keep that wording in all three.
+- **One tab is one plan.** No sidebar: `open` opens a tab per plan, titled by it (● while an agent reply is unseen); the plan menu in the top bar switches. The agent's state is `listening` (a `listen` held), `working` (`state.taken`: a send handed over and no reply yet, for up to 15 min; `shared/agent.ts`, which `lens-plan ps` uses too) or none. Built and ended plans are closed: the server refuses sends and the plan is read-only until `open` reopens it.
+- **Defaults aren't answers.** A plan's pre-checked option is stored as `defaults`; only what the reader changed (the SDK's `changed`) goes into `answers`.
+- **The browser keeps nothing.** Answers, queued comments, the outbox and the conversation are in `.lens-plan/<name>/state.json` (`store.ts`, synchronous, written by rename); snapshots in `revisions/<n>.html`. A send survives a closed tab, a killed `listen` and a server restart.
+- **Plans are untrusted HTML.** Served in a frame with `sandbox` but no `allow-same-origin`, under `planCsp` (no `connect-src`, framed only by the planner). The SDK talks to the page by `postMessage` only, and the page checks `event.source`. Every API change needs the `x-planner: 1` header (a plan's frame can't send it without a preflight that's never answered); every request needs a loopback `Host`. Only `*.html`, `<name>.assets/…` and `planner.css` in `.lens-plan/` are served: never a state folder, `server.json`, the log, or anything above.
+- **The agent writes no plumbing.** Decisions are `<fieldset data-decision>`; Send and Build it live in the page. Don't add an SDK call a plan has to make.
+- **Design**: `src/ui` started as lens's `src/ui` (as did `Resizer.tsx` and `themeColors.ts`); it's forked and ours, with no syncing back unless the user says so. `tailwind.css`'s `@source` lines point at `ui` and `page`. The page is bundled like lens's viewer (Tailwind plugin, iife). Its theme is the reader's pick, saved in `~/.lens-plan/settings.json` (`LENS_PLAN_HOME`) with the rail's state and width, and handed to the page in `#planner-data`. Plans on `planner.css` wear it too: the SDK paints it on their `<html>` (`paintTheme`); before that, or outside the planner, `planner.css` follows the system (`cli/theme.ts`). `planner.css`'s element styles are `@scope`d to stop at `.app-mock`, where a plan's mock of the project brings its own CSS. Page and `planner.css` use tokens and lens's scales only (4px grid, closed type, radius and control-height scales), never raw colors. The SDK's few marks are the exception: they must show on any plan.
+- **The server is per repository** (`.lens-plan/server.json`, and `~/.lens-plan/servers/<pid>.json` for `ps` and `stop --all`), found by `discovery.ts`, started detached by any command that needs it, stopped after 30 idle minutes. A stopping server answers held `listen`s with `stopped`, and `listen` prints `STOPPED` and exits rather than restarting it.
+- **`.lens-plan/` is flat and ignores itself**: `.gitignore`, `server.json`, `server.log`, `<name>.html`, `<name>.assets/`, `<name>/` (state). `moveFromLens` moves an old `.lens/plans/` over once.
+
+## Git
+
+Conventional commit prefixes (`feat:`, `fix:`, `refactor:`, `chore:`). Never push: the user does that.

@@ -1,0 +1,21 @@
+{
+  // The CLI, the server, the SDK (bundled by the server, but plain TS), the tests and the scripts.
+  // The page (React, JSX) and src/ui are checked by tsconfig.page.json.
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "types": ["bun"]
+  },
+  "include": ["src/cli/**/*.ts", "src/shared/**/*.ts", "src/page/sdk.ts", "src/text.d.ts", "test/**/*.ts", "scripts/**/*.ts"]
+}
