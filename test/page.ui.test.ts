@@ -175,6 +175,24 @@ describe('what the agent is doing', () => {
     expect($('[data-part=chat-unseen]')).toBeNull();
     expect(text('[data-part=agent-reply]')).toContain('Updated.');
   });
+
+  test('the chat follows a new reply while at its end, and stays put when scrolled up', async () => {
+    const panel = must('[data-part=rail] [role=tabpanel]');
+    // happy-dom lays nothing out: the chat is given a height to scroll
+    Object.defineProperty(panel, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(panel, 'clientHeight', { value: 100, configurable: true });
+    const replies = () => $$('[data-part=agent-reply]').length;
+    const before = replies();
+    expect((await call('/reply', 'POST', { text: 'Again.' })).status).toBe(200);
+    await until(() => replies() === before + 1, 'the reply');
+    expect(panel.scrollTop).toBe(1000);
+
+    panel.scrollTop = 0;
+    panel.dispatchEvent(new Event('scroll'));
+    expect((await call('/reply', 'POST', { text: 'Once more.' })).status).toBe(200);
+    await until(() => replies() === before + 2, 'the second reply');
+    expect(panel.scrollTop).toBe(0);
+  });
 });
 
 describe('Build it and End plan ask first', () => {
