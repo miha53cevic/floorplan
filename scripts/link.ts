@@ -80,8 +80,6 @@ function install(): void {
     null;
   console.log('lens-plan: installing');
   chmodSync(CLI, 0o755);
-  // the command's name before the rename: its link goes
-  for (const old of CANDIDATES) unlink(join(old, 'lens-planner'), CLI);
   if (dir) link(join(dir, 'lens-plan'), CLI);
   else {
     console.error(
@@ -95,10 +93,7 @@ function install(): void {
 
 function uninstall(): void {
   console.log('lens-plan: uninstalling');
-  for (const dir of CANDIDATES) {
-    unlink(join(dir, 'lens-plan'), CLI);
-    unlink(join(dir, 'lens-planner'), CLI);
-  }
+  for (const dir of CANDIDATES) unlink(join(dir, 'lens-plan'), CLI);
   unlink(join(SKILLS_DIR, 'lens-plan'), SKILL);
   console.log("Done. Plans in your repositories' .lens-plan/ are left as they are.");
 }

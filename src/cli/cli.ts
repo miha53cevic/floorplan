@@ -9,7 +9,6 @@ import { call, clearServerInfo, ensureServer, findServer, listServers, writeServ
 import { formatDelivery, mergeDeliveries } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
-import { moveFromLens } from './store.ts';
 import { startServer } from './server.ts';
 
 const HELP = `lens-plan: plan with your agent in the browser
@@ -184,7 +183,6 @@ async function main(argv: string[]): Promise<void> {
   }
 
   const root = findRoot(cwd);
-  if (moveFromLens(root)) console.error('lens-plan: moved your plans from .lens/plans/ to .lens-plan/');
   if (command === 'list') {
     const base = await findServer(root);
     const plans = base

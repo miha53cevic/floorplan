@@ -1,7 +1,7 @@
 // A plan's state on disk. Everything is synchronous: the server is one process, so one mutation
 // runs whole before the next starts, with no locks.
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   Answers,
@@ -13,8 +13,8 @@ import type {
   SendKind,
   Target,
 } from '../shared/types.ts';
-import { answerLabel, changedAnswers, hasAnswer } from '../shared/answers.ts';
-import { checkName, oldPlansDir, planFile, PlannerError, plansDir, stateDir } from './paths.ts';
+import { answerLabel, changedAnswers } from '../shared/answers.ts';
+import { checkName, planFile, PlannerError, plansDir, stateDir } from './paths.ts';
 
 export const emptyState = (): PlanState => ({
   version: 1,
@@ -42,10 +42,6 @@ export function readState(root: string, name: string): PlanState {
   if (!existsSync(file)) return emptyState();
   const parsed = JSON.parse(readFileSync(file, 'utf8')) as PlanState;
   if (parsed.version !== 1) throw new PlannerError(`${file} is from a newer lens-plan`);
-  // state from before sentAnswers: what's answered was sent if anything was
-  if (!parsed.sentAnswers) {
-    parsed.sentAnswers = parsed.conversation?.some((entry) => entry.from === 'user') ? parsed.answers : {};
-  }
   return { ...emptyState(), ...parsed };
 }
 
@@ -72,20 +68,6 @@ export function ensurePlansDir(root: string): void {
   mkdirSync(dir, { recursive: true });
   const ignore = join(dir, '.gitignore');
   if (!existsSync(ignore)) writeFileSync(ignore, IGNORE);
-}
-
-/**
- * Plans used to live in lens's folder, `.lens/plans/`. The first command in a repository that still has
- * them, and no `.lens-plan/`, moves them over whole. True when it did.
- */
-export function moveFromLens(root: string): boolean {
-  const old = oldPlansDir(root);
-  if (!existsSync(old) || existsSync(plansDir(root))) return false;
-  renameSync(old, plansDir(root));
-  writeFileSync(join(plansDir(root), '.gitignore'), IGNORE);
-  rmSync(join(plansDir(root), '.server.log'), { force: true });
-  rmSync(join(root, '.lens', 'planner-server.json'), { force: true });
-  return true;
 }
 
 export function planExists(root: string, name: string): boolean {
@@ -171,8 +153,6 @@ export function removeComment(root: string, name: string, id: string): PlanState
   });
 }
 
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
-
 /**
  * Turns what the page has queued into one delivery for `listen`. Answers go along with every
  * send, so the agent always sees the decisions as they stand.
@@ -183,7 +163,6 @@ export function send(root: string, name: string, kind: SendKind, message: string
   if (kind !== 'end') requireOpen(root, name);
   const state = readState(root, name);
   const text = message.trim();
-  const answered = state.decisions.filter((decision) => hasAnswer(state.answers[decision.id])).length;
   const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers).length;
   if (kind === 'feedback' && !text && state.queue.length === 0 && changed === 0) {
     throw new PlannerError('nothing new to send: add a comment, change an answer or write a message');
@@ -199,18 +178,6 @@ export function send(root: string, name: string, kind: SendKind, message: string
     message: text,
     at: now(),
   };
-  const summary =
-    kind === 'build'
-      ? 'Build it'
-      : kind === 'end'
-        ? 'Ended the plan'
-        : [
-            state.queue.length ? plural(state.queue.length, 'comment') : '',
-            changed ? plural(changed, answered > changed ? 'changed answer' : 'answer') : '',
-            text ? `“${text.length > 80 ? `${text.slice(0, 80)}…` : text}”` : '',
-          ]
-            .filter(Boolean)
-            .join(' · ');
   change(root, name, (next) => {
     next.queue = [];
     next.sentAnswers = state.answers;
@@ -219,7 +186,6 @@ export function send(root: string, name: string, kind: SendKind, message: string
     next.conversation.push({
       from: 'user',
       kind,
-      summary,
       at: delivery.at,
       revision: state.revision,
       decided: state.decisions.flatMap((decision) => {

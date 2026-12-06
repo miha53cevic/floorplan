@@ -34,8 +34,7 @@ The plan opens in your browser. Answer the decisions in the plan, click or selec
 comment on it (turn on **Comment**), then send: the button says what goes. **Build it…** starts the
 work and closes the plan; **End plan** (in the ⋯ menu) closes it without building. `open` reopens one. Each plan opens in its own browser tab; the plan's name in the top bar switches to another.
 
-Plans live in `.lens-plan/`, which ignores itself in git (plans from an older `.lens/plans/` move
-there on the first command).
+Plans live in `.lens-plan/`, which ignores itself in git.
 
 ## Command line
 

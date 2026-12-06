@@ -15,8 +15,6 @@ export function findRoot(cwd: string): string {
 export const plansDir = (root: string): string => join(root, '.lens-plan');
 export const serverFile = (root: string): string => join(root, '.lens-plan', 'server.json');
 export const serverLog = (root: string): string => join(root, '.lens-plan', 'server.log');
-/** Where plans were before they had a folder of their own (inside lens's) */
-export const oldPlansDir = (root: string): string => join(root, '.lens', 'plans');
 
 // a plan's name is its file name without `.html`; it's also a folder name and a URL segment
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;

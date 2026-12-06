@@ -1,5 +1,5 @@
 // The settings file, ~/.lens-plan/settings.json (LENS_PLAN_HOME moves the folder; tests do).
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from '../shared/settings.ts';
@@ -7,17 +7,7 @@ import { DEFAULT_SETTINGS, parseSettings, type Settings } from '../shared/settin
 export const plannerHome = (): string => process.env.LENS_PLAN_HOME || join(homedir(), '.lens-plan');
 const settingsFile = (): string => join(plannerHome(), 'settings.json');
 
-/** Before the rename, settings were in ~/.lens-planner/: taken over once. */
-function adoptOldSettings(): void {
-  if (process.env.LENS_PLAN_HOME) return;
-  const old = join(homedir(), '.lens-planner', 'settings.json');
-  if (existsSync(settingsFile()) || !existsSync(old)) return;
-  mkdirSync(plannerHome(), { recursive: true });
-  copyFileSync(old, settingsFile());
-}
-
 export function readSettings(): Settings {
-  adoptOldSettings();
   const file = settingsFile();
   if (!existsSync(file)) return { ...DEFAULT_SETTINGS };
   try {

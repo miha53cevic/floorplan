@@ -51,14 +51,12 @@ export type ConversationEntry =
   | {
       from: 'user';
       kind: SendKind;
-      /** one line, for anything that shows only that (older entries have nothing else) */
-      summary: string;
       at: string;
       /** what the send carried, so the chat can show it */
-      revision?: number;
-      decided?: Decided[];
-      comments?: Comment[];
-      message?: string;
+      revision: number;
+      decided: Decided[];
+      comments: Comment[];
+      message: string;
     }
   | { from: 'agent'; text: string; revision: number; at: string };
 

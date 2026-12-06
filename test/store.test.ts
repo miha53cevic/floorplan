@@ -1,15 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatDelivery, mergeDeliveries } from '../src/cli/format.ts';
 import { checkName, inside, planArg, PlannerError } from '../src/cli/paths.ts';
@@ -17,7 +7,6 @@ import {
   addComment,
   editComment,
   ensurePlansDir,
-  moveFromLens,
   listPlans,
   readState,
   reply,
@@ -96,7 +85,11 @@ describe('sending', () => {
     const state = readState(root, 'sample');
     expect(state.queue).toEqual([]);
     expect(state.status).toBe('open');
-    expect(state.conversation.at(-1)).toMatchObject({ from: 'user', summary: '1 comment · 1 answer · “Close.”' });
+    expect(state.conversation.at(-1)).toMatchObject({
+      from: 'user',
+      message: 'Close.',
+      comments: [{ text: 'By how much?' }],
+    });
     expect(takeOutbox(root, 'sample')).toHaveLength(1);
     expect(takeOutbox(root, 'sample')).toEqual([]);
   });
@@ -143,7 +136,9 @@ describe('sending', () => {
     setAnswers(root, 'sample', [STORAGE], { storage: 'lens' }, {});
     const delivery = send(root, 'sample', 'feedback', '');
     expect(delivery.answers).toEqual({ storage: 'lens' });
-    expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({ summary: '1 answer' });
+    expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({
+      decided: [{ id: 'storage', answer: '.lens/plans/' }],
+    });
   });
 
   test('comments and answers on a plan that does not exist are refused', () => {
@@ -184,7 +179,7 @@ describe('what listen prints', () => {
     expect(() => send(root, 'sample', 'feedback', '')).toThrow(PlannerError);
     const feedback = formatDelivery(send(root, 'sample', 'feedback', 'hm'), 'sample', 'x');
     expect(feedback).toContain('- Where do plans live? (storage): not answered (the plan recommends: .lens/plans/)');
-    expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({ summary: '“hm”' });
+    expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({ message: 'hm', decided: [] });
     const build = formatDelivery(send(root, 'sample', 'build', ''), 'sample', 'x');
     expect(build).toContain("not answered; build the plan's recommendation: .lens/plans/");
   });
@@ -222,20 +217,6 @@ describe('the plans folder', () => {
     expect(readFileSync(join(root, '.lens-plan/.gitignore'), 'utf8')).toBe(
       '# lens-plan working files: never commit\n*\n',
     );
-  });
-
-  test('plans in lens’s old .lens/plans/ move over once, whole', () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'lens-plan-')));
-    mkdirSync(join(root, '.lens', 'plans', 'old'), { recursive: true });
-    writeFileSync(join(root, '.lens', 'plans', 'old.html'), '<main></main>');
-    writeFileSync(join(root, '.lens', 'plans', '.server.log'), 'log');
-    expect(moveFromLens(root)).toBe(true);
-    expect(existsSync(join(root, '.lens-plan', 'old.html'))).toBe(true);
-    expect(existsSync(join(root, '.lens-plan', 'old'))).toBe(true);
-    expect(existsSync(join(root, '.lens-plan', '.server.log'))).toBe(false);
-    expect(readFileSync(join(root, '.lens-plan', '.gitignore'), 'utf8')).toContain('never commit');
-    expect(existsSync(join(root, '.lens', 'plans'))).toBe(false);
-    expect(moveFromLens(root)).toBe(false);
   });
 
   test('lists the plans, newest first', () => {

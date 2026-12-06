@@ -21,7 +21,6 @@ const Part = ({ children }: { children: ReactNode }) => (
 
 function Sent({ entry }: { entry: Extract<ConversationEntry, { from: 'user' }> }) {
   const what = entry.kind === 'build' ? ' · Build it' : entry.kind === 'end' ? ' · ended the plan' : '';
-  const detailed = entry.decided !== undefined;
   return (
     <div
       ref={riseIn}
@@ -36,8 +35,7 @@ function Sent({ entry }: { entry: Extract<ConversationEntry, { from: 'user' }> }
         you{entry.revision ? ` · rev ${entry.revision}` : ''}
         {what}
       </Label>
-      {!detailed && <span>{entry.summary || 'Sent'}</span>}
-      {entry.decided && entry.decided.length > 0 && (
+      {entry.decided.length > 0 && (
         <div data-part='sent-decided' className='flex flex-col gap-0.5'>
           <Part>Decided</Part>
           {entry.decided.map((decided) => (
@@ -50,7 +48,7 @@ function Sent({ entry }: { entry: Extract<ConversationEntry, { from: 'user' }> }
           ))}
         </div>
       )}
-      {entry.comments?.map((comment) => (
+      {entry.comments.map((comment) => (
         <div key={comment.id} data-part='sent-comment' className='flex flex-col gap-0.5'>
           <button
             type='button'
