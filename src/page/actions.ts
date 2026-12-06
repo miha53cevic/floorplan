@@ -162,7 +162,7 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
   } else if (message.type === 'pick' && !readOnly) {
     update({ pick: { target: message.target, text: '' } });
     showRailTab('chat');
-    if (!getState().settings.railOpen) togglePanel('rail');
+    if (!getState().settings.railOpen) toggleRail();
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[name=pick-text]')?.focus());
   } else if (message.type === 'scroll') {
     scrolled.set(view.name, message.y);
@@ -317,19 +317,15 @@ export async function saveSettings(change: Partial<Settings>): Promise<void> {
   });
 }
 
-export function pickTheme(theme: string): void {
-  void saveSettings({ theme });
-}
-
 /** Opens or closes the rail, sliding it as lens's Ask rail does. */
-export function togglePanel(panel: 'rail'): void {
-  const element = document.getElementById(panel);
+export function toggleRail(): void {
+  const element = document.getElementById('rail');
   // pressed again while it slides out: it stays
   if (stay(element)) return;
   if (getState().settings.railOpen) return slideOut(element, 'right', () => void saveSettings({ railOpen: false }));
   void saveSettings({ railOpen: true });
   // after React has drawn it
-  requestAnimationFrame(() => slideIn(document.getElementById(panel), 'right'));
+  requestAnimationFrame(() => slideIn(document.getElementById('rail'), 'right'));
 }
 
 export const railWidthAt = (event: PointerEvent, panel: HTMLElement): number =>

@@ -2,6 +2,7 @@
 // plan's decisions, lets the reader pick what to comment on, and marks what changed since the
 // previous revision. It talks only to the planner page, by postMessage, and only when framed: a
 // plan opened on its own is left alone.
+import { asList } from '../shared/answers.ts';
 import { changedBlocks, collapse, type Block } from '../shared/blocks.ts';
 import { applyTheme } from '../shared/theme.ts';
 import type { Answers, Decision, FromSdk, Target, ToSdk } from '../shared/types.ts';
@@ -90,7 +91,7 @@ export function applyAnswers(decisions: Decision[], answers: Answers): void {
       if (field && typeof answer === 'string') field.value = answer;
       continue;
     }
-    const values = Array.isArray(answer) ? answer : [answer];
+    const values = asList(answer);
     box.querySelectorAll<HTMLInputElement>('input[type=radio], input[type=checkbox]').forEach((input) => {
       input.checked = values.includes(input.value);
     });

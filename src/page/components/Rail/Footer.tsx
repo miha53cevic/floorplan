@@ -28,8 +28,8 @@ export function Footer() {
   const answers = usePlanner(
     (state) => changedAnswers(state.decisions, state.answers, state.view?.state.sentAnswers ?? {}).length,
   );
-  const carried = usePlanner((state) => state.view?.state.sentAnswers ?? {});
-  const what = sendLabel(comments, answers, Boolean(message.trim()), Object.keys(carried).length > 0);
+  const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
+  const what = sendLabel(comments, answers, Boolean(message.trim()), sentBefore);
   return (
     <div data-part='rail-foot' className='flex flex-none flex-col gap-2 border-t border-line p-3'>
       <TextArea
@@ -57,7 +57,7 @@ export function Footer() {
         disabled={busy || isClosed || !what}
         onClick={() => void send('feedback')}
       >
-        {what ? `Send ${what}` : Object.keys(carried).length ? 'Nothing new to send' : 'Nothing to send yet'}
+        {what ? `Send ${what}` : sentBefore ? 'Nothing new to send' : 'Nothing to send yet'}
       </Button>
       <div className='mt-1 flex items-center gap-2 border-t border-line pt-3'>
         <span className='flex-1 text-xs text-muted'>

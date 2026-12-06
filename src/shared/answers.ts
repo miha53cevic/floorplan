@@ -1,6 +1,10 @@
 // How an answer reads, for the rail, the Build it dialog and `listen`. Pure: the page bundles it.
 import type { Answer, Answers, Decision } from './types.ts';
 
+/** An answer as its values: none, one, or a multi's several. */
+export const asList = (answer: Answer | undefined): string[] =>
+  answer === undefined ? [] : Array.isArray(answer) ? answer : [answer];
+
 export const hasAnswer = (answer: Answer | undefined): boolean =>
   Array.isArray(answer) ? answer.length > 0 : Boolean(answer?.trim());
 
@@ -20,8 +24,7 @@ export const changedAnswers = (decisions: Decision[], answers: Answers, sent: An
 /** The answer by its options' labels (a value with no option, free text, is itself); null when empty. */
 export function answerLabel(decision: Decision, answer: Answer | undefined): string | null {
   if (!hasAnswer(answer)) return null;
-  const values = Array.isArray(answer) ? answer : [answer!];
-  return values
+  return asList(answer)
     .map((value) => decision.options.find((option) => option.value === value)?.label ?? value)
     .map((label) => label.replace(/\s+/g, ' ').trim())
     .join('; ');

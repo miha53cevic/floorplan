@@ -1,7 +1,7 @@
 // This revision's decisions, answered here or in the plan: one answer, shown in both.
 import { Choice } from '../../../ui/Choice.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
-import { answerLabel } from '../../../shared/answers.ts';
+import { answerLabel, asList } from '../../../shared/answers.ts';
 import type { Decision } from '../../../shared/types.ts';
 import { closed, reveal, setAnswer } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
@@ -22,8 +22,8 @@ function Options({ decision }: { decision: Decision }) {
       />
     );
   }
-  const picked = answer === undefined ? [] : Array.isArray(answer) ? answer : [answer];
-  const suggested = recommended === undefined ? [] : Array.isArray(recommended) ? recommended : [recommended];
+  const picked = asList(answer);
+  const suggested = asList(recommended);
   const multi = decision.kind === 'multi';
   return (
     <div className='grid gap-0.5'>

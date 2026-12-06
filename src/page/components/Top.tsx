@@ -10,7 +10,7 @@ import { TopBar, TopBarDivider } from '../../ui/TopBar.tsx';
 import { isClosed } from '../../shared/status.ts';
 import { THEMES } from '../../shared/theme.ts';
 import type { PlanSummary } from '../../shared/types.ts';
-import { askConfirm, copyPlanPath, openPlan, pickTheme, setCommenting, stepChange, togglePanel } from '../actions.ts';
+import { askConfirm, copyPlanPath, openPlan, saveSettings, setCommenting, stepChange, toggleRail } from '../actions.ts';
 import { usePlanner } from '../store.ts';
 
 const THEME_OPTIONS: ThemeOption[] = THEMES.map(({ name, bg, accent }) => ({ name, bg, accent }));
@@ -129,7 +129,7 @@ export function Top() {
         label={settings.railOpen ? 'Hide the rail' : 'Show the rail'}
         data-part='rail-toggle'
         data-open={settings.railOpen || undefined}
-        onClick={() => togglePanel('rail')}
+        onClick={toggleRail}
       >
         <PanelRight size={16} />
         {/* a closed rail still says what's waiting in it, so nothing unsent is out of sight */}
@@ -143,7 +143,7 @@ export function Top() {
         )}
       </IconButton>
       <TopBarDivider />
-      <ThemeMenu theme={settings.theme} themes={THEME_OPTIONS} onPick={pickTheme} />
+      <ThemeMenu theme={settings.theme} themes={THEME_OPTIONS} onPick={(theme) => void saveSettings({ theme })} />
       <MoreMenu />
     </TopBar>
   );
