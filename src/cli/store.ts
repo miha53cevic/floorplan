@@ -185,6 +185,8 @@ export function send(root: string, name: string, kind: SendKind, message: string
     next.sentAnswers = state.answers;
     next.outbox.push(delivery);
     next.status = kind === 'build' ? 'built' : kind === 'end' ? 'ended' : 'open';
+    // an ended plan has no agent working on it: one still building reports in its own chat
+    if (kind === 'end') next.taken = null;
     next.conversation.push({
       from: 'user',
       kind,
@@ -213,9 +215,14 @@ export function takeOutbox(root: string, name: string): Delivery[] {
   return state.outbox;
 }
 
-export function reply(root: string, name: string, text: string): PlanState {
+/**
+ * The agent's reply, shown in the planner. An ended plan takes none: the user has left it, so the
+ * agent tells them in its own chat instead. Null then, and nothing is written.
+ */
+export function reply(root: string, name: string, text: string): PlanState | null {
   const body = text.trim();
   if (!body) throw new PlannerError('an empty reply');
+  if (readState(root, name).status === 'ended') return null;
   const revision = syncRevision(root, name).revision;
   return change(root, name, (state) => {
     state.conversation.push({ from: 'agent', text: body, revision, at: now() });
@@ -226,6 +233,9 @@ export function reply(root: string, name: string, text: string): PlanState {
 export function setStatus(root: string, name: string, status: PlanState['status']): PlanState {
   return change(root, name, (state) => {
     state.status = status;
+    if (status === 'ended') state.taken = null;
+    // reopened: an end nobody collected mustn't stop the next listen
+    if (status === 'open') state.outbox = state.outbox.filter((delivery) => delivery.kind !== 'end');
   });
 }
 

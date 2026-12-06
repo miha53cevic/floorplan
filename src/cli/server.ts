@@ -348,9 +348,9 @@ export async function startServer(
     }
     if (method === 'POST' && action === 'reply') {
       const input = await body<{ text: unknown }>(request);
-      reply(root, name, isString(input.text) ? input.text.slice(0, 20000) : '');
+      const posted = reply(root, name, isString(input.text) ? input.text.slice(0, 20000) : '');
       bump();
-      return json({ ok: true });
+      return json(posted ? { ok: true } : { ended: true });
     }
     if (method === 'POST' && action === 'status') {
       const input = await body<{ status: unknown }>(request);

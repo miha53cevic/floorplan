@@ -42,7 +42,7 @@ Plans live in `.lens-plan/`, which ignores itself in git.
 | ----------------------------------------------- | ----------------------------------------------------------- |
 | `lens-plan open <plan> [--no-open]`             | show a plan in the planner (reopens a closed one)           |
 | `lens-plan listen <plan>`                       | wait for the next send and print it (for the agent)         |
-| `lens-plan reply <plan> <text \| -> [--listen]` | show the agent's reply in the planner                       |
+| `lens-plan reply <plan> <text \| -> [--listen]` | show the agent's reply in the planner (an ended plan takes none) |
 | `lens-plan end <plan>`                          | end a plan                                                  |
 | `lens-plan list`                                | this repository's plans                                     |
 | `lens-plan ps`                                  | every planner running on this machine, its plans and agents |

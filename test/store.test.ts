@@ -15,6 +15,7 @@ import {
   send,
   setAnswers,
   syncRevision,
+  setStatus,
   takeOutbox,
 } from '../src/cli/store.ts';
 import { systemTokens } from '../src/cli/theme.ts';
@@ -71,7 +72,7 @@ describe('revisions', () => {
     syncRevision(root, 'sample');
     appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- edit -->');
     const state = reply(root, 'sample', 'Edited.');
-    expect(state.conversation.at(-1)).toMatchObject({ from: 'agent', text: 'Edited.', revision: 2 });
+    expect(state?.conversation.at(-1)).toMatchObject({ from: 'agent', text: 'Edited.', revision: 2 });
   });
 });
 
@@ -149,6 +150,37 @@ describe('sending', () => {
     const root = tempRoot();
     expect(() => addComment(root, 'nope', TARGET, 'x')).toThrow(PlannerError);
     expect(() => setAnswers(root, 'nope', [], {}, {})).toThrow(PlannerError);
+  });
+});
+
+describe('ending a plan', () => {
+  test('End after Build it leaves no agent working, and the build’s reply goes to the chat instead', () => {
+    const root = tempRoot();
+    send(root, 'sample', 'build', '');
+    takeOutbox(root, 'sample');
+    expect(readState(root, 'sample').taken).not.toBeNull();
+    send(root, 'sample', 'end', '');
+    expect(readState(root, 'sample')).toMatchObject({ status: 'ended', taken: null });
+    const said = readState(root, 'sample').conversation.length;
+    expect(reply(root, 'sample', 'Built it.')).toBeNull();
+    expect(readState(root, 'sample').conversation).toHaveLength(said);
+  });
+
+  test('the agent ending it leaves no agent working either', () => {
+    const root = tempRoot();
+    send(root, 'sample', 'build', '');
+    takeOutbox(root, 'sample');
+    setStatus(root, 'sample', 'ended');
+    expect(readState(root, 'sample').taken).toBeNull();
+  });
+
+  test('reopening drops an end nobody collected, so the next listen isn’t stopped by it', () => {
+    const root = tempRoot();
+    send(root, 'sample', 'end', '');
+    expect(readState(root, 'sample').outbox.map((delivery) => delivery.kind)).toEqual(['end']);
+    setStatus(root, 'sample', 'open');
+    expect(readState(root, 'sample').outbox).toEqual([]);
+    expect(reply(root, 'sample', 'Back.')).not.toBeNull();
   });
 });
 

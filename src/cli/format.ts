@@ -3,6 +3,10 @@
 import type { Delivery } from '../shared/types.ts';
 import { answerLabel } from '../shared/answers.ts';
 
+/** What `reply` prints when the user ended the plan: the reply wasn't posted. */
+export const REPLY_ENDED =
+  'ENDED — the user ended this plan, so the reply was not posted. Tell them in the chat instead, and stop listening.';
+
 const HEADS: Record<Delivery['kind'], string> = {
   feedback:
     'FEEDBACK — update the plan only. Do not build, edit project code, install anything or commit because of this.',
@@ -79,6 +83,7 @@ export function formatDelivery(delivery: Delivery, name: string, file: string): 
     out.push(
       'Next: implement it. When you are done, tell the user in the chat, and run',
       `  lens-plan reply ${name} "<what you built>"`,
+      'If the user ended the plan meanwhile, reply prints ENDED and posts nothing: the chat is enough.',
     );
   } else {
     out.push('Next: stop. Nothing to do in the plan.');

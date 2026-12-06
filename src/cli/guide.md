@@ -20,6 +20,8 @@ approvals and "looks good" are not `BUILD`.
    `lens-plan reply <name> "<what changed>" --listen`. The page reloads on its own, marks
    what changed since the last revision, and keeps the user's answers.
 5. `ENDED`: stop. `BUILD`: build the plan as it stands, then `lens-plan reply <name> "<what you built>"`.
+   The user may end the plan while you build; then `reply` prints `ENDED` and posts nothing, and
+   telling them in the chat is enough.
 
 If `listen` is killed, run it again: nothing sent is lost.
 

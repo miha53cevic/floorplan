@@ -186,6 +186,14 @@ describe('the API', () => {
     expect(await (await fetch(`${url}/`)).text()).toContain('"theme":"github-light"');
   });
 
+  test('a reply to an ended plan is not posted, and says so', async () => {
+    const { url } = await serve();
+    await change(`${plan(url)}/send`, 'POST', { kind: 'end' });
+    const answer = await change(`${plan(url)}/reply`, 'POST', { text: 'Built it.' });
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ ended: true });
+  });
+
   test('bad input is a 400 with a reason', async () => {
     const { url } = await serve();
     const empty = await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: '' });

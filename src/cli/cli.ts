@@ -7,7 +7,7 @@ import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
 import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
 import { call, clearServerInfo, ensureServer, findServer, listServers, writeServerInfo } from './discovery.ts';
-import { formatDelivery, mergeDeliveries } from './format.ts';
+import { formatDelivery, mergeDeliveries, REPLY_ENDED } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
@@ -226,7 +226,8 @@ async function main(argv: string[]): Promise<void> {
     const text = rest[1] === '-' ? await readStdin() : rest.slice(1).join(' ');
     if (!text.trim()) throw new PlannerError('reply needs a message: lens-plan reply <plan> "<text>" (or - for stdin)');
     const base = await ensureServer(root);
-    await call(base, 'POST', `${path}/reply`, { text });
+    const answer = (await (await call(base, 'POST', `${path}/reply`, { text })).json()) as { ended?: boolean };
+    if (answer.ended) return console.log(REPLY_ENDED);
     console.log('Replied.');
     if (flags.has('--listen')) await listen(root, name);
     return;
