@@ -75,6 +75,8 @@ describe('serving', () => {
       '/plan/server.log',
       '/plan/.gitignore',
       '/plan/sample.assets/../sample/state.json',
+      '/plan/sample.assets/..%2fsample/state.json',
+      '/plan/sample.assets/%2e%2e/server.json',
     ]) {
       expect((await fetch(`${url}${path}`)).status).toBe(404);
     }
@@ -191,6 +193,8 @@ describe('the API', () => {
     expect(((await empty.json()) as { error: string }).error).toContain('nothing new to send');
     expect((await change(`${plan(url)}/send`, 'POST', { kind: 'deploy' })).status).toBe(400);
     expect((await change(`${url}/api/plans/..%2fx/send`, 'POST', { kind: 'build' })).status).toBe(400);
+    expect((await change(`${url}/api/plans/%E0%A4%A/send`, 'POST', { kind: 'build' })).status).toBe(400);
+    expect((await fetch(`${url}/plan/%E0%A4%A.html`)).status).toBe(400);
   });
 
   test('plans are listed by name, and nothing outside .lens-plan/ is a plan', async () => {

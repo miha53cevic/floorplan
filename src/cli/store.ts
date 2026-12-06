@@ -55,6 +55,7 @@ function writeState(root: string, name: string, state: PlanState): void {
 }
 
 function change(root: string, name: string, edit: (state: PlanState) => void): PlanState {
+  requirePlan(root, name);
   const state = readState(root, name);
   edit(state);
   writeState(root, name, state);
@@ -71,11 +72,11 @@ export function ensurePlansDir(root: string): void {
   if (!existsSync(ignore)) writeFileSync(ignore, IGNORE);
 }
 
-export function planExists(root: string, name: string): boolean {
+function planExists(root: string, name: string): boolean {
   return existsSync(planFile(root, name));
 }
 
-function requirePlan(root: string, name: string): void {
+export function requirePlan(root: string, name: string): void {
   if (!planExists(root, name)) throw new PlannerError(`no plan named ${name} in .lens-plan/`);
 }
 
@@ -111,7 +112,6 @@ export function setAnswers(
   answers: Answers,
   defaults: Answers,
 ): PlanState {
-  requirePlan(root, name);
   return change(root, name, (state) => {
     state.decisions = decisions;
     state.answers = answers;
@@ -121,6 +121,7 @@ export function setAnswers(
 
 /** A built or ended plan takes nothing more; `lens-plan open` reopens it. */
 function requireOpen(root: string, name: string): void {
+  requirePlan(root, name);
   const { status } = readState(root, name);
   if (isClosed(status)) {
     throw new PlannerError(`this plan is ${status}: run lens-plan open ${name} to reopen it`);
@@ -128,7 +129,6 @@ function requireOpen(root: string, name: string): void {
 }
 
 export function addComment(root: string, name: string, target: Target, text: string): Comment {
-  requirePlan(root, name);
   requireOpen(root, name);
   const comment: Comment = { id: newId(), target, text, at: now() };
   change(root, name, (state) => {
@@ -139,7 +139,7 @@ export function addComment(root: string, name: string, target: Target, text: str
 
 /** A queued comment, rewritten before it's sent. A sent one is the agent's and stays as it was. */
 export function editComment(root: string, name: string, id: string, text: string): Comment {
-  requirePlan(root, name);
+  requireOpen(root, name);
   const comment = readState(root, name).queue.find((queued) => queued.id === id);
   if (!comment) throw new PlannerError('no such comment waiting to be sent');
   change(root, name, (state) => {
@@ -149,6 +149,7 @@ export function editComment(root: string, name: string, id: string, text: string
 }
 
 export function removeComment(root: string, name: string, id: string): PlanState {
+  requireOpen(root, name);
   return change(root, name, (state) => {
     state.queue = state.queue.filter((comment) => comment.id !== id);
   });
@@ -159,9 +160,9 @@ export function removeComment(root: string, name: string, id: string): PlanState
  * send, so the agent always sees the decisions as they stand.
  */
 export function send(root: string, name: string, kind: SendKind, message: string): Delivery {
-  requirePlan(root, name);
   // ending is always allowed: it's how a built plan is closed for good
-  if (kind !== 'end') requireOpen(root, name);
+  if (kind === 'end') requirePlan(root, name);
+  else requireOpen(root, name);
   const state = readState(root, name);
   const text = message.trim();
   const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers).length;
@@ -213,7 +214,6 @@ export function takeOutbox(root: string, name: string): Delivery[] {
 }
 
 export function reply(root: string, name: string, text: string): PlanState {
-  requirePlan(root, name);
   const body = text.trim();
   if (!body) throw new PlannerError('an empty reply');
   const revision = syncRevision(root, name).revision;
@@ -224,7 +224,6 @@ export function reply(root: string, name: string, text: string): PlanState {
 }
 
 export function setStatus(root: string, name: string, status: PlanState['status']): PlanState {
-  requirePlan(root, name);
   return change(root, name, (state) => {
     state.status = status;
   });

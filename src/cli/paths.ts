@@ -49,17 +49,11 @@ export const toPosix = (path: string): string => path.split(sep).join('/');
 export const relPath = (root: string, file: string): string => toPosix(relative(root, file));
 
 /**
- * `rest` (a URL path's tail) inside `dir`, or null when it would leave it. Only what a plan
+ * `path` (a decoded URL path's tail) inside `dir`, or null when it would leave it. Only what a plan
  * references beside it is served, never anything above its folder.
  */
-export function inside(dir: string, rest: string): string | null {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(rest);
-  } catch {
-    return null;
-  }
-  if (decoded.includes('\0')) return null;
-  const file = resolve(dir, decoded);
+export function inside(dir: string, path: string): string | null {
+  if (path.includes('\0')) return null;
+  const file = resolve(dir, path);
   return file.startsWith(dir + sep) ? file : null;
 }

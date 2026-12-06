@@ -9,6 +9,7 @@ import {
   ensurePlansDir,
   listPlans,
   readState,
+  removeComment,
   reply,
   revisionHtml,
   send,
@@ -47,8 +48,8 @@ describe('names and paths', () => {
   test('inside keeps paths within the folder', () => {
     expect(inside('/a/b', 'c.png')).toBe('/a/b/c.png');
     expect(inside('/a/b', '../c')).toBeNull();
-    expect(inside('/a/b', '%2e%2e/c')).toBeNull();
-    expect(inside('/a/b', '%')).toBeNull();
+    expect(inside('/a/b', 'x/../../c')).toBeNull();
+    expect(inside('/a/b', 'c\0.png')).toBeNull();
   });
 });
 
@@ -105,7 +106,10 @@ describe('sending', () => {
 
   test('a built plan is closed: no comments or feedback, and reopening is the way back', () => {
     const root = tempRoot();
+    const queued = addComment(root, 'sample', TARGET, 'kept');
     send(root, 'sample', 'build', '');
+    expect(() => editComment(root, 'sample', queued.id, 'later')).toThrow(/built/);
+    expect(() => removeComment(root, 'sample', queued.id)).toThrow(/built/);
     expect(() => addComment(root, 'sample', { selector: null, label: 'Plan', quote: null }, 'more')).toThrow(/built/);
     expect(() => send(root, 'sample', 'feedback', 'more')).toThrow(/lens-plan open sample/);
     expect(() => send(root, 'sample', 'build', '')).toThrow(PlannerError);

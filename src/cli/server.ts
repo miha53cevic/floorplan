@@ -10,10 +10,10 @@ import {
   editComment,
   ensurePlansDir,
   listPlans,
-  planExists,
   readState,
   removeComment,
   reply,
+  requirePlan,
   revisionHtml,
   send,
   setAnswers,
@@ -121,11 +121,12 @@ function injectSdk(html: string, sdk: string): string {
   return at >= 0 ? `${html.slice(0, at)}${tag}${html.slice(at)}` : `${html}${tag}`;
 }
 
-function safeDecode(text: string): string {
+/** A URL's path segment decoded; a malformed `%` is the caller's mistake (400), not the server's. */
+function decode(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
-    return '';
+    throw new PlannerError('a malformed URL');
   }
 }
 
@@ -144,6 +145,12 @@ async function body<T>(request: Request): Promise<T> {
 }
 
 const isString = (value: unknown): value is string => typeof value === 'string';
+
+function commentText(value: unknown): string {
+  const text = isString(value) ? value.trim().slice(0, 8000) : '';
+  if (!text) throw new PlannerError('an empty comment');
+  return text;
+}
 
 function parseTarget(value: unknown): Target {
   const target = value as Partial<Target> | null;
@@ -230,7 +237,7 @@ export async function startServer(
   }
 
   function view(name: string): PlanView {
-    if (!planExists(root, name)) throw new PlannerError(`no plan named ${name} in .lens-plan/`);
+    requirePlan(root, name);
     return {
       name,
       file: relPath(root, planFile(root, name)),
@@ -240,7 +247,7 @@ export async function startServer(
   }
 
   async function listen(name: string, request: Request): Promise<Response> {
-    if (!planExists(root, name)) throw new PlannerError(`no plan named ${name} in .lens-plan/`);
+    requirePlan(root, name);
     const was = listening(name);
     let handedOver = false;
     let resolveWait: () => void = () => {};
@@ -274,7 +281,7 @@ export async function startServer(
 
   async function api(request: Request, url: URL): Promise<Response> {
     const method = request.method;
-    const parts = url.pathname.split('/').slice(2).map(decodeURIComponent);
+    const parts = url.pathname.split('/').slice(2).map(decode);
     const [first, rawName, action, id] = parts;
 
     if (method === 'GET' && first === 'stamp') return json({ stamp: stamp() });
@@ -315,17 +322,13 @@ export async function startServer(
     }
     if (method === 'POST' && action === 'comments') {
       const input = await body<{ target: unknown; text: unknown }>(request);
-      const text = isString(input.text) ? input.text.trim().slice(0, 8000) : '';
-      if (!text) throw new PlannerError('an empty comment');
-      const comment = addComment(root, name, parseTarget(input.target), text);
+      const comment = addComment(root, name, parseTarget(input.target), commentText(input.text));
       bump();
       return json(comment);
     }
     if (method === 'PATCH' && action === 'comments' && id) {
       const input = await body<{ text: unknown }>(request);
-      const text = isString(input.text) ? input.text.trim().slice(0, 8000) : '';
-      if (!text) throw new PlannerError('an empty comment');
-      const comment = editComment(root, name, id, text);
+      const comment = editComment(root, name, id, commentText(input.text));
       bump();
       return json(comment);
     }
@@ -364,12 +367,14 @@ export async function startServer(
     const dir = plansDir(root);
     // only what a plan may use: plans, their <name>.assets/ folders, and planner.css. Never the server's
     // file or log, the .gitignore, or a plan's state folder (answers, snapshots)
-    const top = safeDecode(rest).split('/')[0] ?? '';
-    const allowed = rest.includes('/') ? top.endsWith('.assets') : top.endsWith('.html') || top === 'planner.css';
-    const file = allowed ? inside(dir, rest) : null;
+    const path = decode(rest);
+    const [top = '', ...under] = path.split('/');
+    const allowed = under.length ? top.endsWith('.assets') : top.endsWith('.html') || top === 'planner.css';
     if (!allowed) return fail('not found', 404);
+    // an asset stays inside its own <name>.assets/: `..` can't climb out to a state folder beside it
+    const file = under.length ? inside(join(dir, top), under.join('/')) : inside(dir, top);
     if (!file || !existsSync(file) || !statSync(file).isFile()) {
-      if (rest === 'planner.css') return new Response(plannerCss, { headers: { 'content-type': TYPES['.css']! } });
+      if (path === 'planner.css') return new Response(plannerCss, { headers: { 'content-type': TYPES['.css']! } });
       return fail('not found', 404);
     }
     const type = TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream';
