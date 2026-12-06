@@ -4,10 +4,9 @@ import { Hammer } from 'lucide-react';
 import { Button } from '../../../ui/Button.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
 import { changedAnswers } from '../../../shared/answers.ts';
+import { plural } from '../../../shared/text.ts';
 import { askConfirm, closed, send, setMessage } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** What Send would send, in words: "1 comment · 2 answers", "your message"; null when nothing. */
 function sendLabel(comments: number, answers: number, message: boolean, sentBefore: boolean): string | null {

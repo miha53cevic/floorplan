@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
+import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
 import { call, clearServerInfo, ensureServer, findServer, listServers, writeServerInfo } from './discovery.ts';
 import { formatDelivery, mergeDeliveries } from './format.ts';
@@ -76,10 +77,7 @@ async function ps(): Promise<void> {
       console.log(`  ${plan.name.padEnd(nameWidth)}   ${plan.status.padEnd(6)}  ${doing}`);
     }
   }
-  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
-  console.log(
-    `${count(servers.length, 'planner')} · ${listening} agent${listening === 1 ? '' : 's'} listening · ${working} working`,
-  );
+  console.log(`${plural(servers.length, 'planner')} · ${plural(listening, 'agent')} listening · ${working} working`);
 }
 
 /** Stops a server and waits until it's gone, so a command run right after doesn't find it still up. */
@@ -90,8 +88,7 @@ async function stopServer(base: string, stillUp: () => Promise<unknown>): Promis
   return told ?? 0;
 }
 
-const toldText = (told: number): string =>
-  told ? ` (told ${told} listening agent${told === 1 ? '' : 's'} to stop)` : '';
+const toldText = (told: number): string => (told ? ` (told ${plural(told, 'listening agent')} to stop)` : '');
 
 function openBrowser(url: string): void {
   const [command, ...args] =

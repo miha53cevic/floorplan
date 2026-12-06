@@ -14,6 +14,7 @@ import type {
   Target,
 } from '../shared/types.ts';
 import { answerLabel, changedAnswers } from '../shared/answers.ts';
+import { isClosed } from '../shared/status.ts';
 import { checkName, planFile, PlannerError, plansDir, stateDir } from './paths.ts';
 
 export const emptyState = (): PlanState => ({
@@ -121,7 +122,7 @@ export function setAnswers(
 /** A built or ended plan takes nothing more; `lens-plan open` reopens it. */
 function requireOpen(root: string, name: string): void {
   const { status } = readState(root, name);
-  if (status === 'built' || status === 'ended') {
+  if (isClosed(status)) {
     throw new PlannerError(`this plan is ${status}: run lens-plan open ${name} to reopen it`);
   }
 }

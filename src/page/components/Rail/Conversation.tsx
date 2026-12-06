@@ -7,10 +7,10 @@ import { Skeleton } from '../../../ui/Skeleton.tsx';
 import { Spinner } from '../../../ui/Spinner.tsx';
 import { cn } from '../../../ui/cn.ts';
 import { riseIn } from '../../../ui/motion.ts';
-import { agentState, formatSeconds, workingFor } from '../../../shared/agent.ts';
+import { isClosed } from '../../../shared/status.ts';
 import type { ConversationEntry } from '../../../shared/types.ts';
 import { reveal } from '../../actions.ts';
-import { useNow } from '../../hooks/useNow.ts';
+import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 import { Drafts } from './Drafts.tsx';
 
@@ -67,9 +67,7 @@ function Sent({ entry }: { entry: Extract<ConversationEntry, { from: 'user' }> }
 
 function Agent() {
   const view = usePlanner((state) => state.view);
-  const working = Boolean(view?.state.taken) && !view?.listening;
-  const now = useNow(working);
-  const agent = agentState(view, now);
+  const { agent, working } = useAgent();
   const unread = (view?.state.outbox.length ?? 0) > 0;
   if (agent === 'working') {
     const building = view?.state.status === 'built';
@@ -77,7 +75,7 @@ function Agent() {
       <div key='working' ref={riseIn} data-part='agent' data-state='working'>
         <div className='flex items-center gap-2 text-xs text-faint [&_.spin]:flex-none [&_.spin]:text-accent'>
           <Spinner size={11} />
-          {`agent ${building ? 'building' : 'working'} · ${formatSeconds(workingFor(view, now))}`}
+          {`agent ${building ? 'building' : 'working'} · ${working}`}
         </div>
         <div className='mt-2 grid [&_.skeleton]:my-[0.45em]'>
           <Skeleton />
@@ -87,7 +85,7 @@ function Agent() {
       </div>
     );
   }
-  if (view?.state.status === 'ended' || view?.state.status === 'built') {
+  if (view && isClosed(view.state.status)) {
     return (
       <div data-part='agent' data-state={view.state.status} className='text-xs text-faint'>
         {view.state.status === 'built' ? 'Built: this plan is closed.' : 'Plan ended: the agent stopped listening.'}

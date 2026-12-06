@@ -7,13 +7,14 @@ import { IconButton } from '../../ui/IconButton.tsx';
 import { Menu, MenuItem, MenuSection, MenuSeparator } from '../../ui/Menu.tsx';
 import { ThemeMenu, type ThemeOption } from '../../ui/ThemeMenu.tsx';
 import { TopBar, TopBarDivider } from '../../ui/TopBar.tsx';
+import { isClosed } from '../../shared/status.ts';
 import { THEMES } from '../../shared/theme.ts';
 import type { PlanSummary } from '../../shared/types.ts';
 import { askConfirm, copyPlanPath, openPlan, pickTheme, setCommenting, stepChange, togglePanel } from '../actions.ts';
 import { usePlanner } from '../store.ts';
 
 const THEME_OPTIONS: ThemeOption[] = THEMES.map(({ name, bg, accent }) => ({ name, bg, accent }));
-const done = (plan: PlanSummary): boolean => plan.status === 'built' || plan.status === 'ended';
+const done = (plan: PlanSummary): boolean => isClosed(plan.status);
 
 /** The open plan's name; its menu goes to the repository's other plans. */
 function PlanMenu() {

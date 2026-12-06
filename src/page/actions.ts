@@ -2,6 +2,8 @@
 import { slideIn, slideOut, stay } from '../ui/motion.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
 import { RAIL_WIDTH, type Settings } from '../shared/settings.ts';
+import { isClosed } from '../shared/status.ts';
+import { errorOf } from '../shared/text.ts';
 import { themeNamed } from '../shared/theme.ts';
 import type {
   Answer,
@@ -25,14 +27,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     headers: body === undefined ? { 'x-planner': '1' } : { 'x-planner': '1', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok) {
-    const text = await response.text();
-    let message = text;
-    try {
-      message = (JSON.parse(text) as { error?: string }).error ?? text;
-    } catch {}
-    throw new Error(message || `the server answered ${response.status}`);
-  }
+  if (!response.ok) throw new Error(await errorOf(response));
   return (await response.json()) as T;
 }
 
@@ -208,8 +203,7 @@ export function setCommenting(on: boolean): void {
 }
 
 /** A built or ended plan takes nothing more until `lens-plan open` reopens it. */
-export const closed = (view: PlanView | null): boolean =>
-  view?.state.status === 'built' || view?.state.status === 'ended';
+export const closed = (view: PlanView | null): boolean => isClosed(view?.state.status);
 
 /** An answer picked in the rail: saved, and the plan's inputs follow. */
 export async function setAnswer(id: string, answer: Answer | undefined): Promise<void> {

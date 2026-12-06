@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PlannerError, plansDir, serverFile, serverLog } from './paths.ts';
+import { errorOf } from '../shared/text.ts';
 import { plannerHome } from './settings.ts';
 import { VERSION } from './server.ts';
 
@@ -27,11 +28,29 @@ export function writeServerInfo(root: string, port: number): void {
 /** Removes the files only when they're still this process's: a newer server may have replaced the repository's. */
 export function clearServerInfo(root: string): void {
   const file = serverFile(root);
-  try {
-    const info = JSON.parse(readFileSync(file, 'utf8')) as ServerInfo;
-    if (info.pid === process.pid) rmSync(file);
-  } catch {}
+  if (readInfo(file)?.pid === process.pid) rmSync(file);
   rmSync(registryFile(process.pid), { force: true });
+}
+
+const readInfo = (file: string): ServerInfo | null => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as ServerInfo;
+  } catch {
+    return null;
+  }
+};
+
+const urlOf = (info: ServerInfo): string => `http://127.0.0.1:${info.port}`;
+
+type Health = { root?: string; pid?: number; version?: number };
+
+/** What a server says about itself, or null when it doesn't answer in time. */
+async function health(url: string): Promise<Health | null> {
+  try {
+    return (await (await fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) })).json()) as Health;
+  } catch {
+    return null;
+  }
 }
 
 /** Every server on this machine that still answers, with its base URL. The dead ones' entries are dropped. */
@@ -42,13 +61,9 @@ export async function listServers(): Promise<(ServerInfo & { url: string })[]> {
       .filter((file) => file.endsWith('.json'))
       .map(async (file) => {
         const path = join(registryDir(), file);
-        try {
-          const info = JSON.parse(readFileSync(path, 'utf8')) as ServerInfo;
-          const url = `http://127.0.0.1:${info.port}`;
-          const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) });
-          const health = (await response.json()) as { root?: string; pid?: number };
-          if (health.root === info.root && health.pid === info.pid) return { ...info, url };
-        } catch {}
+        const info = readInfo(path);
+        const said = info && (await health(urlOf(info)));
+        if (info && said?.root === info.root && said.pid === info.pid) return { ...info, url: urlOf(info) };
         rmSync(path, { force: true });
         return null;
       }),
@@ -58,24 +73,11 @@ export async function listServers(): Promise<(ServerInfo & { url: string })[]> {
 
 /** The running server's base URL, or null when none answers. */
 export async function findServer(root: string): Promise<string | null> {
-  const file = serverFile(root);
-  if (!existsSync(file)) return null;
-  let info: ServerInfo;
-  try {
-    info = JSON.parse(readFileSync(file, 'utf8')) as ServerInfo;
-  } catch {
-    return null;
-  }
-  const url = `http://127.0.0.1:${info.port}`;
-  try {
-    const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) });
-    const health = (await response.json()) as { root?: string; version?: number };
-    // a port reused by another repository's server, or a server from an older planner
-    if (health.root !== root || health.version !== VERSION) return null;
-    return url;
-  } catch {
-    return null;
-  }
+  const info = readInfo(serverFile(root));
+  if (!info) return null;
+  const said = await health(urlOf(info));
+  // a port reused by another repository's server, or a server from an older planner
+  return said?.root === root && said.version === VERSION ? urlOf(info) : null;
 }
 
 /**
@@ -110,13 +112,6 @@ export async function call(base: string, method: string, path: string, body?: un
     headers: { 'x-planner': '1', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok && response.status !== 204) {
-    const text = await response.text();
-    let message = text;
-    try {
-      message = (JSON.parse(text) as { error?: string }).error ?? text;
-    } catch {}
-    throw new PlannerError(message || `the server answered ${response.status}`);
-  }
+  if (!response.ok) throw new PlannerError(await errorOf(response));
   return response;
 }

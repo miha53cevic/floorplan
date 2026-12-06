@@ -1,14 +1,14 @@
 import { StatusBar, type BarStatus } from '../../ui/StatusBar.tsx';
-import { agentState, formatSeconds, workingFor } from '../../shared/agent.ts';
-import { useNow } from '../hooks/useNow.ts';
+import { isClosed } from '../../shared/status.ts';
+import { plural } from '../../shared/text.ts';
+import { useAgent } from '../hooks/useAgent.ts';
 import { usePlanner } from '../store.ts';
 
 export function Status() {
   const error = usePlanner((state) => state.error);
   const gone = usePlanner((state) => state.gone);
   const view = usePlanner((state) => state.view);
-  const now = useNow(Boolean(view?.state.taken) && !view?.listening);
-  const agent = agentState(view, now);
+  const { agent, working } = useAgent();
   const queued = view?.state.queue.length ?? 0;
   const status: BarStatus = gone
     ? { kind: 'gone', label: 'The planner stopped', detail: 'Run lens-plan open to start it again.' }
@@ -20,9 +20,9 @@ export function Status() {
           ? {
               kind: 'working',
               label: view.state.status === 'built' ? 'Agent building' : 'Agent working',
-              detail: formatSeconds(workingFor(view, now)),
+              detail: working,
             }
-          : view.state.status === 'ended' || view.state.status === 'built'
+          : isClosed(view.state.status)
             ? { kind: 'idle', label: view.state.status === 'built' ? 'Built' : 'Ended' }
             : agent === 'listening'
               ? { kind: 'done', label: 'Agent listening' }
@@ -33,9 +33,7 @@ export function Status() {
     <div data-part='status' data-agent={agent} data-error={error ?? undefined} className='contents'>
       <StatusBar
         status={status}
-        notices={
-          view ? [{ id: 'queued', text: `${queued} comment${queued === 1 ? '' : 's'} queued`, tone: 'plain' }] : []
-        }
+        notices={view ? [{ id: 'queued', text: `${plural(queued, 'comment')} queued`, tone: 'plain' }] : []}
       />
     </div>
   );
