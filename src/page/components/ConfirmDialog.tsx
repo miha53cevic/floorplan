@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { answerLabel } from '../../shared/answers.ts';
+import { buildCarries } from '../../shared/text.ts';
 import { askConfirm, send } from '../actions.ts';
 import { usePlanner } from '../store.ts';
 
@@ -42,10 +43,8 @@ export function ConfirmDialog() {
           {build ? (
             <>
               <p className='m-0 text-sm text-muted'>
-                The agent starts changing code, and the plan closes: no more feedback on it. With it go {answered} of{' '}
-                {decisions.length} answers
-                {queued > 0 && `, ${queued} comment${queued === 1 ? '' : 's'}`}
-                {message.trim() && ' and your message'}.
+                The agent starts changing code, and the plan closes: no more feedback on it.{' '}
+                {buildCarries(answered, decisions.length, queued, Boolean(message.trim()))}
               </p>
               {open.length > 0 && (
                 <div data-part='confirm-open' className='flex flex-col gap-1 rounded-md border border-line p-3'>
