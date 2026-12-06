@@ -5,9 +5,7 @@ import { useId, useRef, type ReactNode, type Ref } from 'react';
 import { cn } from './cn.ts';
 import { IconButton } from './IconButton.tsx';
 import { Kbd } from './Kbd.tsx';
-import { SwitchTrack } from './Switch.tsx';
 import { cssPx } from './zoom.ts';
-import { tipAttrs } from './Tip.tsx';
 
 // it grows from its button's corner, and goes quicker than it came
 const MENU =
@@ -108,42 +106,6 @@ function placeUnder(menu: HTMLElement | null, trigger: HTMLElement, align: 'star
   });
 }
 
-/** An open menu at a point (a right-click): its top left corner there, kept inside the window. */
-export function placeAt(menu: HTMLElement, x: number, y: number) {
-  const { width, height } = menu.getBoundingClientRect();
-  menu.style.right = 'auto';
-  // in CSS px, as the menu's own 8px margin is
-  const [left, top, right, bottom] = [x, y, window.innerWidth - width, window.innerHeight - height].map(cssPx);
-  menu.style.left = Math.max(8, Math.min(left, right - 8)) + 'px';
-  menu.style.top = Math.max(8, Math.min(top, bottom - 8)) + 'px';
-}
-
-/** Where a right-click was, and whether a button was still down (`buttons`) */
-interface MenuPoint {
-  clientX: number;
-  clientY: number;
-  buttons: number;
-}
-
-/** A menu opens where the reader right-clicked (the caller has prevented the browser's own). */
-export function openAt(menu: HTMLElement | null, { clientX, clientY, buttons }: MenuPoint) {
-  if (!menu) return;
-  const show = () => {
-    menu.showPopover?.(); // happy-dom has no popovers: the page tests click its items as they are
-    placeAt(menu, clientX, clientY); // once it's open: it has a size to keep inside the window
-  };
-  if (!buttons) return show();
-  // macOS fires contextmenu on the press, not the release: opened now, the popover's light dismiss
-  // would close it again on the pointerup that follows. So it opens once that has gone by.
-  const settle = (up: Event) => {
-    window.removeEventListener('pointerup', settle, true);
-    window.removeEventListener('pointercancel', settle, true);
-    if (up.type === 'pointerup') setTimeout(show);
-  };
-  window.addEventListener('pointerup', settle, true);
-  window.addEventListener('pointercancel', settle, true);
-}
-
 function closeMenu(item: HTMLElement) {
   item.closest<HTMLElement>('[popover]')?.hidePopover?.();
 }
@@ -174,36 +136,6 @@ export function MenuItem({ id, icon, shortcut, danger, disabled, onSelect, child
       {icon}
       <span className='min-w-0 flex-1'>{children}</span>
       {shortcut && <Kbd combo={shortcut} />}
-    </button>
-  );
-}
-
-interface MenuSwitchProps {
-  id?: string;
-  shortcut?: string;
-  tip?: string;
-  /** Can't be changed now: another setting decides it */
-  disabled?: boolean;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: ReactNode;
-}
-
-/** A setting turned on or off: the menu stays open, so several can change in a row. */
-export function MenuSwitch({ id, shortcut, tip, disabled, checked, onChange, children }: MenuSwitchProps) {
-  return (
-    <button
-      id={id}
-      role='menuitemcheckbox'
-      aria-checked={checked}
-      className={ITEM}
-      {...tipAttrs(tip)}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-    >
-      <span className='min-w-0 flex-1'>{children}</span>
-      {shortcut && <Kbd combo={shortcut} />}
-      <SwitchTrack checked={checked} />
     </button>
   );
 }

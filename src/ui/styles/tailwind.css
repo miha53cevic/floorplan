@@ -3,7 +3,7 @@
  * CSS has names: `base` (the reset and the helpers) and `components` (the code rows).
  * `reference` and `inline` make a utility read the design token itself (p-1 is padding: var(--space-1)), and
  * add no variables: tokens.css stays the only place a token is set. `--*: initial` closes the scales, so a
- * class with no token behind it gives no CSS (test/tokens.test.ts fails it).
+ * class with no token behind it gives no CSS.
  */
 
 @layer theme, base, components, utilities;

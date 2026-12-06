@@ -198,15 +198,6 @@ async function saveAnswers(): Promise<void> {
   await guard(() => api('POST', `${planPath(view.name)}/answers`, { decisions, answers, defaults }));
 }
 
-/** Takes the plan's recommendation as the reader's answer. */
-export async function acceptRecommendation(id: string): Promise<void> {
-  const { defaults, answers } = getState();
-  const recommended = defaults[id];
-  if (recommended === undefined || !hasAnswer(recommended)) return;
-  update({ answers: { ...answers, [id]: recommended } });
-  await saveAnswers();
-}
-
 export function reveal(selector: string | null): void {
   if (selector) toSdk({ type: 'reveal', selector });
 }

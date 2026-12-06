@@ -32,7 +32,7 @@ interface ChoiceProps {
 
 /**
  * A choice that looks like a row (ui/ListRow), the whole of it one target: picked, it takes the
- * selected look. In a `ChoiceList`.
+ * selected look.
  */
 export function Choice({
   type,
@@ -86,21 +86,5 @@ export function Choice({
         </span>
       )}
     </label>
-  );
-}
-
-interface ChoiceListProps {
-  /** radio: the list is one pick (a radiogroup) · checkbox: a group of ticks */
-  type: 'radio' | 'checkbox';
-  label: string;
-  children: ReactNode;
-}
-
-/** The rows of choices, close together. */
-export function ChoiceList({ type, label, children }: ChoiceListProps) {
-  return (
-    <div className='grid gap-1' role={type === 'radio' ? 'radiogroup' : 'group'} aria-label={label}>
-      {children}
-    </div>
   );
 }
