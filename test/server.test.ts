@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, type PlannerServer } from '../src/cli/server.ts';
 import type { Delivery, PlanSummary, PlanView } from '../src/shared/types.ts';
@@ -215,7 +215,13 @@ describe('the API', () => {
       railOpen: false,
       uiZoom: 133,
     });
-    expect(await response.json()).toEqual({ theme: 'andromeda-italic', railOpen: false, railWidth: 280, uiZoom: 100 });
+    expect(await response.json()).toEqual({
+      theme: 'andromeda-italic',
+      railOpen: false,
+      railWidth: 280,
+      uiZoom: 100,
+      timings: true,
+    });
     expect((await fetch(`${url}/api/settings`, { method: 'POST', body: '{}' })).status).toBe(403);
     await change(`${url}/api/settings`, 'POST', { theme: 'github-light' });
     expect(await (await fetch(`${url}/`)).text()).toContain('"theme":"github-light"');
@@ -223,6 +229,38 @@ describe('the API', () => {
     expect(await (await fetch(`${url}/`)).text()).toContain('<html lang="en">');
     await change(`${url}/api/settings`, 'POST', { uiZoom: 125 });
     expect(await (await fetch(`${url}/`)).text()).toContain('<html lang="en" style="zoom:1.25;--ui-zoom:1.25">');
+  });
+
+  test('timings: the page’s and its plan’s steps are kept, nothing else; a send to a waiting agent is timed', async () => {
+    const { url } = await serve();
+    const stamp = (await (await fetch(`${url}/api/stamp`)).json()) as { build: string };
+    expect(stamp.build).toBeString();
+    expect(await (await fetch(`${url}/`)).text()).toContain(`"build":"${stamp.build}"`);
+    await change(`${url}/api/timings`, 'POST', {
+      timings: [
+        { side: 'page', name: 'plan ready', ms: 80, detail: 'sample rev 1' },
+        { side: 'plan', name: 'mark changes', ms: 4 },
+        { side: 'server', name: 'forged', ms: 1 },
+        { side: 'page', name: 'bad', ms: -1 },
+      ],
+    });
+    const listening = fetch(`${plan(url)}/listen`);
+    await Bun.sleep(50);
+    await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: 'Hi.' });
+    await listening;
+    const lines = readFileSync(join(process.env.LENS_PLAN_HOME!, 'timings.jsonl'), 'utf8');
+    const names = lines
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { side?: string; name?: string })
+      .filter((line) => line.name)
+      .map((line) => `${line.side} ${line.name}`);
+    expect(names).toContain('page plan ready');
+    expect(names).toContain('plan mark changes');
+    expect(names).toContain('server send → listen');
+    expect(names).toContain('server start');
+    expect(names).not.toContain('server forged');
+    expect(names).not.toContain('page bad');
   });
 
   test('a reply to an ended plan is not posted, and says so', async () => {

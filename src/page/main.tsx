@@ -11,20 +11,34 @@ import { applyZoom } from '../ui/zoom.ts';
 import { DEFAULT_SETTINGS, parseSettings } from '../shared/settings.ts';
 import { applyTheme } from '../shared/theme.ts';
 import type { FromSdk } from '../shared/types.ts';
-import { checkStamp, currentTheme, fromPlan, onFrameMessage, onVisible, toSdk, watchStamp } from './actions.ts';
+import {
+  checkStamp,
+  currentTheme,
+  fromPlan,
+  onFrameMessage,
+  onVisible,
+  setPageBuild,
+  toSdk,
+  watchStamp,
+} from './actions.ts';
 import { onKeyDown, runKey } from './keys.ts';
 import { App } from './components/App.tsx';
 import { getState, initialState, update, usePlanner } from './store.ts';
 
-function readData(): { settings?: unknown } {
+function readData(): { settings?: unknown; build?: unknown } {
   try {
-    return JSON.parse(document.getElementById('planner-data')?.textContent || '{}') as { settings?: unknown };
+    return JSON.parse(document.getElementById('planner-data')?.textContent || '{}') as {
+      settings?: unknown;
+      build?: unknown;
+    };
   } catch {
     return {};
   }
 }
 
-update(initialState({ ...DEFAULT_SETTINGS, ...parseSettings(readData().settings) }));
+const data = readData();
+update(initialState({ ...DEFAULT_SETTINGS, ...parseSettings(data.settings) }));
+if (typeof data.build === 'string') setPageBuild(data.build);
 
 // the theme is the document's, and the plan's: painted now, and again when the pick changes
 const paint = () => {

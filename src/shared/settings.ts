@@ -8,6 +8,8 @@ export type Settings = {
   railWidth: number;
   /** The page's size in percent, one of UI_ZOOMS: the whole page zoomed, the plan too */
   uiZoom: number;
+  /** Steps' times go to ~/.lens-plan/timings.jsonl (cli/timings.ts); on unless turned off here */
+  timings: boolean;
 };
 
 // lens's Ask rail's limits
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   railOpen: true,
   railWidth: 340,
   uiZoom: 100,
+  timings: true,
 };
 
 /** The zoom a step away, staying within the steps; the default for a zoom that isn't one. */
@@ -46,5 +49,6 @@ export function parseSettings(input: unknown): Partial<Settings> {
   const railWidth = within(raw.railWidth, RAIL_WIDTH);
   if (railWidth !== undefined) out.railWidth = railWidth;
   if (typeof raw.uiZoom === 'number' && UI_ZOOMS.includes(raw.uiZoom)) out.uiZoom = raw.uiZoom;
+  if (typeof raw.timings === 'boolean') out.timings = raw.timings;
   return out;
 }

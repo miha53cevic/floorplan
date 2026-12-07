@@ -8,12 +8,21 @@ import { join } from 'node:path';
 import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
 import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
-import { call, clearServerInfo, ensureServer, findServer, listServers, writeServerInfo } from './discovery.ts';
+import {
+  call,
+  clearServerInfo,
+  ensureServer,
+  findServer,
+  listServers,
+  serverCodeChanged,
+  writeServerInfo,
+} from './discovery.ts';
 import { isBinary } from './bundle.ts';
 import { formatDelivery, mergeDeliveries, REPLY_ENDED, replyUnseen } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
+import { timingsReport } from './timings.ts';
 import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
 import pkg from '../../package.json' with { type: 'json' };
 import skill from '../../skills/lens-plan/SKILL.md' with { type: 'text' };
@@ -31,6 +40,9 @@ const HELP = `lens-plan: plan with your agent in the browser
   lens-plan ps                        every planner running on this machine, its plans and agents
   lens-plan stop [--all]              stop this repository's planner (--all: every one); agents
                                          listening on it are told to stop
+  lens-plan timings [--repo <name>] [--json]
+                                         how long each step took, in every repository
+                                         (~/.lens-plan/timings.jsonl)
   lens-plan guide                     how to write a plan (for agents)
   lens-plan update                    install the latest release, then stop running planners
   lens-plan setup                     install the /lens-plan skill (install.sh and update run it)
@@ -65,6 +77,7 @@ async function ps(): Promise<void> {
   const servers = await listServers();
   if (servers.length === 0) return console.log('No planners are running.');
   const now = Date.now();
+  const codeChanged = serverCodeChanged();
   const width = Math.max(...servers.map((server) => home(server.root).length));
   let listening = 0;
   let working = 0;
@@ -76,8 +89,13 @@ async function ps(): Promise<void> {
       idle = health.idleMs === undefined ? '' : ` · idle ${duration(health.idleMs)}`;
       plans = (await (await fetch(`${server.url}/api/plans`)).json()) as PlanSummary[];
     } catch {}
+    // from a checkout: a server runs the code it started with (the page rebuilds itself, the server doesn't)
+    const stale =
+      codeChanged !== null && codeChanged > Date.parse(server.started)
+        ? ' · older than its code: lens-plan stop, then open, to restart'
+        : '';
     console.log(
-      `${home(server.root).padEnd(width)}   ${server.url}   up ${duration(now - Date.parse(server.started))}${idle}`,
+      `${home(server.root).padEnd(width)}   ${server.url}   up ${duration(now - Date.parse(server.started))}${idle}${stale}`,
     );
     const nameWidth = Math.max(0, ...plans.map((plan) => plan.name.length));
     for (const plan of plans) {
@@ -229,6 +247,13 @@ async function main(argv: string[]): Promise<void> {
   }
 
   if (command === 'ps') return ps();
+  if (command === 'timings') {
+    const repoAt = argv.indexOf('--repo');
+    const repo = repoAt >= 0 ? (argv[repoAt + 1] ?? null) : null;
+    if (repoAt >= 0 && !repo) throw new PlannerError('--repo needs a repository name');
+    console.log(timingsReport(repo, flags.has('--json')));
+    return;
+  }
   if (command === 'stop' && flags.has('--all')) return stopAll();
 
   const root = findRoot(cwd);

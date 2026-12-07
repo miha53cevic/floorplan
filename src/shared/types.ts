@@ -105,7 +105,11 @@ export type PlanView = {
 };
 
 /** `GET /api/stamp[?since=<stamp>]`: changes whenever anything the page shows does; `since` holds it until then. */
-export type Stamp = { stamp: string };
+export type Stamp = {
+  stamp: string;
+  /** the page's bundle; from source it's rebuilt when its files change, and a page on an older one reloads */
+  build: string;
+};
 
 /** Messages between the page and the SDK in the plan's frame (postMessage, both ways). */
 export type FromSdk =
@@ -117,7 +121,9 @@ export type FromSdk =
   /** how many blocks the plan marked as changed since the previous revision */
   | { type: 'changes'; count: number }
   /** a page key pressed while the plan had focus (keys.ts); `mod`: with ⌘ or Ctrl */
-  | { type: 'key'; key: string; mod: boolean };
+  | { type: 'key'; key: string; mod: boolean }
+  /** how long one of the SDK's steps took, for the timings (page/timings.ts posts it) */
+  | { type: 'timing'; name: string; ms: number; detail?: string };
 
 export type ToSdk =
   | {

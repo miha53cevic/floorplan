@@ -33,10 +33,14 @@ The plan opens in your browser. Plans live in `.lens-plan/`, which git ignores.
 | `lens-plan list`         | this repository's plans                             |
 | `lens-plan ps`           | every running planner, its plans and agents         |
 | `lens-plan stop [--all]` | stop this repository's planner (`--all`: every one) |
+| `lens-plan timings`      | how long each step took (`--repo <name>`, `--json`) |
 | `lens-plan update`       | install the latest release                          |
 | `lens-plan --version`    | the version                                         |
 
 The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `lens-plan help` lists them all.
+
+Each step's time goes to `~/.lens-plan/timings.jsonl`, to hand over when something is slow
+(`"timings": false` in `~/.lens-plan/settings.json` turns it off).
 
 ## Development
 
@@ -45,7 +49,8 @@ Needs [Bun](https://bun.com) 1.4+.
 ```bash
 bun install
 bun run install-local     # link this checkout's command and skill (uninstall-local removes them)
-bun run planner …         # run the live source
+bun run planner …         # run the live source (the page rebuilds as you edit it; lens-plan ps
+                          # says when the server's own code changed and it needs a restart)
 bun run test              # typecheck, format check, tests
 bun run release minor     # from a Mac: test, bump, build, tag, push, GitHub release (patch | minor | major)
 ```

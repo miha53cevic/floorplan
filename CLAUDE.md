@@ -11,6 +11,9 @@
 - `bun run test`: typecheck, Prettier check, then `bun test test/`. Run it before calling a change done. Tests import from `bun:test`; server tests start a real server on a temp folder (`test/helpers.ts`), SDK tests run in happy-dom.
 - Prettier formats all code (`.prettierrc`, lens's: 2 spaces, single quotes, 120 columns). `src/cli/guide.md` is excluded: agents read its examples as written.
 
+- From source the server watches `src/page`, `src/ui` and `src/shared`, rebundles the page and the SDK when they change, and hands the new bundle's `build` in the stamp: open pages reload (not over a message or comment being written). The server's own code (`src/cli`) needs `lens-plan stop` and a new start; `lens-plan ps` flags a server older than it.
+- **Timings** (`cli/timings.ts`, as lens's): every step's time goes to `~/.lens-plan/timings.jsonl` (`LENS_PLAN_HOME`), on unless settings.json has `"timings": false`; each run starts with a line about the machine, the file is halved past 1 MB, a failed write is ignored. Sides: `cli`, `server` (`record`/`timed`), `page` (`page/timings.ts`, batched to `POST /api/timings`) and `plan` (the SDK posts `{type:'timing'}` to the page, which forwards it). `lens-plan timings` reads them. A new step worth watching is a `record(...)`/`timed(...)` or an `addTiming(...)`.
+
 ## Layout
 
 ```

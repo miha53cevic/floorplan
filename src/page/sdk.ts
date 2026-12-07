@@ -174,11 +174,18 @@ export function readBlocks(root: Document): { blocks: Block[]; elements: Element
 let changedElements: Element[] = [];
 
 export function markChanged(previous: string): Element[] {
+  const start = performance.now();
   const before = readBlocks(new DOMParser().parseFromString(previous, 'text/html')).blocks;
   const now = readBlocks(document);
   changedElements = changedBlocks(now.blocks, before).flatMap((at) => now.elements[at] ?? []);
   for (const element of changedElements) element.classList.add(`${PREFIX}-changed`);
   post({ type: 'changes', count: changedElements.length });
+  post({
+    type: 'timing',
+    name: 'mark changes',
+    ms: performance.now() - start,
+    detail: `${now.blocks.length} blocks, ${changedElements.length} changed`,
+  });
   return changedElements;
 }
 

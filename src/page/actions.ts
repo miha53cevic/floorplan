@@ -18,6 +18,7 @@ import type {
   ToSdk,
 } from '../shared/types.ts';
 import { getState, update, type RailTab } from './store.ts';
+import { addTiming, frameReady as timeFrameReady, timeLoad } from './timings.ts';
 
 const enc = encodeURIComponent;
 
@@ -52,6 +53,22 @@ const agentReplies = (view: PlanView | null): number =>
 // ---- loading ----
 
 let lastStamp = '';
+/** The bundle this page runs (the server's `build`, handed over in #planner-data) */
+let pageBuild = '';
+export const setPageBuild = (build: string): void => {
+  pageBuild = build;
+};
+/**
+ * From a checkout the server rebuilds the page when its sources change: a page on an older build
+ * reloads, but not over a message or a comment being written (it waits for the next stamp).
+ */
+function reloadIfRebuilt(build: string | undefined): boolean {
+  if (!build || !pageBuild || build === pageBuild) return false;
+  const { message, pick, editing } = getState();
+  if (message.trim() || pick?.text.trim() || editing) return false;
+  location.reload();
+  return true;
+}
 // the held stamp names the plan this tab shows (so the agent's `reply` knows whether anyone sees
 // it); switching plans asks again at once under the new name
 let heldStamp: AbortController | null = null;
@@ -68,10 +85,13 @@ export async function checkStamp(held = false): Promise<boolean> {
     if (plan) query.set('plan', plan);
     const controller = new AbortController();
     if (held) heldStamp = controller;
-    const { stamp } = await api<Stamp>('GET', `/api/stamp?${query}`, undefined, controller.signal).catch((error) => {
-      if (controller.signal.aborted) return { stamp: lastStamp };
-      throw error;
-    });
+    const { stamp, build } = await api<Stamp>('GET', `/api/stamp?${query}`, undefined, controller.signal).catch(
+      (error): Partial<Stamp> & { stamp: string } => {
+        if (controller.signal.aborted) return { stamp: lastStamp };
+        throw error;
+      },
+    );
+    if (reloadIfRebuilt(build)) return true;
     if (getState().gone) update({ gone: false });
     if (stamp === lastStamp) return true;
     lastStamp = stamp;
@@ -113,7 +133,8 @@ export async function refresh(): Promise<void> {
       : { decisions: view?.state.decisions ?? [], defaults: view?.state.defaults ?? {} }),
     ...(replied && before.railTab !== 'chat' ? { chatUnseen: true } : {}),
     ...(replied && document.visibilityState === 'hidden' ? { tabUnseen: true } : {}),
-  });
+  }); // the first answer: the page is on screen with what it shows
+  if (!before.loaded) timeLoad(view ? `${view.name} rev ${view.state.revision}` : 'no plan');
 }
 
 /**
@@ -174,6 +195,7 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
       changes: null,
       frameReady: frame()?.dataset.key ?? null,
     });
+    timeFrameReady(frame()?.dataset.key ?? '', `${view.name} rev ${view.state.revision}`);
     let previous: string | null = null;
     if (view.state.revision > 1) {
       const response = await fetch(`${planPath(view.name)}/revisions/${view.state.revision - 1}`);
@@ -205,6 +227,8 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[name=pick-text]')?.focus());
   } else if (message.type === 'scroll') {
     scrolled.set(view.name, message.y);
+  } else if (message.type === 'timing') {
+    addTiming({ side: 'plan', name: message.name, ms: message.ms, detail: message.detail });
   } else if (message.type === 'changes') {
     update({ changes: { count: message.count, at: -1 } });
   }

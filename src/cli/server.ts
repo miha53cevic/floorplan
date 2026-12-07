@@ -3,8 +3,9 @@
 // use. All state is on disk (store.ts), so a restart loses nothing but who's listening.
 import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { extname, join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
-import { bundles } from './bundle.ts';
+import { bundles, isBinary, type Bundles } from './bundle.ts';
 import { checkName, inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
 import {
   addComment,
@@ -24,6 +25,7 @@ import {
 } from './store.ts';
 import { readSettings, saveSettings } from './settings.ts';
 import { plannerCss } from './theme.ts';
+import { record, recordAll, TIMING_SIDES, type TimingSide } from './timings.ts';
 
 export const VERSION = 1;
 
@@ -31,6 +33,10 @@ export const VERSION = 1;
 const HOLD_MS = 25_000;
 /** An editor's save can be several file events (write, rename): they bump once. */
 const WATCH_DEBOUNCE_MS = 10;
+/** A save in the page's sources is often several files (a formatter, a branch switch): one rebuild */
+const SOURCE_DEBOUNCE_MS = 150;
+/** The sources the page and the SDK are bundled from: rebuilt when they change, from a checkout */
+const PAGE_SOURCES = ['page', 'ui', 'shared'].map((dir) => join(import.meta.dir, '..', dir));
 /** A gap between two `listen` requests shorter than this still counts as listening. */
 const LISTEN_GRACE_MS = 4_000;
 /**
@@ -174,16 +180,52 @@ function parseAnswers(value: unknown, decisions: Decision[]): Answers {
 
 const SEND_KINDS: SendKind[] = ['feedback', 'build', 'end'];
 
+/** The page's posted timings: its own and its plan's steps only, a batch at most, names and details short. */
+function parseTimings(value: unknown): { side: TimingSide; name: string; ms: number; detail?: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 100).flatMap((raw) => {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    const side = TIMING_SIDES.find((known) => known === item.side && (known === 'page' || known === 'plan'));
+    if (!side || !isString(item.name) || typeof item.ms !== 'number' || !Number.isFinite(item.ms) || item.ms < 0)
+      return [];
+    return [
+      {
+        side,
+        name: item.name.slice(0, 60),
+        ms: item.ms,
+        ...(isString(item.detail) && { detail: item.detail.slice(0, 200) }),
+      },
+    ];
+  });
+}
+
 export type PlannerServer = { port: number; url: string; stop: () => void };
 
 export async function startServer(
   root: string,
-  options: { port?: number; idleMs?: number; viewGraceMs?: number; onStop?: () => void } = {},
+  options: {
+    port?: number;
+    idleMs?: number;
+    viewGraceMs?: number;
+    /** From a checkout, rebuild the page when its sources change (on unless false; tests turn it off) */
+    watchSources?: boolean;
+    onStop?: () => void;
+  } = {},
 ): Promise<PlannerServer> {
+  const startedMs = performance.now();
   ensurePlansDir(root);
-  const built = await bundles();
-  const pageBundle = { script: inlineScript(built.pageScript), css: inlineStyle(built.pageCss) };
-  const sdkJs = inlineScript(built.sdk);
+  let pageBundle = { script: '', css: '' };
+  let sdkJs = '';
+  /** Names the bundle the page runs: a page that sees another in the stamp reloads */
+  let build = '';
+  const useBundles = (built: Bundles): void => {
+    pageBundle = { script: inlineScript(built.pageScript), css: inlineStyle(built.pageCss) };
+    sdkJs = inlineScript(built.sdk);
+    build = Bun.hash(built.pageScript + built.pageCss + built.sdk).toString(36);
+  };
+  const bundleStart = performance.now();
+  useBundles(await bundles());
+  record(root, 'server', 'bundle', performance.now() - bundleStart, isBinary() ? 'prebuilt' : 'from source');
 
   // bumped on every change the page should notice; the plans' own files are in the stamp by mtime
   let version = 0;
@@ -194,6 +236,9 @@ export async function startServer(
     for (const resolve of stampWaiters) resolve();
   };
   const waiters = new Map<string, Set<() => void>>();
+  // for the timings: when a send went to a waiting `listen`, and a reply to a page that will ask for it
+  const sentAt = new Map<string, number>();
+  const repliedAt = new Map<string, number>();
   const lastListen = new Map<string, number>();
   let lastRequest = Date.now();
   // pages holding a stamp, by the plan they show: a closed tab's request aborts, so it drops at once
@@ -255,6 +300,9 @@ export async function startServer(
       if (stopping) return json({ stopped: true });
       const deliveries = takeOutbox(root, name);
       handedOver = deliveries.length > 0;
+      const sent = sentAt.get(name);
+      if (handedOver && sent !== undefined) record(root, 'server', 'send → listen', performance.now() - sent, name);
+      sentAt.delete(name);
       return handedOver ? json({ deliveries }) : new Response(null, { status: 204 });
     } finally {
       set.delete(resolveWait);
@@ -305,7 +353,7 @@ export async function startServer(
         stampWaiters.delete(resolveWait);
       }
     }
-    return json({ stamp: stamp() });
+    return json({ stamp: stamp(), build });
   }
 
   async function api(request: Request, url: URL): Promise<Response> {
@@ -320,6 +368,10 @@ export async function startServer(
       return json(listPlans(root).map((plan) => ({ ...plan, listening: listening(plan.name) })));
     }
     if (method === 'POST' && first === 'settings') return json(saveSettings(await body<unknown>(request)));
+    if (method === 'POST' && first === 'timings') {
+      recordAll(root, parseTimings((await body<{ timings: unknown }>(request)).timings));
+      return json({ ok: true });
+    }
     if (method === 'POST' && first === 'stop') {
       const told = [...waiters.values()].reduce((count, set) => count + set.size, 0);
       setTimeout(() => stop(), 50);
@@ -328,7 +380,13 @@ export async function startServer(
     if (first !== 'plans' || !rawName) return fail('not found', 404);
     const name = checkName(rawName);
 
-    if (method === 'GET' && !action) return json(view(name));
+    if (method === 'GET' && !action) {
+      const replied = repliedAt.get(name);
+      repliedAt.delete(name);
+      const answer = json(view(name));
+      if (replied !== undefined) record(root, 'server', 'reply → page', performance.now() - replied, name);
+      return answer;
+    }
 
     if (method === 'GET' && action === 'revisions' && id) {
       const html = revisionHtml(root, name, Number(id));
@@ -373,6 +431,8 @@ export async function startServer(
       const kind = SEND_KINDS.find((known) => known === input.kind);
       if (!kind) throw new PlannerError('kind must be feedback, build or end');
       const delivery = send(root, name, kind, isString(input.message) ? input.message.slice(0, 20000) : '');
+      // timed only when an agent waits for it: otherwise it's the agent's absence that's measured
+      if ((waiters.get(name)?.size ?? 0) > 0) sentAt.set(name, performance.now());
       bump();
       wake(name);
       return json({ id: delivery.id });
@@ -380,6 +440,7 @@ export async function startServer(
     if (method === 'POST' && action === 'reply') {
       const input = await body<{ text: unknown }>(request);
       const posted = reply(root, name, isString(input.text) ? input.text.slice(0, 20000) : '');
+      if (posted && viewing(name)) repliedAt.set(name, performance.now());
       bump();
       return json(posted ? { ok: true, viewing: viewing(name) } : { ended: true });
     }
@@ -434,7 +495,7 @@ export async function startServer(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>lens.plan</title>
 <style>${pageBundle.css}</style>
-<script id="planner-data" type="application/json">${JSON.stringify({ settings }).replace(/</g, '\\u003c')}</script>
+<script id="planner-data" type="application/json">${JSON.stringify({ settings, build }).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
 <div id="root"></div>
@@ -495,6 +556,31 @@ export async function startServer(
     watchTimer = setTimeout(bump, WATCH_DEBOUNCE_MS);
   });
 
+  // from a checkout, the page's own sources: a change rebuilds it, and open pages reload (the stamp's
+  // build). The server's code (src/cli) needs a restart; `lens-plan ps` says when.
+  let sourceTimer: ReturnType<typeof setTimeout> | undefined;
+  const rebuild = async (changed: string): Promise<void> => {
+    const start = performance.now();
+    try {
+      useBundles(await bundles());
+      record(root, 'server', 'rebundle', performance.now() - start, changed);
+      bump();
+    } catch (error) {
+      // a file saved half-way: the page keeps the last bundle that built
+      console.error(`lens-plan: the page didn't rebuild after ${changed} changed:`, error);
+    }
+  };
+  const sourceWatchers =
+    isBinary() || options.watchSources === false
+      ? []
+      : PAGE_SOURCES.filter((dir) => existsSync(dir)).map((dir) =>
+          watch(dir, { recursive: true }, (_event, file) => {
+            if (!file || !/\.(tsx?|css)$/.test(file)) return;
+            clearTimeout(sourceTimer);
+            sourceTimer = setTimeout(() => void rebuild(file), SOURCE_DEBOUNCE_MS);
+          }),
+        );
+
   const idleMs = options.idleMs;
   const idleTimer = idleMs
     ? setInterval(() => {
@@ -513,6 +599,8 @@ export async function startServer(
     if (idleTimer) clearInterval(idleTimer);
     watcher.close();
     clearTimeout(watchTimer);
+    for (const sourceWatcher of sourceWatchers) sourceWatcher.close();
+    clearTimeout(sourceTimer);
     for (const resolve of stampWaiters) resolve();
     const anyone = waiters.size > 0;
     for (const name of waiters.keys()) wake(name);
@@ -526,5 +614,6 @@ export async function startServer(
   }
 
   const port = server.port ?? 0;
+  record(root, 'server', 'start', performance.now() - startedMs);
   return { port, url: `http://127.0.0.1:${port}`, stop };
 }

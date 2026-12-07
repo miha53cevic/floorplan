@@ -2,13 +2,15 @@
 // `.lens-plan/server.json` holds a repository's server's port; `~/.lens-plan/servers/<pid>.json` lists
 // them all. A server that doesn't answer /health is treated as gone.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { isBinary } from './bundle.ts';
 import { PlannerError, plansDir, serverFile, serverLog } from './paths.ts';
 import { errorOf } from '../shared/text.ts';
 import { plannerHome } from './settings.ts';
 import { VERSION } from './server.ts';
+import { record } from './timings.ts';
 
 export type ServerInfo = { port: number; pid: number; root: string; version: number; started: string };
 
@@ -86,8 +88,12 @@ export async function findServer(root: string): Promise<string | null> {
  * waits until it answers. Its output goes to `.lens-plan/server.log`.
  */
 export async function ensureServer(root: string): Promise<string> {
+  const start = performance.now();
   const running = await findServer(root);
-  if (running) return running;
+  if (running) {
+    record(root, 'cli', 'ensure server', performance.now() - start, 'running');
+    return running;
+  }
   mkdirSync(plansDir(root), { recursive: true });
   const log = openSync(serverLog(root), 'a');
   // the binary is the CLI; from source, Bun runs cli.ts
@@ -102,7 +108,10 @@ export async function ensureServer(root: string): Promise<string> {
   while (Date.now() < deadline) {
     await Bun.sleep(150);
     const url = await findServer(root);
-    if (url) return url;
+    if (url) {
+      record(root, 'cli', 'ensure server', performance.now() - start, 'started');
+      return url;
+    }
     if (child.exitCode !== null) break;
   }
   throw new PlannerError(`the server didn't start; see ${serverLog(root)}`);
@@ -117,4 +126,16 @@ export async function call(base: string, method: string, path: string, body?: un
   });
   if (!response.ok) throw new PlannerError(await errorOf(response));
   return response;
+}
+
+/** The newest change to the server's own code (src/cli, and src/shared it imports), from a checkout; null in the binary. */
+export function serverCodeChanged(): number | null {
+  if (isBinary()) return null;
+  let newest = 0;
+  for (const dir of [import.meta.dir, join(import.meta.dir, '..', 'shared')]) {
+    for (const file of readdirSync(dir)) {
+      if (/\.(ts|md)$/.test(file)) newest = Math.max(newest, statSync(join(dir, file)).mtimeMs);
+    }
+  }
+  return newest;
 }

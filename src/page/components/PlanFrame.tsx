@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { CopyCommand } from '../../ui/CopyCommand.tsx';
 import { usePlanner } from '../store.ts';
+import { frameStart } from '../timings.ts';
 
 /** How long a new frame may take to say ready before it's shown anyway (a plan whose page broke) */
 const READY_WITHIN_MS = 5000;
@@ -54,6 +55,10 @@ export function PlanFrame() {
 
   const src = view ? `/plan/${encodeURIComponent(view.name)}.html?rev=${view.state.revision}` : null;
   const key = view ? `${view.name}@${src}` : null;
+  // for the timings: from when the frame goes in to its SDK's ready
+  useEffect(() => {
+    if (key) frameStart(key);
+  }, [key]);
   useEffect(() => {
     if (!key || frameReady === key) return;
     const timer = setTimeout(() => setLate(key), READY_WITHIN_MS);
