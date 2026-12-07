@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isBinary } from './bundle.ts';
 import { PlannerError, plansDir, serverFile, serverLog } from './paths.ts';
 import { errorOf } from '../shared/text.ts';
 import { plannerHome } from './settings.ts';
@@ -89,7 +90,9 @@ export async function ensureServer(root: string): Promise<string> {
   if (running) return running;
   mkdirSync(plansDir(root), { recursive: true });
   const log = openSync(serverLog(root), 'a');
-  const child = spawn(process.execPath, [CLI, 'serve', '--root', root], {
+  // the binary is the CLI; from source, Bun runs cli.ts
+  const args = isBinary() ? ['serve', '--root', root] : [CLI, 'serve', '--root', root];
+  const child = spawn(process.execPath, args, {
     cwd: root,
     detached: true,
     stdio: ['ignore', log, log],

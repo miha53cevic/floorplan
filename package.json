@@ -18,7 +18,8 @@
     "format:check": "prettier --check src test scripts",
     "test": "bun run typecheck && bun run format:check && bun test --isolate test/",
     "install-local": "bun scripts/link.ts install",
-    "uninstall-local": "bun scripts/link.ts uninstall"
+    "uninstall-local": "bun scripts/link.ts uninstall",
+    "release": "bun scripts/release.ts"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

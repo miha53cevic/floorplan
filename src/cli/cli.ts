@@ -1,16 +1,22 @@
 #!/usr/bin/env bun
 // The `lens-plan` command. Everything but `serve` and `guide` talks to this repository's server,
 // starting it when needed.
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
 import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
 import { call, clearServerInfo, ensureServer, findServer, listServers, writeServerInfo } from './discovery.ts';
+import { isBinary } from './bundle.ts';
 import { formatDelivery, mergeDeliveries, REPLY_ENDED } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
+import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
+import pkg from '../../package.json' with { type: 'json' };
+import skill from '../../skills/lens-plan/SKILL.md' with { type: 'text' };
 
 const HELP = `lens-plan: plan with your agent in the browser
 
@@ -24,11 +30,19 @@ const HELP = `lens-plan: plan with your agent in the browser
   lens-plan stop [--all]              stop this repository's planner (--all: every one); agents
                                          listening on it are told to stop
   lens-plan guide                     how to write a plan (for agents)
+  lens-plan update                    install the latest release, then stop running planners
+  lens-plan setup                     install the /lens-plan skill (install.sh and update run it)
+  lens-plan --version
 
 <plan> is a name (editor-layout) or the file's path (.lens-plan/editor-layout.html).
 `;
 
 const IDLE_MS = 30 * 60_000;
+
+const VERSION = pkg.version;
+/** The checkout this runs from, when it isn't the binary */
+const CHECKOUT = join(import.meta.dir, '..', '..');
+const SKILLS_DIR = join(homedir(), '.claude', 'skills');
 
 const STOPPED =
   "STOPPED — the user stopped the planner. Stop listening, and don't start it again unless they ask. Nothing sent was lost.";
@@ -90,6 +104,45 @@ async function stopServer(base: string, stillUp: () => Promise<unknown>): Promis
 
 const toldText = (told: number): string => (told ? ` (told ${plural(told, 'listening agent')} to stop)` : '');
 
+/** `lens-plan stop --all`: every planner on the machine. */
+async function stopAll(): Promise<void> {
+  const servers = await listServers();
+  if (servers.length === 0) console.log('No planners are running.');
+  for (const server of servers) {
+    const stillUp = async () => (await listServers()).some((other) => other.pid === server.pid);
+    const told = await stopServer(server.url, stillUp).catch(() => 0);
+    console.log(`Stopped ${home(server.root)}${toldText(told)}`);
+  }
+}
+
+const fromCheckout = (what: string): PlannerError =>
+  new PlannerError(`this lens-plan runs from a checkout (${home(CHECKOUT)}); ${what}`);
+
+/** `lens-plan setup`: the skill, from the binary. */
+function setup(): void {
+  if (!isBinary()) throw fromCheckout('`bun run install-local` links its skill');
+  const result = installSkill(skill, SKILLS_DIR);
+  const dir = home(join(SKILLS_DIR, 'lens-plan'));
+  if (result === 'linked') console.log(`Left ${dir}: it links to a checkout (bun run uninstall-local there first).`);
+  else console.log(result === 'written' ? `Installed the skill in ${dir}.` : `The skill in ${dir} is current.`);
+}
+
+/** `lens-plan update`: the latest release over this binary, its skill, and every planner restarted. */
+async function update(): Promise<void> {
+  if (!isBinary()) throw fromCheckout('update it with `git pull && bun install` there');
+  const release = await latestRelease();
+  if (!isNewer(release.version, VERSION)) return console.log(`lens-plan ${VERSION} is the latest release.`);
+  const target = realpathSync(process.execPath);
+  console.log(`Downloading lens-plan ${release.version}…`);
+  await replaceBinary(target, release);
+  console.log(`lens-plan ${VERSION} → ${release.version}`);
+  if (release.notes) console.log(`\n${release.notes}\n`);
+  // the new binary's skill, not this one's
+  spawnSync(target, ['setup'], { stdio: 'inherit' });
+  // running planners still serve the old page; the next command starts the new one
+  await stopAll();
+}
+
 function openBrowser(url: string): void {
   const [command, ...args] =
     process.platform === 'darwin'
@@ -143,10 +196,16 @@ async function main(argv: string[]): Promise<void> {
   const [command, ...rest] = args;
   const cwd = process.cwd();
 
+  if (flags.has('--version') || command === 'version') {
+    console.log(isBinary() ? VERSION : `${VERSION} (source: ${home(CHECKOUT)})`);
+    return;
+  }
   if (!command || command === 'help' || flags.has('--help')) {
     console.log(HELP);
     return;
   }
+  if (command === 'update') return update();
+  if (command === 'setup') return setup();
   if (command === 'guide') {
     console.log(guide);
     return;
@@ -168,16 +227,7 @@ async function main(argv: string[]): Promise<void> {
   }
 
   if (command === 'ps') return ps();
-  if (command === 'stop' && flags.has('--all')) {
-    const servers = await listServers();
-    if (servers.length === 0) console.log('No planners are running.');
-    for (const server of servers) {
-      const stillUp = async () => (await listServers()).some((other) => other.pid === server.pid);
-      const told = await stopServer(server.url, stillUp).catch(() => 0);
-      console.log(`Stopped ${home(server.root)}${toldText(told)}`);
-    }
-    return;
-  }
+  if (command === 'stop' && flags.has('--all')) return stopAll();
 
   const root = findRoot(cwd);
   if (command === 'list') {

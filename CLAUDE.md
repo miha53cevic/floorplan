@@ -5,8 +5,9 @@
 
 ## Running and testing
 
-- Bun (>= 1.4) runs the `.ts` sources directly; no build step. `bun run planner …` runs the live source. The server bundles the page and the SDK with `Bun.build` when it starts.
+- Bun (>= 1.4) runs the `.ts` sources directly; no build step. `bun run planner …` runs the live source. From source the server bundles the page and the SDK with `Bun.build` when it starts (`cli/bundle.ts`).
 - `bun run install-local` / `uninstall-local` (`scripts/link.ts`): symlinks the CLI onto the PATH and the skill into `~/.claude/skills`; it only removes links that point into this checkout.
+- Releases are binaries, made by hand: `bun run release <level>` (`scripts/release.ts`) bundles the page and the SDK (`cli/bundle.ts`), compiles them into one macOS arm64 binary with `bun build --compile`, and publishes a GitHub release; `install.sh` and `lens-plan update` (`cli/update.ts`) install it, and `setup` writes the skill. In the binary `isBinary()` is true: the server uses the prebuilt bundles and starts itself as `<binary> serve`. Anything the CLI reads at run time must be an import (`with { type: 'text' }`), never a path beside the sources. No CI, no other platforms.
 - `bun run test`: typecheck, Prettier check, then `bun test test/`. Run it before calling a change done. Tests import from `bun:test`; server tests start a real server on a temp folder (`test/helpers.ts`), SDK tests run in happy-dom.
 - Prettier formats all code (`.prettierrc`, lens's: 2 spaces, single quotes, 120 columns). `src/cli/guide.md` is excluded: agents read its examples as written.
 
@@ -17,7 +18,7 @@ src/cli/      the `lens-plan` command, the server, state on disk
 src/page/     the planner page (React + Zustand: main.tsx, store.ts, actions.ts, components/), the SDK
               injected into plans (sdk.ts), plan-base.css (planner.css's element styles)
 src/ui/       the design system, forked from lens's; ours now, changed here
-scripts/      link.ts (install-local), themes.ts (regenerates src/shared/themes.json from lens)
+scripts/      link.ts (install-local), release.ts (bun run release), themes.ts (regenerates src/shared/themes.json from lens)
 src/shared/   wire types and pure helpers both sides use
 skills/       the /lens-plan skill (points at `lens-plan guide`)
 ```

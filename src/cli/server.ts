@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
+import { bundles } from './bundle.ts';
 import { checkName, inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
 import {
   addComment,
@@ -35,40 +36,6 @@ const LISTEN_GRACE_MS = 4_000;
 // the same in strings, template literals and regexes alike
 const inlineScript = (code: string): string => code.replace(/<\/script/gi, '<\\/script');
 const inlineStyle = (css: string): string => css.replace(/<\/style/gi, '<\\/style');
-
-/** The SDK injected into each plan: plain script, no styles of its own beyond what it adds at run time. */
-async function bundleSdk(): Promise<string> {
-  const result = await Bun.build({
-    entrypoints: [join(import.meta.dir, '..', 'page', 'sdk.ts')],
-    target: 'browser',
-    // inlined as classic <script>s: an ESM bundle's trailing `export { … }` is a syntax error there
-    format: 'iife',
-  });
-  if (!result.success) throw new PlannerError(`could not bundle the SDK: ${result.logs.join('\n')}`);
-  return inlineScript(await result.outputs[0]!.text());
-}
-
-/**
- * The planner's page, as lens bundles its viewer (render/web/bundle.ts): React and Tailwind, one
- * script and one stylesheet, built when the server starts.
- */
-async function bundlePage(): Promise<{ script: string; css: string }> {
-  // only here: the plugin loads a native module as it's imported
-  const { default: tailwind } = await import('bun-plugin-tailwind');
-  const result = await Bun.build({
-    entrypoints: [join(import.meta.dir, '..', 'page', 'main.tsx')],
-    format: 'iife',
-    target: 'browser',
-    jsx: { runtime: 'automatic' },
-    define: { 'process.env.NODE_ENV': '"production"' },
-    minify: { whitespace: true, syntax: true },
-    plugins: [tailwind],
-    throw: true,
-  });
-  const output = (extension: string) => result.outputs.find((file) => file.path.endsWith(extension))?.text() ?? '';
-  const [script, css] = await Promise.all([output('.js'), output('.css')]);
-  return { script: inlineScript(script), css: inlineStyle(css) };
-}
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -207,7 +174,9 @@ export async function startServer(
   options: { port?: number; idleMs?: number; onStop?: () => void } = {},
 ): Promise<PlannerServer> {
   ensurePlansDir(root);
-  const [pageBundle, sdkJs] = await Promise.all([bundlePage(), bundleSdk()]);
+  const built = await bundles();
+  const pageBundle = { script: inlineScript(built.pageScript), css: inlineStyle(built.pageCss) };
+  const sdkJs = inlineScript(built.sdk);
 
   // bumped on every change the page should notice; the plans' own files are in the stamp by mtime
   let version = 0;
