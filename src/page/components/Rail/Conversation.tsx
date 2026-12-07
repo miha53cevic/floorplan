@@ -1,7 +1,7 @@
 // The chat, as a thread: your sends are bubbles on the right (the message, then the decisions and the
 // comments under their own headers), the agent's replies open prose on the left, a rule above the reply
 // that moved the plan to a new revision; then what the agent is doing now, and the comments not sent yet.
-import { Hammer, MessageSquare, Power, SquareCheck } from 'lucide-react';
+import { Clock, Hammer, MessageSquare, Power, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
 import { Skeleton } from '../../../ui/Skeleton.tsx';
@@ -74,7 +74,8 @@ function Action({ entry }: { entry: UserEntry }) {
   );
 }
 
-function Sent({ entry }: { entry: UserEntry }) {
+/** A send; queued: sent while the agent works on an earlier one, so it waits for that reply. */
+function Sent({ entry, queued = false }: { entry: UserEntry; queued?: boolean }) {
   const parts = [
     entry.kind !== 'feedback' && <Action key='action' entry={entry} />,
     entry.message && (
@@ -86,8 +87,24 @@ function Sent({ entry }: { entry: UserEntry }) {
     entry.comments.length > 0 && <Comments key='comments' entry={entry} />,
   ].filter(Boolean);
   return (
-    <div ref={riseIn} data-part='user-send' data-kind={entry.kind} className='ml-7 flex flex-col gap-2'>
-      <div className='flex flex-col gap-3 rounded-lg bg-surface-2 px-3 py-2'>
+    <div
+      ref={riseIn}
+      data-part='user-send'
+      data-kind={entry.kind}
+      data-queued={queued || undefined}
+      className='ml-7 flex flex-col gap-2'
+    >
+      <div
+        className={cn(
+          'flex flex-col gap-3 rounded-lg px-3 py-2',
+          queued ? 'border border-dashed border-line-strong' : 'bg-surface-2',
+        )}
+      >
+        {queued && (
+          <div data-part='queued' className='-mb-2 flex items-center gap-1 text-xs text-faint'>
+            <Clock size={12} /> queued · goes to the agent after this reply
+          </div>
+        )}
         {parts.flatMap((part, index) =>
           index ? [<div key={`rule${index}`} className='h-px bg-line' />, part] : [part],
         )}
@@ -205,7 +222,14 @@ function Agent() {
 
 export function Conversation() {
   const conversation = usePlanner((state) => state.view?.state.conversation ?? []);
-  const shown = conversation.slice(-30);
+  const outbox = usePlanner((state) => state.view?.state.outbox);
+  const { agent } = useAgent();
+  // while the agent works, a send it hasn't taken (still in the outbox) waits under what it's writing
+  const waiting = new Set(agent === 'working' ? (outbox ?? []).map((delivery) => delivery.at) : []);
+  const isQueued = (entry: ConversationEntry) => entry.from === 'user' && waiting.has(entry.at);
+  const all = conversation.slice(-30);
+  const shown = all.filter((entry) => !isQueued(entry));
+  const queued = all.filter(isQueued) as UserEntry[];
   const lastReply = shown.findLast((entry) => entry.from === 'agent');
   let sentOn = -1;
   return (
@@ -222,6 +246,9 @@ export function Conversation() {
           : [reply];
       })}
       <Agent />
+      {queued.map((entry) => (
+        <Sent key={entry.at} entry={entry} queued />
+      ))}
       <Drafts />
     </section>
   );

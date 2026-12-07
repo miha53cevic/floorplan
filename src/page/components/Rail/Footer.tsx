@@ -5,11 +5,13 @@ import { ArrowUp, Hammer, MessageSquare, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
+import { TextArea } from '../../../ui/TextArea.tsx';
 import { cn } from '../../../ui/cn.ts';
 import { tipAttrs } from '../../../ui/Tip.tsx';
 import { changedAnswers } from '../../../shared/answers.ts';
 import { plural } from '../../../shared/text.ts';
 import { askConfirm, closed, send, setMessage, showRailTab } from '../../actions.ts';
+import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner, type RailTab } from '../../store.ts';
 
 /** What goes with the message, in the kind's color; a click shows where it's from. */
@@ -66,10 +68,17 @@ export function Footer() {
     (state) => changedAnswers(state.decisions, state.answers, state.view?.state.sentAnswers ?? {}).length,
   );
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
+  const { agent } = useAgent();
   if (isClosed) return <Closed />;
   const something = comments > 0 || answers > 0 || Boolean(message.trim());
   return (
     <div data-part='rail-foot' className='flex flex-none flex-col gap-2 border-t border-line p-3'>
+      {agent === 'working' && (
+        <div data-part='agent-busy' className='flex items-center gap-2 text-xs text-muted'>
+          <span className='dot [--dot:var(--accent)]' />
+          The agent is on your last message. What you send now waits in line.
+        </div>
+      )}
       <div className='flex flex-col gap-2 rounded-lg border border-line-strong bg-surface py-2 pr-2 pl-3 [transition:border-color_var(--motion)] focus-within:border-field-focus'>
         {(answers > 0 || comments > 0) && (
           <div data-part='send-chips' className='flex flex-wrap gap-2'>
@@ -88,10 +97,11 @@ export function Footer() {
           </div>
         )}
         <div className='flex items-end gap-2'>
-          <textarea
+          <TextArea
             name='message'
             rows={2}
-            className='min-h-12 min-w-0 flex-1 resize-none border-0 bg-transparent p-0 leading-[1.45] text-text placeholder:text-faint focus:outline-none'
+            bare
+            className='min-w-0 flex-1'
             placeholder='Message the agent'
             value={message}
             onChange={(event) => setMessage(event.target.value)}

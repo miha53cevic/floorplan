@@ -263,6 +263,33 @@ describe('the agent’s replies', () => {
   });
 });
 
+describe('a send while the agent works', () => {
+  test('waits under the agent’s placeholder, marked queued; the composer says so first', async () => {
+    const take = async () => {
+      if (state(planner).outbox.length) expect((await call('/listen', 'GET')).status).toBe(200);
+    };
+    await take();
+    await type('[name=message]', 'First.');
+    await key('[name=message]', 'Enter');
+    await until(() => state(planner).outbox.length === 1, 'the first send');
+    await take();
+    await until(() => $('[data-part=agent-busy]'), 'the busy line');
+    await type('[name=message]', 'Second.');
+    await key('[name=message]', 'Enter');
+    await until(() => $('[data-part=user-send][data-queued]'), 'the queued send');
+    const queued = must('[data-part=user-send][data-queued]');
+    expect(queued.textContent).toContain('Second.');
+    expect(queued.previousElementSibling!.getAttribute('data-state')).toBe('working');
+    expect($$('[data-part=user-send][data-queued]')).toHaveLength(1);
+    // the agent replies and takes it: it isn't queued any more
+    expect((await call('/reply', 'POST', { text: 'Done.' })).status).toBe(200);
+    await take();
+    await until(() => !$('[data-part=user-send][data-queued]'), 'taken');
+    expect((await call('/reply', 'POST', { text: 'Done too.' })).status).toBe(200);
+    await until(() => !$('[data-part=agent-busy]'), 'the agent idle');
+  });
+});
+
 describe('Build it and End plan ask first', () => {
   test('Build it opens a confirm; Cancel sends nothing; confirming builds', async () => {
     await click('[data-part=build]');

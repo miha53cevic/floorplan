@@ -1,23 +1,39 @@
-import type { ComponentProps } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { cn } from './cn.ts';
 
 interface TextAreaProps extends ComponentProps<'textarea'> {
   /** The code's font */
   mono?: boolean;
+  /** No border or padding of its own: it sits in a box that has them (the rail's composer) */
+  bare?: boolean;
 }
 
 /**
- * Text of more than one line to type (a message to the agent): ui/Field's border and focus, in a
- * box the reader drags taller (as lavish's). Give it its starting height with a `min-h-*` class.
- * One line is ui/Field.
+ * Text of more than one line to type (a message to the agent): ui/Field's border and focus. It starts
+ * at its `rows` and grows with what's typed, up to about 8 lines (40% of the window at most), then
+ * scrolls. One line is ui/Field.
  */
-export function TextArea({ mono, className, ...props }: TextAreaProps) {
+export function TextArea({ mono, bare, className, value, ...props }: TextAreaProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  // as tall as its text: measured from nothing, so it shrinks too (after a send empties it)
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    const border = element.offsetHeight - element.clientHeight;
+    element.style.height = element.scrollHeight + border + 'px';
+  }, [value]);
   return (
     <textarea
       {...props}
+      ref={ref}
+      value={value}
       data-part='textarea'
       className={cn(
-        'min-h-0 w-full resize-y rounded-md border border-line-strong bg-surface px-3 py-2 leading-[1.45] text-text [transition:border-color_var(--motion)] placeholder:text-faint focus:border-field-focus focus:outline-none disabled:opacity-60',
+        'max-h-[min(40vh,calc(8lh+16px))] min-h-0 w-full resize-none leading-[1.45] text-text placeholder:text-faint focus:outline-none',
+        bare
+          ? 'border-0 bg-transparent p-0'
+          : 'rounded-md border border-line-strong bg-surface px-3 py-2 [transition:border-color_var(--motion)] focus:border-field-focus disabled:opacity-60',
         mono && 'font-mono',
         className,
       )}

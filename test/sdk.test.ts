@@ -158,3 +158,23 @@ describe('the reader’s theme', () => {
     expect(document.documentElement.dataset.appearance).toBeUndefined();
   });
 });
+
+describe('visual options', () => {
+  test('a press on the card focuses its hidden radio without scrolling the page to it', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    document.querySelector('main')!.insertAdjacentHTML(
+      'beforeend',
+      `<fieldset data-decision="look"><legend>Which look?</legend>
+         <label><input type="radio" name="look" value="a"><figure><div id="pic">A</div></figure><span>A</span></label>
+       </fieldset>`,
+    );
+    const input = document.querySelector<HTMLInputElement>('[name=look]')!;
+    const calls: (FocusOptions | undefined)[] = [];
+    input.focus = (options?: FocusOptions) => void calls.push(options);
+    const press = new PointerEvent('pointerdown', { bubbles: true, cancelable: true });
+    document.getElementById('pic')!.addEventListener('pointerdown', sdk.focusCard, { once: true });
+    document.getElementById('pic')!.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    expect(calls).toEqual([{ preventScroll: true }]);
+  });
+});

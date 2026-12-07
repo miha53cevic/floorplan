@@ -56,7 +56,6 @@ function Composer() {
       <TextArea
         name='pick-text'
         rows={2}
-        className='min-h-16'
         placeholder='What should change here?'
         value={pick.text}
         autoFocus
@@ -94,7 +93,6 @@ export function Drafts() {
             <TextArea
               name='edit-text'
               rows={2}
-              className='min-h-16'
               autoFocus
               value={editing.text}
               onChange={(event) => setEditText(event.target.value)}

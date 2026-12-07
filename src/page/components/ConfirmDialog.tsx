@@ -3,6 +3,7 @@ import { Button } from '../../ui/Button.tsx';
 import { answerLabel } from '../../shared/answers.ts';
 import { buildCarries } from '../../shared/text.ts';
 import { askConfirm, send } from '../actions.ts';
+import { useAgent } from '../hooks/useAgent.ts';
 import { usePlanner } from '../store.ts';
 
 /** The confirm before Build it and End plan: a native <dialog>, so Escape and focus work as usual. */
@@ -15,6 +16,7 @@ export function ConfirmDialog() {
   const message = usePlanner((state) => state.message);
   const busy = usePlanner((state) => state.busy);
   const ref = useRef<HTMLDialogElement>(null);
+  const { agent } = useAgent();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -45,6 +47,12 @@ export function ConfirmDialog() {
               <p className='m-0 text-sm text-muted'>
                 The agent starts changing code, and the plan closes: no more feedback on it.{' '}
                 {buildCarries(answered, decisions.length, queued, Boolean(message.trim()))}
+                {agent === 'working' && (
+                  <span data-part='confirm-busy'>
+                    {' '}
+                    The agent is still on your last message: it builds after that reply.
+                  </span>
+                )}
               </p>
               {open.length > 0 && (
                 <div data-part='confirm-open' className='flex flex-col gap-1 rounded-md border border-line p-3'>

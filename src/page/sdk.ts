@@ -338,6 +338,18 @@ const OWN_STYLE = `
 label[${RECOMMENDED}]:not(:has(input:checked)) { outline: 1.5px dashed #5cb87a; outline-offset: 2px; }
 `;
 
+/**
+ * A visual option's radio is hidden at its card's top corner (plan-base.css): the focus a click on the
+ * card gives it would scroll the page up to it. Focused here without scrolling, the click still picks.
+ */
+export function focusCard(event: PointerEvent): void {
+  const label = event.target instanceof Element ? event.target.closest('fieldset[data-decision] label') : null;
+  const input = label?.querySelector(':scope > input');
+  if (!label?.querySelector(':scope > figure') || !(input instanceof HTMLInputElement)) return;
+  event.preventDefault();
+  input.focus({ preventScroll: true });
+}
+
 function start(): void {
   if (window.parent === window) return;
   const style = document.createElement('style');
@@ -415,6 +427,7 @@ function start(): void {
   document.addEventListener('change', onDecisionEvent);
   document.addEventListener('input', onDecisionEvent);
   document.addEventListener('click', onRadioClick);
+  document.addEventListener('pointerdown', focusCard);
   document.addEventListener('mousemove', onMove, { passive: true });
   document.addEventListener('click', onClick, true);
   document.addEventListener('mouseup', onSelectionEnd);
