@@ -51,7 +51,8 @@ function Composer() {
       )}
       <TextArea
         name='pick-text'
-        rows={3}
+        rows={2}
+        className='min-h-16'
         placeholder='What should change here?'
         value={pick.text}
         autoFocus
@@ -74,8 +75,6 @@ function Composer() {
 export function Drafts() {
   const queue = usePlanner((state) => state.view?.state.queue ?? []);
   const editing = usePlanner((state) => state.editing);
-  const picking = usePlanner((state) => state.pick !== null);
-  const commenting = usePlanner((state) => state.commenting);
   return (
     <>
       {queue.map((comment) =>
@@ -91,6 +90,7 @@ export function Drafts() {
             <TextArea
               name='edit-text'
               rows={2}
+              className='min-h-16'
               autoFocus
               value={editing.text}
               onChange={(event) => setEditText(event.target.value)}
@@ -130,13 +130,6 @@ export function Drafts() {
         ),
       )}
       <Composer />
-      {!picking && queue.length === 0 && (
-        <span data-part='comment-hint' className='text-xs text-faint'>
-          {commenting
-            ? 'Click any part of the plan (or select text) to comment on it.'
-            : 'Turn on Comment, then click any part of the plan to comment on it.'}
-        </span>
-      )}
     </>
   );
 }

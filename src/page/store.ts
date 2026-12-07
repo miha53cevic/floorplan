@@ -42,6 +42,12 @@ export type PageState = {
    * reader stepped to (-1: none yet). Null until the frame says; comes again with every load.
    */
   changes: { count: number; at: number } | null;
+  /** The plans have been asked for once: until then the pane waits rather than saying there are none */
+  loaded: boolean;
+  /** The key (`PlanFrame`'s) of the last plan frame whose SDK said ready: a newer frame stays hidden until it does */
+  frameReady: string | null;
+  /** The ? list of keys is open */
+  keysOpen: boolean;
 };
 
 export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState => ({
@@ -64,6 +70,9 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   chatUnseen: false,
   tabUnseen: false,
   changes: null,
+  loaded: false,
+  frameReady: null,
+  keysOpen: false,
 });
 
 export const usePlanner = create<PageState>(() => initialState());

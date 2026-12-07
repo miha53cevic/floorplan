@@ -1,7 +1,8 @@
 // Everything that changes the page's state or talks to the server.
 import { slideIn, slideOut, stay } from '../ui/motion.ts';
+import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
-import { RAIL_WIDTH, type Settings } from '../shared/settings.ts';
+import { DEFAULT_SETTINGS, RAIL_WIDTH, steppedZoom, type Settings } from '../shared/settings.ts';
 import { isClosed } from '../shared/status.ts';
 import { errorOf } from '../shared/text.ts';
 import { themeNamed } from '../shared/theme.ts';
@@ -91,6 +92,7 @@ export async function refresh(): Promise<void> {
   const replied = samePlan && agentReplies(view) > agentReplies(before.view);
   update({
     plans,
+    loaded: true,
     name: view ? name : null,
     view,
     answers: view?.state.answers ?? {},
@@ -102,15 +104,16 @@ export async function refresh(): Promise<void> {
   });
 }
 
+/**
+ * Switches to another plan. What's shown stays until the new plan arrives (refresh swaps it whole),
+ * and its frame until the new one is ready (PlanFrame): no empty pane, no rail that comes and goes.
+ */
 export function openPlan(name: string): void {
   if (getState().name === name) return;
   update({
     name,
-    view: null,
-    decisions: [],
-    answers: {},
-    defaults: {},
     pick: null,
+    editing: null,
     message: '',
     railTab: 'chat',
     changes: null,
@@ -138,16 +141,26 @@ export function toSdk(message: ToSdk): void {
 /** The theme the page is in, for the plan to wear too. */
 export const currentTheme = () => themeNamed(getState().settings.theme);
 
+/** A message from the open plan's frame (not a frame on its way out, nor anything else). */
+export const fromPlan = (event: MessageEvent): boolean =>
+  getState().view !== null && event.source === frame()?.contentWindow;
+
 export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void> {
   const { view } = getState();
-  if (!view || event.source !== frame()?.contentWindow) return;
+  if (!view || !fromPlan(event)) return;
   const message = event.data;
   const readOnly = closed(view);
   if (message.type === 'ready') {
     const ids = new Set(message.decisions.map((decision) => decision.id));
     // the reader's own answers, for the decisions the plan still has; its pre-picks are only defaults
     const answers = Object.fromEntries(Object.entries(view.state.answers).filter(([id]) => ids.has(id)));
-    update({ decisions: message.decisions, defaults: message.answers, answers, changes: null });
+    update({
+      decisions: message.decisions,
+      defaults: message.answers,
+      answers,
+      changes: null,
+      frameReady: frame()?.dataset.key ?? null,
+    });
     let previous: string | null = null;
     if (view.state.revision > 1) {
       const response = await fetch(`${planPath(view.name)}/revisions/${view.state.revision - 1}`);
@@ -341,5 +354,37 @@ export function toggleRail(): void {
   requestAnimationFrame(() => slideIn(document.getElementById('rail'), 'right'));
 }
 
+/** The rail's width for the pointer: measured on screen, set in CSS px (they differ once the page is zoomed). */
 export const railWidthAt = (event: PointerEvent, panel: HTMLElement): number =>
-  Math.round(Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, panel.getBoundingClientRect().right - event.clientX)));
+  Math.round(
+    Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, cssPx(panel.getBoundingClientRect().right - event.clientX))),
+  );
+
+/** The page's size a step bigger (1) or smaller (-1), or back to 100% (0). */
+export function stepZoom(by: -1 | 0 | 1): void {
+  const uiZoom = by === 0 ? DEFAULT_SETTINGS.uiZoom : steppedZoom(getState().settings.uiZoom, by);
+  if (uiZoom !== getState().settings.uiZoom) void saveSettings({ uiZoom });
+}
+
+// ---- the keys' actions (keys.ts) ----
+
+/** Chat ↔ Decisions; a hidden rail opens on the other one. */
+export function toggleRailTab(): void {
+  const { railTab, settings } = getState();
+  showRailTab(railTab === 'chat' ? 'decisions' : 'chat');
+  if (!settings.railOpen) toggleRail();
+}
+
+/** To the message box, opening the rail for it. */
+export function focusMessage(): void {
+  if (!getState().settings.railOpen) toggleRail();
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[name=message]')?.focus());
+}
+
+export const showKeys = (keysOpen: boolean): void => update({ keysOpen });
+
+/** ⌘↵: a comment being written goes in first, then everything is sent. */
+export async function sendNow(): Promise<void> {
+  if (getState().pick?.text.trim()) await addComment();
+  await send('feedback');
+}

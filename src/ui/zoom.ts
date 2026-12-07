@@ -13,3 +13,14 @@ export function pageZoom(): number {
 export function cssPx(screenPx: number): number {
   return screenPx / pageZoom();
 }
+
+/** Zooms the page to `percent`; 100 takes the zoom off. */
+export function applyZoom(root: HTMLElement, percent: number): void {
+  if (percent === 100) {
+    root.style.removeProperty('zoom');
+    root.style.removeProperty('--ui-zoom');
+    return;
+  }
+  root.style.setProperty('zoom', String(percent / 100));
+  root.style.setProperty('--ui-zoom', String(percent / 100));
+}

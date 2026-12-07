@@ -99,7 +99,7 @@ describe('defaults are not answers', () => {
     await click(must('[data-decision-id=order] input'));
     await until(() => state(planner).answers.order !== undefined, 'the rail answer');
     expect($$('[data-part=decision]').every((row) => row.dataset.answered === 'true')).toBe(true);
-    expect(text('[data-part=send]')).toBe('Send 2 answers');
+    expect(text('[data-part=send]')).toBe('Send 2 decisions');
   });
 });
 
@@ -251,6 +251,51 @@ describe('the rail and the theme, saved per machine', () => {
   });
 });
 
+describe('keys, as lens has them', () => {
+  test('single keys switch the rail’s tab, comment mode and the rail; not while typing', async () => {
+    const tab = () => must('[data-part=rail]').dataset.tab;
+    const before = tab();
+    await key('body', 'd');
+    expect(tab()).not.toBe(before);
+    await key('body', 'd');
+    expect(tab()).toBe(before);
+    // a letter typed in the message box is only a letter
+    await key('[name=message]', 'd');
+    expect(tab()).toBe(before);
+    const commenting = must('[data-part=comment-toggle]').getAttribute('aria-pressed');
+    await key('body', 'c');
+    expect(must('[data-part=comment-toggle]').getAttribute('aria-pressed')).not.toBe(commenting);
+    await key('body', 'c');
+    await key('body', '\\');
+    await until(() => !$('[data-part=rail]'), 'the rail closed');
+    await key('body', '\\');
+    await until(() => $('[data-part=rail]'), 'the rail open');
+  });
+
+  test('a key pressed in the plan comes up from its SDK; ? lists them all', async () => {
+    const before = must('[data-part=rail]').dataset.tab;
+    await fromSdk({ type: 'key', key: 'd', mod: false });
+    expect(must('[data-part=rail]').dataset.tab).not.toBe(before);
+    await fromSdk({ type: 'key', key: 'd', mod: false });
+    await key('body', '?');
+    await until(() => $$('[data-part=key-row]').length > 5, 'the keys');
+    await click('[data-part=keys-close]');
+    await until(() => $$('[data-part=key-row]').length === 0, 'the keys closed');
+  });
+});
+
+describe('UI size', () => {
+  test('the ⋯ menu zooms the whole page in lens’s steps, and it is saved', async () => {
+    await click('[data-part=zoom-in]');
+    await until(() => settings().uiZoom === 110, 'the size saved');
+    expect(document.documentElement.style.getPropertyValue('zoom')).toBe('1.1');
+    expect(text('[data-part=zoom-reset]')).toBe('110%');
+    await click('[data-part=zoom-reset]');
+    await until(() => settings().uiZoom === 100, 'back to 100%');
+    expect(document.documentElement.style.getPropertyValue('zoom')).toBe('');
+  });
+});
+
 describe('the plan menu', () => {
   test('lists the other plans, finished ones under Done, and opens one', async () => {
     writeFileSync(join(planner.root, '.lens-plan/other.html'), '<html><body><main>other</main></body></html>');
@@ -258,6 +303,14 @@ describe('the plan menu', () => {
     expect(must('[role=group][aria-label=Plans]').textContent).toContain('other');
     await click('#plan-other');
     await until(() => $('[data-part=frame]')?.getAttribute('src') === '/plan/other.html?rev=1', 'the other plan');
+    // no flicker: the old plan stays, dimmed, until the new one is ready, and the rail never goes
+    expect($('[data-part=empty]')).toBeNull();
+    expect($('[data-part=rail]')).not.toBeNull();
+    expect($('[data-part=frame-behind]')?.getAttribute('src')).toBe('/plan/sample.html?rev=1');
+    expect($('[data-part=loading]')).not.toBeNull();
+    await fromSdk({ type: 'ready', decisions: [], answers: {} });
+    await until(() => !$('[data-part=frame-behind]'), 'the old plan gone');
+    expect($('[data-part=loading]')).toBeNull();
     expect(location.search).toBe('?plan=other');
     expect(document.title).toBe('other · lens.plan');
   });

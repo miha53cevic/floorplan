@@ -1,8 +1,16 @@
 import { Power } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { CopyCommand } from '../../ui/CopyCommand.tsx';
 import { usePlanner } from '../store.ts';
+
+/** How long a new frame may take to say ready before it's shown anyway (a plan whose page broke) */
+const READY_WITHIN_MS = 5000;
+
+// scripts run and the plan's own popups open; no same origin, so it can't reach the page or the API
+const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
+// while the rail's edge is dragged the frame lets the pointer through, or it would swallow the drag
+const FRAME = 'absolute inset-0 size-full border-0 bg-bg [body:has([data-dragging])_&]:pointer-events-none';
 
 /** After End plan, as lens's Ended page: what happened, what was kept, how to come back. */
 function Ended({ name, file, onShow }: { name: string; file: string; onShow: () => void }) {
@@ -25,11 +33,43 @@ function Ended({ name, file, onShow }: { name: string; file: string; onShow: () 
   );
 }
 
-/** The open plan in a sandboxed frame; a new revision is a new frame (its `key`), so it reloads. */
+const LoadingLine = () => (
+  <span data-part='loading' className='loading-line' aria-hidden>
+    <span />
+  </span>
+);
+
+/**
+ * The open plan in a sandboxed frame. A new revision, or another plan, is a new frame (its `key`):
+ * it loads hidden behind the one shown, dimmed, until its SDK says ready, then takes its place.
+ */
 export function PlanFrame() {
   const view = usePlanner((state) => state.view);
+  const loaded = usePlanner((state) => state.loaded);
+  const frameReady = usePlanner((state) => state.frameReady);
   const [shown, setShown] = useState<string | null>(null);
-  if (!view) {
+  // the last frame that was ready, kept on screen while the next one loads
+  const last = useRef<{ key: string; src: string; title: string } | null>(null);
+  const [late, setLate] = useState<string | null>(null);
+
+  const src = view ? `/plan/${encodeURIComponent(view.name)}.html?rev=${view.state.revision}` : null;
+  const key = view ? `${view.name}@${src}` : null;
+  useEffect(() => {
+    if (!key || frameReady === key) return;
+    const timer = setTimeout(() => setLate(key), READY_WITHIN_MS);
+    return () => clearTimeout(timer);
+  }, [key, frameReady]);
+
+  // the first ask for the plans hasn't come back: nothing to say yet, not "no plans"
+  if (!loaded) {
+    return (
+      <div className='relative'>
+        <LoadingLine />
+      </div>
+    );
+  }
+  if (!view || !src || !key) {
+    last.current = null;
     return (
       <div
         data-part='empty'
@@ -44,19 +84,34 @@ export function PlanFrame() {
     );
   }
   if (view.state.status === 'ended' && shown !== view.name) {
+    last.current = null;
     return <Ended name={view.name} file={view.file} onShow={() => setShown(view.name)} />;
   }
-  const src = `/plan/${encodeURIComponent(view.name)}.html?rev=${view.state.revision}`;
+
+  const ready = frameReady === key || late === key;
+  if (ready) last.current = { key, src, title: view.name };
+  const behind = !ready && last.current && last.current.key !== key ? last.current : null;
+  const frames = [...(behind ? [{ ...behind, current: false }] : []), { key, src, title: view.name, current: true }];
   return (
-    <iframe
-      key={`${view.name}@${src}`}
-      data-part='frame'
-      title={view.name}
-      src={src}
-      // scripts run and the plan's own popups open; no same origin, so it can't reach the page or the API.
-      // While the rail's edge is dragged the frame lets the pointer through, or it would swallow the drag.
-      sandbox='allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox'
-      className='size-full border-0 bg-bg [body:has([data-dragging])_&]:pointer-events-none'
-    />
+    <div className='relative min-h-0 min-w-0'>
+      {/* one keyed list, the frame shown first: React keeps it where it is, as a moved frame would load again */}
+      {frames.map((frame) => (
+        <iframe
+          key={frame.key}
+          data-part={frame.current ? 'frame' : 'frame-behind'}
+          data-key={frame.key}
+          title={frame.title}
+          src={frame.src}
+          sandbox={SANDBOX}
+          tabIndex={frame.current ? undefined : -1}
+          className={
+            frame.current
+              ? `${FRAME} ${behind ? 'invisible' : ''}`
+              : `${FRAME} pointer-events-none opacity-45 [transition:opacity_var(--motion)]`
+          }
+        />
+      ))}
+      {!ready && <LoadingLine />}
+    </div>
   );
 }

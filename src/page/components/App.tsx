@@ -1,6 +1,7 @@
 import { railWidthAt, saveSettings } from '../actions.ts';
 import { usePlanner } from '../store.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
+import { KeysDialog } from './KeysDialog.tsx';
 import { PlanFrame } from './PlanFrame.tsx';
 import { Rail } from './Rail/index.tsx';
 import { Resizer } from './Resizer.tsx';
@@ -30,6 +31,7 @@ export function App() {
       </div>
       <Status />
       <ConfirmDialog />
+      <KeysDialog />
     </div>
   );
 }

@@ -161,6 +161,30 @@
     color: var(--text);
   }
 
+  /* something on its way (a plan into its pane): a stretch of the accent running along a 2px line */
+  .loading-line {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .loading-line > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: var(--accent);
+    animation: loading-line 1.1s var(--ease-out) infinite;
+  }
+  @keyframes loading-line {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 250% 0;
+    }
+  }
+
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -181,7 +205,7 @@
     *::after {
       transition: none !important;
     }
-    :not(.spin, .pulse, .row.flash) {
+    :not(.spin, .pulse, .row.flash, .loading-line > span) {
       animation: none !important;
     }
   }

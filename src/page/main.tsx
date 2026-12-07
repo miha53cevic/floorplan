@@ -7,10 +7,12 @@ import '../ui/styles/base.css';
 import { ErrorBoundary } from '../ui/ErrorBoundary.tsx';
 import { motionReady } from '../ui/motion.ts';
 import { installTooltips } from '../ui/tooltip.tsx';
+import { applyZoom } from '../ui/zoom.ts';
 import { DEFAULT_SETTINGS, parseSettings } from '../shared/settings.ts';
 import { applyTheme } from '../shared/theme.ts';
 import type { FromSdk } from '../shared/types.ts';
-import { checkStamp, currentTheme, onFrameMessage, onVisible, toSdk, watchStamp } from './actions.ts';
+import { checkStamp, currentTheme, fromPlan, onFrameMessage, onVisible, toSdk, watchStamp } from './actions.ts';
+import { onKeyDown, runKey } from './keys.ts';
 import { App } from './components/App.tsx';
 import { getState, initialState, update, usePlanner } from './store.ts';
 
@@ -41,10 +43,17 @@ title();
 
 usePlanner.subscribe((state, previous) => {
   if (state.settings.theme !== previous.settings.theme) paint();
+  // the server wrote the size on the page too, so this changes nothing at start
+  if (state.settings.uiZoom !== previous.settings.uiZoom) applyZoom(document.documentElement, state.settings.uiZoom);
   if (state.view?.name !== previous.view?.name || state.tabUnseen !== previous.tabUnseen) title();
 });
 
-window.addEventListener('message', (event) => void onFrameMessage(event as MessageEvent<FromSdk>));
+window.addEventListener('message', (event: MessageEvent<FromSdk>) => {
+  // a key pressed in the plan: the page's own, passed up by the SDK
+  if (event.data?.type === 'key' && fromPlan(event)) return runKey(event.data.key, event.data.mod);
+  void onFrameMessage(event);
+});
+document.addEventListener('keydown', onKeyDown);
 document.addEventListener('visibilitychange', () => {
   onVisible();
   void checkStamp();

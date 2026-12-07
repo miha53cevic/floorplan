@@ -393,21 +393,27 @@ export async function startServer(
     return new Response(Bun.file(file), { headers });
   }
 
-  // the settings go in with the page, so it opens in its theme and with its panels as they were
-  const page = (): string => `<!doctype html>
-<html lang="en">
+  // the settings go in with the page, so it opens in its theme, at its size and with its panels as they were
+  const page = (): string => {
+    const settings = readSettings();
+    // as lens: the page arrives zoomed, and main.tsx keeps it so
+    const zoom =
+      settings.uiZoom === 100 ? '' : ` style="zoom:${settings.uiZoom / 100};--ui-zoom:${settings.uiZoom / 100}"`;
+    return `<!doctype html>
+<html lang="en"${zoom}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>lens.plan</title>
 <style>${pageBundle.css}</style>
-<script id="planner-data" type="application/json">${JSON.stringify({ settings: readSettings() }).replace(/</g, '\\u003c')}</script>
+<script id="planner-data" type="application/json">${JSON.stringify({ settings }).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
 <div id="root"></div>
 <script>${pageBundle.script}</script>
 </body>
 </html>`;
+  };
 
   const server: Bun.Server<undefined> = Bun.serve({
     hostname: '127.0.0.1',

@@ -10,12 +10,12 @@ export function listing(parts: string[]): string {
 }
 
 /**
- * What goes with Build it, for its confirm: only what there is. "With it go 2 of 3 answers and
+ * What goes with Build it, for its confirm: only what there is. "With it go 2 of 3 decisions and
  * 1 comment.", "With it goes your message.", or "The plan goes as it stands." when nothing does.
  */
 export function buildCarries(answered: number, decisions: number, comments: number, message: boolean): string {
   const parts = [
-    decisions ? `${answered} of ${plural(decisions, 'answer')}` : '',
+    decisions ? `${answered} of ${plural(decisions, 'decision')}` : '',
     comments ? plural(comments, 'comment') : '',
     message ? 'your message' : '',
   ].filter(Boolean);

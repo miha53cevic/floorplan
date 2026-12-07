@@ -3,7 +3,7 @@ import { cn } from './cn.ts';
 import { tipAttrs } from './Tip.tsx';
 
 const BUTTON =
-  'relative inline-flex flex-none items-center gap-2 rounded-full border text-sm font-medium whitespace-nowrap motion-colors';
+  'relative inline-flex flex-none items-center justify-center gap-2 rounded-full border text-sm font-medium whitespace-nowrap motion-colors';
 
 const VARIANTS = {
   // the hover tint over the button's own surface, so it stays opaque; on (a verdict given): the selected look

@@ -115,7 +115,9 @@ export type FromSdk =
   | { type: 'pick'; target: Target }
   | { type: 'scroll'; y: number }
   /** how many blocks the plan marked as changed since the previous revision */
-  | { type: 'changes'; count: number };
+  | { type: 'changes'; count: number }
+  /** a page key pressed while the plan had focus (keys.ts); `mod`: with ⌘ or Ctrl */
+  | { type: 'key'; key: string; mod: boolean };
 
 export type ToSdk =
   | {

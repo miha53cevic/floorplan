@@ -1,6 +1,18 @@
 // The top bar, laid out as lens's viewer header: the name, then the rail's and the page's controls
 // on the right, ending in the theme and the ⋯ menu.
-import { Check, ChevronDown, ChevronUp, Copy, Ellipsis, MousePointerClick, PanelRight, Power } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Ellipsis,
+  Keyboard,
+  Minus,
+  MousePointerClick,
+  PanelRight,
+  Plus,
+  Power,
+} from 'lucide-react';
 import { Brand } from '../../ui/Brand.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
@@ -10,7 +22,18 @@ import { TopBar, TopBarDivider } from '../../ui/TopBar.tsx';
 import { isClosed } from '../../shared/status.ts';
 import { THEMES } from '../../shared/theme.ts';
 import type { PlanSummary } from '../../shared/types.ts';
-import { askConfirm, copyPlanPath, openPlan, saveSettings, setCommenting, stepChange, toggleRail } from '../actions.ts';
+import { UI_ZOOMS } from '../../shared/settings.ts';
+import {
+  askConfirm,
+  copyPlanPath,
+  openPlan,
+  saveSettings,
+  setCommenting,
+  showKeys,
+  stepChange,
+  stepZoom,
+  toggleRail,
+} from '../actions.ts';
 import { usePlanner } from '../store.ts';
 
 const THEME_OPTIONS: ThemeOption[] = THEMES.map(({ name, bg, accent }) => ({ name, bg, accent }));
@@ -55,6 +78,43 @@ function PlanMenu() {
   );
 }
 
+/** lens's UI size: the whole page zoomed, the plan too, in the browser's steps. The menu stays open. */
+function ZoomRow() {
+  const zoom = usePlanner((state) => state.settings.uiZoom);
+  return (
+    <div data-part='ui-zoom' className='flex items-center gap-1 px-2 py-1'>
+      <span className='flex-1'>UI size</span>
+      <IconButton
+        size='sm'
+        label='Smaller'
+        data-part='zoom-out'
+        disabled={zoom === UI_ZOOMS[0]}
+        onClick={() => stepZoom(-1)}
+      >
+        <Minus size={13} />
+      </IconButton>
+      <button
+        type='button'
+        data-part='zoom-reset'
+        aria-label='Back to 100%'
+        className='w-11 text-center text-sm tabular-nums text-muted hover:text-text'
+        onClick={() => stepZoom(0)}
+      >
+        {zoom}%
+      </button>
+      <IconButton
+        size='sm'
+        label='Bigger'
+        data-part='zoom-in'
+        disabled={zoom === UI_ZOOMS[UI_ZOOMS.length - 1]}
+        onClick={() => stepZoom(1)}
+      >
+        <Plus size={13} />
+      </IconButton>
+    </div>
+  );
+}
+
 function MoreMenu() {
   const ended = usePlanner((state) => state.view?.state.status === 'ended');
   const hasPlan = usePlanner((state) => state.view !== null);
@@ -63,6 +123,11 @@ function MoreMenu() {
       <MenuItem id='copy-path' icon={<Copy size={14} />} disabled={!hasPlan} onSelect={() => void copyPlanPath()}>
         Copy plan path
       </MenuItem>
+      <MenuItem id='show-keys' icon={<Keyboard size={14} />} shortcut='?' onSelect={() => showKeys(true)}>
+        Keyboard shortcuts
+      </MenuItem>
+      <MenuSeparator />
+      <ZoomRow />
       <MenuSeparator />
       <MenuItem
         id='end-plan'
@@ -88,10 +153,10 @@ function Changes() {
         <span className='dot [--dot:var(--risk)]' />
         {at < 0 ? `${count} changed` : `${at + 1} of ${count} changed`}
       </Button>
-      <IconButton label='Previous change' data-part='changes-prev' onClick={() => stepChange(-1)}>
+      <IconButton label='Previous change' shortcut='⇧N' data-part='changes-prev' onClick={() => stepChange(-1)}>
         <ChevronUp size={16} />
       </IconButton>
-      <IconButton label='Next change' data-part='changes-next' onClick={() => stepChange(1)}>
+      <IconButton label='Next change' shortcut='n' data-part='changes-next' onClick={() => stepChange(1)}>
         <ChevronDown size={16} />
       </IconButton>
     </span>
@@ -118,6 +183,9 @@ export function Top() {
       <Button
         size='sm'
         data-part='comment-toggle'
+        // how to comment, taught where the mode is turned on
+        shortcut='c'
+        tip='Click any part of the plan, or select text, to comment on it'
         aria-pressed={commenting}
         className='aria-pressed:border-selected-ring aria-pressed:bg-selected-bg aria-pressed:text-text'
         onClick={() => setCommenting(!commenting)}
@@ -128,6 +196,7 @@ export function Top() {
       <IconButton
         label={settings.railOpen ? 'Hide the rail' : 'Show the rail'}
         data-part='rail-toggle'
+        shortcut={'\\'}
         data-open={settings.railOpen || undefined}
         onClick={toggleRail}
       >

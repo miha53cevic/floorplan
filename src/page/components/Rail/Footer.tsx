@@ -8,11 +8,11 @@ import { plural } from '../../../shared/text.ts';
 import { askConfirm, closed, send, setMessage } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
 
-/** What Send would send, in words: "1 comment · 2 answers", "your message"; null when nothing. */
+/** What Send would send, in words: "1 comment · 2 decisions", "your message"; null when nothing. */
 function sendLabel(comments: number, answers: number, message: boolean, sentBefore: boolean): string | null {
   const parts = [
     comments ? plural(comments, 'comment') : '',
-    answers ? plural(answers, sentBefore ? 'changed answer' : 'answer') : '',
+    answers ? plural(answers, sentBefore ? 'changed decision' : 'decision') : '',
   ].filter(Boolean);
   if (parts.length) return parts.join(' · ') + (message ? ' · message' : '');
   return message ? 'your message' : null;
@@ -35,6 +35,7 @@ export function Footer() {
       <TextArea
         name='message'
         rows={2}
+        className='min-h-20'
         disabled={isClosed}
         placeholder={isClosed ? `This plan is ${status}` : 'Message the agent'}
         value={message}
@@ -54,6 +55,8 @@ export function Footer() {
         variant='primary'
         data-part='send'
         className='w-full'
+        shortcut='⌘↵'
+        tip='Send'
         disabled={busy || isClosed || !what}
         onClick={() => void send('feedback')}
       >

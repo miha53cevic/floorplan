@@ -213,11 +213,16 @@ describe('the API', () => {
       navWidth: 300,
       railWidth: 10,
       railOpen: false,
+      uiZoom: 133,
     });
-    expect(await response.json()).toEqual({ theme: 'andromeda-italic', railOpen: false, railWidth: 280 });
+    expect(await response.json()).toEqual({ theme: 'andromeda-italic', railOpen: false, railWidth: 280, uiZoom: 100 });
     expect((await fetch(`${url}/api/settings`, { method: 'POST', body: '{}' })).status).toBe(403);
     await change(`${url}/api/settings`, 'POST', { theme: 'github-light' });
     expect(await (await fetch(`${url}/`)).text()).toContain('"theme":"github-light"');
+    // the page arrives at its size, as lens's does
+    expect(await (await fetch(`${url}/`)).text()).toContain('<html lang="en">');
+    await change(`${url}/api/settings`, 'POST', { uiZoom: 125 });
+    expect(await (await fetch(`${url}/`)).text()).toContain('<html lang="en" style="zoom:1.25;--ui-zoom:1.25">');
   });
 
   test('a reply to an ended plan is not posted, and says so', async () => {

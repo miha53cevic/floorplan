@@ -4,6 +4,7 @@
 // plan opened on its own is left alone.
 import { asList } from '../shared/answers.ts';
 import { changedBlocks, collapse, type Block } from '../shared/blocks.ts';
+import { PAGE_KEYS } from '../shared/keys.ts';
 import { applyTheme } from '../shared/theme.ts';
 import type { Answers, Decision, FromSdk, Target, ToSdk } from '../shared/types.ts';
 
@@ -251,6 +252,29 @@ function onSelectionEnd(): void {
   }, 0);
 }
 
+// ---- the page's keys ----
+
+/**
+ * The planner's keys, pressed while the plan has focus: passed up, as the page would take them
+ * (page/keys.ts). Not while the plan's own field has focus, nor a key the plan already used.
+ */
+function onKey(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.altKey || event.isComposing) return;
+  const mod = event.metaKey || event.ctrlKey;
+  if (mod) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      post({ type: 'key', key: 'Enter', mod: true });
+    }
+    return;
+  }
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('input, textarea, select, [contenteditable]')) return;
+  if (event.key !== 'Escape' && !PAGE_KEYS.includes(event.key)) return;
+  event.preventDefault();
+  post({ type: 'key', key: event.key, mod: false });
+}
+
 function reveal(selector: string): void {
   let element: Element | null = null;
   try {
@@ -327,6 +351,7 @@ function start(): void {
   document.addEventListener('mousemove', onMove, { passive: true });
   document.addEventListener('click', onClick, true);
   document.addEventListener('mouseup', onSelectionEnd);
+  document.addEventListener('keydown', onKey);
   // a plan's own form must not navigate the frame away; its answers are read from the inputs
   document.addEventListener('submit', (event) => event.preventDefault());
 

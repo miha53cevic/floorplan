@@ -6,16 +6,29 @@ export type Settings = {
   theme: string;
   railOpen: boolean;
   railWidth: number;
+  /** The page's size in percent, one of UI_ZOOMS: the whole page zoomed, the plan too */
+  uiZoom: number;
 };
 
 // lens's Ask rail's limits
 export const RAIL_WIDTH = { min: 280, max: 720 };
 
+/** lens's UI size steps, in percent: the browser's own (lens's cli-app/zoom.ts) */
+export const UI_ZOOMS = [80, 90, 100, 110, 125, 150];
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: DEFAULT_THEME,
   railOpen: true,
   railWidth: 340,
+  uiZoom: 100,
 };
+
+/** The zoom a step away, staying within the steps; the default for a zoom that isn't one. */
+export function steppedZoom(zoom: number, delta: number): number {
+  const at = UI_ZOOMS.indexOf(zoom);
+  if (at < 0) return DEFAULT_SETTINGS.uiZoom;
+  return UI_ZOOMS[Math.max(0, Math.min(UI_ZOOMS.length - 1, at + delta))]!;
+}
 
 const within = (value: unknown, { min, max }: { min: number; max: number }): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.min(max, Math.max(min, value))) : undefined;
@@ -32,5 +45,6 @@ export function parseSettings(input: unknown): Partial<Settings> {
   if (typeof raw.railOpen === 'boolean') out.railOpen = raw.railOpen;
   const railWidth = within(raw.railWidth, RAIL_WIDTH);
   if (railWidth !== undefined) out.railWidth = railWidth;
+  if (typeof raw.uiZoom === 'number' && UI_ZOOMS.includes(raw.uiZoom)) out.uiZoom = raw.uiZoom;
   return out;
 }
