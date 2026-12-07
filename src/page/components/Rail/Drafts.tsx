@@ -1,5 +1,6 @@
-// Comments not sent yet, at the bottom of the chat: each can be rewritten or dropped until it goes.
-// The box for a new one opens here too, when the reader picks something in the plan.
+// Comments not sent yet, at the bottom of the chat: dashed bubbles on your side of the thread, so a
+// draft looks like what it will be once sent. Each can be rewritten or dropped until it goes. The box
+// for a new one opens here too, when the reader picks something in the plan.
 import { Pencil, X } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { Button } from '../../../ui/Button.tsx';
@@ -41,7 +42,10 @@ function Composer() {
   const pick = usePlanner((state) => state.pick);
   if (!pick) return null;
   return (
-    <div data-part='composer' className='flex flex-col gap-2 rounded-md border border-dashed border-accent px-3 py-2'>
+    <div
+      data-part='composer'
+      className='ml-7 flex flex-col gap-2 rounded-lg border border-dashed border-accent px-3 py-2'
+    >
       <div className='text-xs text-faint'>new comment</div>
       <Where label={pick.target.label} selector={pick.target.selector} />
       {pick.target.quote && (
@@ -83,7 +87,7 @@ export function Drafts() {
             key={comment.id}
             data-part='queued-comment'
             data-editing=''
-            className='flex flex-col gap-1 rounded-md border border-dashed border-accent px-3 py-2'
+            className='ml-7 flex flex-col gap-1 rounded-lg border border-dashed border-accent px-3 py-2'
           >
             <div className='text-xs text-faint'>comment · editing</div>
             <Where label={comment.target.label} selector={comment.target.selector} />
@@ -102,7 +106,7 @@ export function Drafts() {
           <div
             key={comment.id}
             data-part='queued-comment'
-            className='relative flex flex-col gap-1 rounded-md border border-dashed border-line-strong px-3 py-2 pr-14'
+            className='relative ml-7 flex flex-col gap-1 rounded-lg border border-dashed border-line-strong px-3 py-2 pr-14'
           >
             <div className='text-xs text-faint'>comment · not sent</div>
             <Where label={comment.target.label} selector={comment.target.selector} />

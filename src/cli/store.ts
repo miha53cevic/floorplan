@@ -192,8 +192,13 @@ export function send(root: string, name: string, kind: SendKind, message: string
       kind,
       at: delivery.at,
       revision: state.revision,
-      decided: state.decisions.flatMap((decision) => {
-        const answer = answerLabel(decision, state.answers[decision.id]);
+      // only what changed since the last send, as Send counted it: the rest the chat showed already
+      decided: changedAnswers(state.decisions, state.answers, state.sentAnswers).flatMap((decision) => {
+        const raw = state.answers[decision.id];
+        if (decision.kind === 'text' && typeof raw === 'string') {
+          return [{ id: decision.id, title: decision.title, answer: raw.trim(), free: true }];
+        }
+        const answer = answerLabel(decision, raw);
         return answer ? [{ id: decision.id, title: decision.title, answer }] : [];
       }),
       comments: state.queue,

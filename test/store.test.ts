@@ -146,6 +146,22 @@ describe('sending', () => {
     });
   });
 
+  test('a send records only the decisions changed since the last, and free text as typed', () => {
+    const root = tempRoot();
+    const NOTE = { id: 'note', title: 'Anything else?', kind: 'text' as const, options: [] };
+    setAnswers(root, 'sample', [STORAGE, NOTE], { storage: 'docs', note: 'Line one\nLine two' }, {});
+    send(root, 'sample', 'feedback', '');
+    expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({
+      decided: [
+        { id: 'storage', answer: 'docs/plans/' },
+        { id: 'note', answer: 'Line one\nLine two', free: true },
+      ],
+    });
+    setAnswers(root, 'sample', [STORAGE, NOTE], { storage: 'lens', note: 'Line one\nLine two' }, {});
+    send(root, 'sample', 'feedback', '');
+    expect(readState(root, 'sample').conversation.at(-1)!).toMatchObject({ decided: [{ id: 'storage' }] });
+  });
+
   test('comments and answers on a plan that does not exist are refused', () => {
     const root = tempRoot();
     expect(() => addComment(root, 'nope', TARGET, 'x')).toThrow(PlannerError);

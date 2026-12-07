@@ -125,8 +125,16 @@ describe('comments and the message box', () => {
     await until(() => must('[data-part=rail]').dataset.tab === 'chat', 'the chat');
     await until(() => text('[data-part=agent]').includes('Sent, but no agent is listening'), 'the notice');
     expect(must('[data-part=agent]').dataset.state).toBe('none');
-    // what it carried shows in the chat
-    expect(text('[data-part=user-send]')).toContain('Close.');
+    // what it carried shows in the chat: the message first, then the decisions and the comments under their headers
+    const sent = must('[data-part=user-send]');
+    expect(sent.querySelector('[data-part=sent-message]')!.textContent).toBe('Close.');
+    expect(sent.querySelector('[data-part=sent-decided]')!.textContent).toContain('2 decisions');
+    expect($$('[data-part=sent-decision]').map((row) => row.textContent)).toEqual([
+      'Where do plans live?docs/plans/',
+      'In what order?All at once',
+    ]);
+    expect(text('[data-part=sent-comment]')).toBe('On “Goal”Why?');
+    expect(sent.textContent!.indexOf('Close.')).toBeLessThan(sent.textContent!.indexOf('2 decisions'));
   });
 });
 
@@ -157,7 +165,9 @@ describe('what the agent is doing', () => {
     expect(taken.status).toBe(200);
     await until(() => agent() === 'working', 'the working state');
     expect(must('[data-part=agent]').dataset.state).toBe('working');
-    expect(text('[data-part=agent]')).toMatch(/agent working · \d+s/);
+    // the placeholder is shaped like the reply on its way: the name row and three lines
+    expect(text('[data-part=agent]')).toMatch(/agent· writing · \d+s/);
+    expect(must('[data-part=agent]').querySelectorAll('.skeleton')).toHaveLength(3);
   });
 
   test('a reply ends the working state; on another tab it marks Chat, in a hidden tab the title', async () => {
@@ -192,6 +202,39 @@ describe('what the agent is doing', () => {
     expect((await call('/reply', 'POST', { text: 'Once more.' })).status).toBe(200);
     await until(() => replies() === before + 2, 'the second reply');
     expect(panel.scrollTop).toBe(0);
+  });
+});
+
+describe('the agent’s replies', () => {
+  const lastReply = () => $$('[data-part=agent-reply]').at(-1);
+  test('a reply renders a little markdown, and never the HTML in it', async () => {
+    const reply = 'Moved it to `.lens-plan/`, **done**.\n- one\n- two\n<b>raw</b>';
+    expect((await call('/reply', 'POST', { text: reply })).status).toBe(200);
+    await until(() => lastReply()?.textContent?.includes('raw'), 'the reply');
+    const last = lastReply()!;
+    expect(last.querySelector('code')!.textContent).toBe('.lens-plan/');
+    expect(last.querySelector('b')!.textContent).toBe('done');
+    expect([...last.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['one', 'two']);
+    expect(last.textContent).toContain('<b>raw</b>');
+  });
+
+  test('a reply with a new revision is followed by its divider, and links to the changes on screen', async () => {
+    const file = join(planner.root, '.lens-plan', 'sample.html');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('</main>', '<p>More.</p></main>'));
+    expect((await call('/reply', 'POST', { text: 'Added a line.' })).status).toBe(200);
+    await until(() => lastReply()?.textContent?.includes('Added a line.'), 'the reply');
+    const revision = state(planner).revision;
+    await until(() => text('[data-part=revision-divider]').includes(`rev ${revision}`), 'the divider');
+
+    // the new revision's frame is ready (as the first test's), then marks what changed
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
+    await fromSdk({ type: 'changes', count: 2 });
+    await until(() => $('[data-part=see-changes]'), 'see changes');
+    expect(text('[data-part=see-changes]')).toBe('see 2 changes');
+    // only the latest reply has it
+    expect($$('[data-part=see-changes]')).toHaveLength(1);
+    await click('[data-part=see-changes]');
+    expect(text('[data-part=changes-count]')).toBe('1 of 2 changed');
   });
 });
 
@@ -306,7 +349,7 @@ describe('the plan menu', () => {
     // no flicker: the old plan stays, dimmed, until the new one is ready, and the rail never goes
     expect($('[data-part=empty]')).toBeNull();
     expect($('[data-part=rail]')).not.toBeNull();
-    expect($('[data-part=frame-behind]')?.getAttribute('src')).toBe('/plan/sample.html?rev=1');
+    expect($('[data-part=frame-behind]')?.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?rev=\d+$/);
     expect($('[data-part=loading]')).not.toBeNull();
     await fromSdk({ type: 'ready', decisions: [], answers: {} });
     await until(() => !$('[data-part=frame-behind]'), 'the old plan gone');

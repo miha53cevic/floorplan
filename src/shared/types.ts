@@ -45,7 +45,8 @@ export type Delivery = {
 };
 
 /** A decision as a send carried it: its question and the reader's answer, by label */
-export type Decided = { id: string; title: string; answer: string };
+/** A decision as a send carried it, for the chat; `free`: the reader's own text (a `text` decision), kept as typed. */
+export type Decided = { id: string; title: string; answer: string; free?: boolean };
 
 export type ConversationEntry =
   | {
