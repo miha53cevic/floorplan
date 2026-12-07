@@ -1,6 +1,7 @@
 // The rail: Chat (what was said, comments included) and Decisions (this revision's, answered here),
 // and under both the message box and the send buttons.
-import { useRef, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
+import { cn } from '../../../ui/cn.ts';
 import { Segmented } from '../../../ui/Segmented.tsx';
 import { answerLabel } from '../../../shared/answers.ts';
 import { showRailTab } from '../../actions.ts';
@@ -13,7 +14,8 @@ import { Footer } from './Footer.tsx';
 
 const count = (n: number) => (n > 0 ? <span className='text-2xs tabular-nums opacity-70'>{n}</span> : undefined);
 
-function Tabs() {
+/** The tabs; a rule under them once the panel is scrolled, so what scrolls away has an edge to go under. */
+function Tabs({ scrolled }: { scrolled: boolean }) {
   const tab = usePlanner((state) => state.railTab);
   const unseen = usePlanner((state) => state.chatUnseen);
   const open = usePlanner(
@@ -21,7 +23,7 @@ function Tabs() {
   );
   const drafts = usePlanner((state) => state.view?.state.queue.length ?? 0);
   return (
-    <div className='flex-none px-3 pt-3'>
+    <div className={cn('flex-none border-b px-3 py-3 motion-colors', scrolled ? 'border-line' : 'border-transparent')}>
       <Segmented<RailTab>
         label='The rail'
         tabs
@@ -58,11 +60,17 @@ function useChatScroll(panel: RefObject<HTMLDivElement | null>) {
 export function Rail({ width }: { width: number }) {
   const tab = usePlanner((state) => state.railTab);
   const panel = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
   useChatScroll(panel);
   return (
     <aside id='rail' data-part='rail' data-tab={tab} style={{ width }} className='flex flex-none flex-col bg-bg'>
-      <Tabs />
-      <div ref={panel} role='tabpanel' className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3'>
+      <Tabs scrolled={scrolled} />
+      <div
+        ref={panel}
+        role='tabpanel'
+        className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3'
+        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+      >
         {tab === 'chat' ? <Conversation /> : <Decisions />}
       </div>
       <Footer />

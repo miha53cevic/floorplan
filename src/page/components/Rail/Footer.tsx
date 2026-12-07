@@ -1,72 +1,124 @@
-// Under both tabs: the message and the send button, which says what it sends; then, apart and last,
-// Build it…, which ends the plan. (End plan is in the ⋯ menu.)
-import { Hammer } from 'lucide-react';
+// Under both tabs: one box for the message, with what goes along with it as chips above the text and
+// the send arrow in its corner; under it, Build it…, which ends the plan (End plan is in the ⋯ menu).
+// A closed plan has none of it: one line says so and how to reopen it.
+import { ArrowUp, Hammer, MessageSquare, SquareCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '../../../ui/Button.tsx';
-import { TextArea } from '../../../ui/TextArea.tsx';
+import { CopyCommand } from '../../../ui/CopyCommand.tsx';
+import { cn } from '../../../ui/cn.ts';
+import { tipAttrs } from '../../../ui/Tip.tsx';
 import { changedAnswers } from '../../../shared/answers.ts';
 import { plural } from '../../../shared/text.ts';
-import { askConfirm, closed, send, setMessage } from '../../actions.ts';
-import { usePlanner } from '../../store.ts';
+import { askConfirm, closed, send, setMessage, showRailTab } from '../../actions.ts';
+import { usePlanner, type RailTab } from '../../store.ts';
 
-/** What Send would send, in words: "1 comment · 2 decisions", "your message"; null when nothing. */
-function sendLabel(comments: number, answers: number, message: boolean, sentBefore: boolean): string | null {
-  const parts = [
-    comments ? plural(comments, 'comment') : '',
-    answers ? plural(answers, sentBefore ? 'changed decision' : 'decision') : '',
-  ].filter(Boolean);
-  if (parts.length) return parts.join(' · ') + (message ? ' · message' : '');
-  return message ? 'your message' : null;
+/** What goes with the message, in the kind's color; a click shows where it's from. */
+const Chip = ({
+  part,
+  tab,
+  className,
+  children,
+}: {
+  part: string;
+  tab: RailTab;
+  className: string;
+  children: ReactNode;
+}) => (
+  <button
+    type='button'
+    data-part={part}
+    className={cn(
+      'inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 text-xs leading-[1.6] motion-colors hover:bg-hover-bg',
+      className,
+    )}
+    onClick={() => showRailTab(tab)}
+  >
+    {children}
+  </button>
+);
+
+function Closed() {
+  const view = usePlanner((state) => state.view);
+  if (!view) return null;
+  const built = view.state.status === 'built';
+  return (
+    <div
+      data-part='rail-foot'
+      data-closed=''
+      className='flex flex-none flex-wrap items-center gap-2 border-t border-line p-3 text-xs text-muted'
+    >
+      <span className={cn('dot', built ? '[--dot:var(--add)]' : '[--dot:var(--faint)]')} />
+      <span className='flex-1'>
+        {built ? 'Built' : 'Ended'} at rev {view.state.revision}. Reopen with
+      </span>
+      <CopyCommand command={`lens-plan open ${view.name}`} />
+    </div>
+  );
 }
 
 export function Footer() {
   const message = usePlanner((state) => state.message);
   const busy = usePlanner((state) => state.busy);
   const isClosed = usePlanner((state) => closed(state.view));
-  const status = usePlanner((state) => state.view?.state.status);
   const comments = usePlanner((state) => state.view?.state.queue.length ?? 0);
   // only what changed since the last send counts: the rest went already (and goes again, unchanged)
   const answers = usePlanner(
     (state) => changedAnswers(state.decisions, state.answers, state.view?.state.sentAnswers ?? {}).length,
   );
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
-  const what = sendLabel(comments, answers, Boolean(message.trim()), sentBefore);
+  if (isClosed) return <Closed />;
+  const something = comments > 0 || answers > 0 || Boolean(message.trim());
   return (
     <div data-part='rail-foot' className='flex flex-none flex-col gap-2 border-t border-line p-3'>
-      <TextArea
-        name='message'
-        rows={2}
-        className='min-h-20'
-        disabled={isClosed}
-        placeholder={isClosed ? `This plan is ${status}` : 'Message the agent'}
-        value={message}
-        onChange={(event) => setMessage(event.target.value)}
-        onKeyDown={(event) => {
-          // as lens's Ask composer: Enter sends, Shift+Enter is a new line. Enter never builds.
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            void send('feedback');
-          }
-        }}
-      />
-      <span data-part='message-hint' className='-mt-1 text-2xs text-faint'>
-        Enter sends · Shift+Enter new line
-      </span>
-      <Button
-        variant='primary'
-        data-part='send'
-        className='w-full'
-        shortcut='⌘↵'
-        tip='Send'
-        disabled={busy || isClosed || !what}
-        onClick={() => void send('feedback')}
-      >
-        {what ? `Send ${what}` : sentBefore ? 'Nothing new to send' : 'Nothing to send yet'}
-      </Button>
-      <div className='mt-1 flex items-center gap-2 border-t border-line pt-3'>
-        <span className='flex-1 text-xs text-muted'>
-          {isClosed ? `This plan is ${status}.` : 'Done planning? This ends the plan.'}
-        </span>
-        <Button size='sm' data-part='build' disabled={busy || isClosed} onClick={() => askConfirm('build')}>
+      <div className='flex flex-col gap-2 rounded-lg border border-line-strong bg-surface py-2 pr-2 pl-3 [transition:border-color_var(--motion)] focus-within:border-field-focus'>
+        {(answers > 0 || comments > 0) && (
+          <div data-part='send-chips' className='flex flex-wrap gap-2'>
+            {answers > 0 && (
+              <Chip part='chip-decisions' tab='decisions' className='text-add'>
+                <SquareCheck size={12} />
+                {plural(answers, sentBefore ? 'changed decision' : 'decision')}
+              </Chip>
+            )}
+            {comments > 0 && (
+              <Chip part='chip-comments' tab='chat' className='text-accent'>
+                <MessageSquare size={12} />
+                {plural(comments, 'comment')}
+              </Chip>
+            )}
+          </div>
+        )}
+        <div className='flex items-end gap-2'>
+          <textarea
+            name='message'
+            rows={2}
+            className='min-h-12 min-w-0 flex-1 resize-none border-0 bg-transparent p-0 leading-[1.45] text-text placeholder:text-faint focus:outline-none'
+            placeholder='Message the agent'
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            onKeyDown={(event) => {
+              // as lens's Ask composer: Enter sends, Shift+Enter is a new line. Enter never builds.
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void send('feedback');
+              }
+            }}
+          />
+          <button
+            type='button'
+            data-part='send'
+            aria-label='Send'
+            {...tipAttrs('Send (Enter in the box)', { shortcut: '⌘↵', side: 'end' })}
+            disabled={busy || !something}
+            className='inline-grid size-control-sm place-items-center rounded-full bg-accent text-accent-fg motion-colors not-disabled:hover:bg-[color-mix(in_oklab,var(--accent)_88%,var(--text))] disabled:bg-surface-2 disabled:text-faint'
+            onClick={() => void send('feedback')}
+          >
+            <ArrowUp size={15} strokeWidth={2.5} />
+          </button>
+        </div>
+      </div>
+      <div className='flex items-center gap-2'>
+        <span className='flex-1 text-xs text-muted'>Done planning?</span>
+        <Button size='sm' data-part='build' disabled={busy} onClick={() => askConfirm('build')}>
           <Hammer size={13} /> Build it…
         </Button>
       </div>

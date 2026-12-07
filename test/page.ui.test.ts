@@ -99,7 +99,8 @@ describe('defaults are not answers', () => {
     await click(must('[data-decision-id=order] input'));
     await until(() => state(planner).answers.order !== undefined, 'the rail answer');
     expect($$('[data-part=decision]').every((row) => row.dataset.answered === 'true')).toBe(true);
-    expect(text('[data-part=send]')).toBe('Send 2 decisions');
+    expect(text('[data-part=chip-decisions]')).toBe('2 decisions');
+    expect((must('[data-part=send]') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
@@ -138,7 +139,7 @@ describe('comments and the message box', () => {
   });
 
   test('Enter sends feedback and shows Chat; with nobody listening it says so', async () => {
-    expect(text('[data-part=message-hint]')).toContain('Enter sends');
+    expect(must('[data-part=send]').dataset.tip).toContain('Enter');
     await type('[name=message]', 'Close.');
     await key('[name=message]', 'Enter', { shiftKey: true });
     expect(state(planner).outbox).toEqual([]);
@@ -241,13 +242,14 @@ describe('the agent’s replies', () => {
     expect(last.textContent).toContain('<b>raw</b>');
   });
 
-  test('a reply with a new revision is followed by its divider, and links to the changes on screen', async () => {
+  test('a reply with a new revision comes under its divider, and links to the changes on screen', async () => {
     const file = join(planner.root, '.lens-plan', 'sample.html');
     writeFileSync(file, readFileSync(file, 'utf8').replace('</main>', '<p>More.</p></main>'));
     expect((await call('/reply', 'POST', { text: 'Added a line.' })).status).toBe(200);
     await until(() => lastReply()?.textContent?.includes('Added a line.'), 'the reply');
     const revision = state(planner).revision;
     await until(() => text('[data-part=revision-divider]').includes(`rev ${revision}`), 'the divider');
+    expect(lastReply()!.previousElementSibling!.getAttribute('data-part')).toBe('revision-divider');
 
     // the new revision's frame is ready (as the first test's), then marks what changed
     await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
@@ -282,7 +284,9 @@ describe('Build it and End plan ask first', () => {
     await until(() => state(planner).status === 'ended', 'the end');
     await until(() => $('[data-part=ended]'), 'the Ended view');
     expect(text('[data-part=ended]')).toContain('lens-plan open sample');
-    expect((must('[data-part=build]') as HTMLButtonElement).disabled).toBe(true);
+    // a closed plan has no composer: one line, and how to reopen it
+    expect($('[data-part=build]')).toBeNull();
+    expect(text('[data-part=rail-foot]')).toContain('lens-plan open sample');
     await click('[data-part=show-ended]');
     await until(() => $('[data-part=frame]'), 'the plan again');
   });

@@ -87,7 +87,13 @@ export function Decisions() {
   const decisions = usePlanner((state) => state.decisions);
   const answers = usePlanner((state) => state.answers);
   const revision = usePlanner((state) => state.view?.state.revision ?? 0);
-  if (!decisions.length) return <span className='text-sm text-muted'>This revision asks nothing.</span>;
+  if (!decisions.length) {
+    return (
+      <div data-part='no-decisions' className='grid flex-1 place-items-center text-sm text-muted'>
+        Nothing to decide in rev {revision}.
+      </div>
+    );
+  }
   const answered = decisions.filter((decision) => answerLabel(decision, answers[decision.id])).length;
   return (
     <section data-part='decisions' className='flex flex-col gap-4'>

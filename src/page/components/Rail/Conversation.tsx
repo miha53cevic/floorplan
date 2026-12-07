@@ -1,6 +1,6 @@
 // The chat, as a thread: your sends are bubbles on the right (the message, then the decisions and the
-// comments under their own headers), the agent's replies open prose on the left, a rule where the plan
-// moved to a new revision; then what the agent is doing now, and the comments not sent yet.
+// comments under their own headers), the agent's replies open prose on the left, a rule above the reply
+// that moved the plan to a new revision; then what the agent is doing now, and the comments not sent yet.
 import { Hammer, MessageSquare, Power, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
@@ -64,25 +64,19 @@ function Comments({ entry }: { entry: UserEntry }) {
   );
 }
 
-/** What a Build it or an end says, on its own card above what it carried. */
+/** What a Build it or an end says: the bubble's first header, in the kind's color. */
 function Action({ entry }: { entry: UserEntry }) {
   const build = entry.kind === 'build';
   return (
-    <div
-      className={cn(
-        'flex items-center gap-2 self-end rounded-lg border bg-surface-2 px-3 py-2',
-        build ? 'border-accent' : 'border-danger',
-      )}
-    >
-      {build ? <Hammer size={13} className='text-accent' /> : <Power size={13} className='text-danger' />}
-      <b>{build ? 'Build it' : 'Ended the plan'}</b>
-      <span className='text-xs text-faint'>· rev {entry.revision}</span>
-    </div>
+    <Header icon={build ? <Hammer size={13} /> : <Power size={13} />} className={build ? 'text-accent' : 'text-danger'}>
+      {build ? 'Build it' : 'Ended the plan'}
+    </Header>
   );
 }
 
 function Sent({ entry }: { entry: UserEntry }) {
   const parts = [
+    entry.kind !== 'feedback' && <Action key='action' entry={entry} />,
     entry.message && (
       <div key='message' data-part='sent-message' className='whitespace-pre-wrap'>
         {entry.message}
@@ -93,31 +87,40 @@ function Sent({ entry }: { entry: UserEntry }) {
   ].filter(Boolean);
   return (
     <div ref={riseIn} data-part='user-send' data-kind={entry.kind} className='ml-7 flex flex-col gap-2'>
-      {entry.kind !== 'feedback' && <Action entry={entry} />}
-      {parts.length > 0 && (
-        <div className='flex flex-col gap-3 rounded-lg bg-surface-2 px-3 py-2'>
-          {parts.flatMap((part, index) =>
-            index ? [<div key={`rule${index}`} className='h-px bg-line' />, part] : [part],
-          )}
-        </div>
-      )}
+      <div className='flex flex-col gap-3 rounded-lg bg-surface-2 px-3 py-2'>
+        {parts.flatMap((part, index) =>
+          index ? [<div key={`rule${index}`} className='h-px bg-line' />, part] : [part],
+        )}
+      </div>
     </div>
   );
 }
 
-/** The agent's name row: who, on which revision, and on the reply that made the revision on screen, its changes. */
-function AgentReply({ entry, latest }: { entry: AgentEntry; latest: boolean }) {
-  const changes = usePlanner((state) => state.changes);
-  const revision = usePlanner((state) => state.view?.state.revision);
-  const seeChanges = latest && entry.revision === revision && changes && changes.count > 0;
+/** The agent's name row, then its reply. The dot is the accent only while it writes (Writing). */
+function AgentReply({ entry }: { entry: AgentEntry }) {
   return (
     <div ref={riseIn} data-part='agent-reply' className='flex flex-col gap-1'>
       <div className='flex items-center gap-2 text-xs text-muted'>
-        <span className='dot [--dot:var(--accent)]' />
+        <span className='dot [--dot:var(--faint)]' />
         agent
-        <span className='text-faint'>· rev {entry.revision}</span>
-        <span className='flex-1' />
-        {seeChanges && (
+      </div>
+      <Markdown text={entry.text} />
+    </div>
+  );
+}
+
+/** Above the reply that made a new revision; on the one on screen, a link to its changes. */
+function Divider({ revision, latest }: { revision: number; latest: boolean }) {
+  const changes = usePlanner((state) => state.changes);
+  const shown = usePlanner((state) => state.view?.state.revision);
+  const seeChanges = latest && revision === shown && changes && changes.count > 0;
+  return (
+    <div data-part='revision-divider' className='flex items-center gap-2 text-2xs text-faint'>
+      <span className='h-px flex-1 bg-line' />
+      <span className='font-medium text-muted'>rev {revision}</span>
+      {seeChanges && (
+        <>
+          ·
           <button
             type='button'
             data-part='see-changes'
@@ -126,22 +129,12 @@ function AgentReply({ entry, latest }: { entry: AgentEntry; latest: boolean }) {
           >
             see {plural(changes.count, 'change')}
           </button>
-        )}
-      </div>
-      <div className='text-base'>
-        <Markdown text={entry.text} />
-      </div>
+        </>
+      )}
+      <span className='h-px flex-1 bg-line' />
     </div>
   );
 }
-
-const Divider = ({ revision }: { revision: number }) => (
-  <div data-part='revision-divider' className='flex items-center gap-2 text-2xs text-faint'>
-    <span className='h-px flex-1 bg-line' />
-    rev {revision}
-    <span className='h-px flex-1 bg-line' />
-  </div>
-);
 
 /** The reply on its way, in the shape it will take: the name row, then lines of text (a short list while building). */
 function Writing({ building, working, seconds }: { building: boolean; working: string; seconds: number }) {
@@ -222,10 +215,10 @@ export function Conversation() {
           sentOn = entry.revision;
           return [<Sent key={entry.at} entry={entry} />];
         }
-        const reply = <AgentReply key={entry.at} entry={entry} latest={entry === lastReply} />;
-        // the reply came with a new revision: what follows is about that one
+        const reply = <AgentReply key={entry.at} entry={entry} />;
+        // the reply came with a new revision: it and what follows are about that one
         return entry.revision > sentOn && sentOn >= 0
-          ? [reply, <Divider key={`${entry.at}-rev`} revision={entry.revision} />]
+          ? [<Divider key={`${entry.at}-rev`} revision={entry.revision} latest={entry === lastReply} />, reply]
           : [reply];
       })}
       <Agent />
