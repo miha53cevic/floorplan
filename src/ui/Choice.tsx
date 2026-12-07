@@ -25,6 +25,8 @@ interface ChoiceProps {
   hint?: ReactNode;
   /** On the right: a count, or the field the choice needs */
   meta?: ReactNode;
+  /** A radio: clicked again once picked, it unpicks (onChange(false)) */
+  toggle?: boolean;
   className?: string;
   /** Data attributes, for the page's own use (`data-range`) */
   [data: `data-${string}`]: string | undefined;
@@ -44,6 +46,7 @@ export function Choice({
   label,
   hint,
   meta,
+  toggle,
   className,
   ...data
 }: ChoiceProps) {
@@ -70,6 +73,8 @@ export function Choice({
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
+        // a picked radio fires no change when clicked again
+        onClick={toggle && type === 'radio' && checked ? () => onChange(false) : undefined}
       />
       <span data-part={'choice-' + type} className={clsx(MARK, type === 'radio' ? RADIO : BOX)} />
       <span className='grid min-w-0'>

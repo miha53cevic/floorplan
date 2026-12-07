@@ -94,7 +94,9 @@ them, and no Send or Build button: the planner has both.
 
 - Radios: one answer. Checkboxes: several. A `<textarea>` alone: free text.
 - Mark the option you recommend with `checked` and `<span class="recommended">`. A pre-checked option is
-  only your recommendation: the decision counts as answered once the user changes it. `listen` prints
+  only your recommendation: the planner unchecks it and outlines it, and the decision counts as
+  answered once the user picks. A script of yours that shows the picked option should show the
+  recommended one while nothing is checked. `listen` prints
   untouched ones as `not answered (the plan recommends: …)`; ask again or keep the recommendation
   visible, don't treat it as decided. On `BUILD`, build the recommendation for those.
 - When a decision is made, fold it into the plan and remove the question.

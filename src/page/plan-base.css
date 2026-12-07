@@ -181,6 +181,15 @@
     background: var(--selected-bg);
     border-color: var(--selected-ring);
   }
+  /* the plan's recommendation (the SDK marks it), outlined until the reader picks: not a pick */
+  fieldset[data-decision] label[data-lp-recommended]:not(:has(input:checked)) {
+    border-style: dashed;
+    border-color: var(--add);
+  }
+  fieldset[data-decision] label[data-lp-recommended]:has(> figure):not(:has(input:checked)) {
+    outline: 2px dashed var(--add);
+    outline-offset: 2px;
+  }
   fieldset[data-decision] input {
     margin-top: var(--space-1);
     accent-color: var(--accent);

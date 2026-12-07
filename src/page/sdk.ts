@@ -9,6 +9,8 @@ import { applyTheme } from '../shared/theme.ts';
 import type { Answers, Decision, FromSdk, Target, ToSdk } from '../shared/types.ts';
 
 const PREFIX = '__lp';
+/** On a recommended option's label (markRecommended) */
+const RECOMMENDED = 'data-lp-recommended';
 
 /**
  * A plan on planner.css wears the reader's theme, as the planner does. One that brings its own
@@ -82,20 +84,41 @@ export function readAnswers(decisions: Decision[]): Answers {
   return answers;
 }
 
-export function applyAnswers(decisions: Decision[], answers: Answers): void {
+/**
+ * Puts the answers on the plan's inputs. `clear`: a decision with no answer is emptied too (the
+ * reader cleared it in the rail); without it, such a decision is left as it is.
+ */
+export function applyAnswers(decisions: Decision[], answers: Answers, clear = false): void {
   for (const decision of decisions) {
     const answer = answers[decision.id];
     const box = decisionBox(decision.id);
-    if (answer === undefined || !box) continue;
+    if ((answer === undefined && !clear) || !box) continue;
     if (decision.kind === 'text') {
       const field = box.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input');
-      if (field && typeof answer === 'string') field.value = answer;
+      if (field) field.value = typeof answer === 'string' ? answer : '';
       continue;
     }
     const values = asList(answer);
     box.querySelectorAll<HTMLInputElement>('input[type=radio], input[type=checkbox]').forEach((input) => {
       input.checked = values.includes(input.value);
     });
+  }
+}
+
+/**
+ * The plan's pre-checked options are its recommendations, not the reader's picks: they're
+ * unchecked and their labels marked, so the plan shows what the rail shows and a click on one is a
+ * real pick. Free text keeps what the plan wrote in it.
+ */
+export function markRecommended(decisions: Decision[]): void {
+  for (const decision of decisions) {
+    if (decision.kind === 'text') continue;
+    decisionBox(decision.id)
+      ?.querySelectorAll<HTMLInputElement>('input[type=radio]:checked, input[type=checkbox]:checked')
+      .forEach((input) => {
+        input.closest('label')?.setAttribute(RECOMMENDED, '');
+        input.checked = false;
+      });
   }
 }
 
@@ -310,6 +333,11 @@ const STYLE = `
   box-shadow: 0 8px 20px -8px #000a; cursor: pointer; }
 `;
 
+/** A recommendation's outline on a plan with its own styles; planner.css draws its own in tokens. */
+const OWN_STYLE = `
+label[${RECOMMENDED}]:not(:has(input:checked)) { outline: 1.5px dashed #5cb87a; outline-offset: 2px; }
+`;
+
 function start(): void {
   if (window.parent === window) return;
   const style = document.createElement('style');
@@ -317,19 +345,45 @@ function start(): void {
   document.head.append(style);
 
   const decisions = readDecisions();
+  if (!document.querySelector('link[rel="stylesheet"][href$="planner.css"]')) style.textContent += OWN_STYLE;
   let sendTimer: ReturnType<typeof setTimeout> | undefined;
   // what the reader changed since the last post: only those count as answered (the rest are defaults)
   const changed = new Set<string>();
-  const onDecisionEvent = (event: Event): void => {
-    const box = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-decision]') : null;
-    const id = box?.dataset.decision?.trim();
-    if (readOnly || !id) return;
+  // each radio decision's picked value, as of before the click being handled: a click on it unpicks
+  const picked = new Map<string, string>();
+  const notePicked = (): void => {
+    picked.clear();
+    for (const [id, answer] of Object.entries(readAnswers(decisions)))
+      if (typeof answer === 'string') picked.set(id, answer);
+  };
+  const schedule = (id: string): void => {
     changed.add(id);
     clearTimeout(sendTimer);
     sendTimer = setTimeout(() => {
+      notePicked();
       post({ type: 'answers', answers: readAnswers(decisions), changed: [...changed] });
       changed.clear();
     }, 250);
+  };
+  const decisionOf = (event: Event): string | undefined => {
+    const box = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-decision]') : null;
+    return box?.dataset.decision?.trim() || undefined;
+  };
+  const onDecisionEvent = (event: Event): void => {
+    const id = decisionOf(event);
+    if (!readOnly && id) schedule(id);
+  };
+  // a click on the picked radio takes the pick back; any other click on a radio counts as a pick,
+  // even on one the plan's own script checked (that fires no change)
+  const onRadioClick = (event: MouseEvent): void => {
+    const input = event.target;
+    const id = decisionOf(event);
+    if (readOnly || !id || !(input instanceof HTMLInputElement) || input.type !== 'radio') return;
+    if (picked.get(id) === input.value) {
+      input.checked = false;
+      picked.delete(id);
+    } else if (input.checked) picked.set(id, input.value);
+    schedule(id);
   };
 
   window.addEventListener('message', (event: MessageEvent<ToSdk>) => {
@@ -339,7 +393,9 @@ function start(): void {
       readOnly = message.readOnly;
       commenting = message.commenting;
       paintTheme(message.theme);
+      markRecommended(decisions);
       applyAnswers(decisions, message.answers);
+      notePicked();
       if (message.previous) markChanged(message.previous);
       if (message.scrollY) window.scrollTo(0, message.scrollY);
     } else if (message.type === 'commenting') {
@@ -350,11 +406,15 @@ function start(): void {
       const element = changedElements[message.index];
       if (element) flash(element);
     } else if (message.type === 'theme') paintTheme(message.theme);
-    else if (message.type === 'answers' && !readOnly) applyAnswers(decisions, message.answers);
+    else if (message.type === 'answers' && !readOnly) {
+      applyAnswers(decisions, message.answers, true);
+      notePicked();
+    }
   });
 
   document.addEventListener('change', onDecisionEvent);
   document.addEventListener('input', onDecisionEvent);
+  document.addEventListener('click', onRadioClick);
   document.addEventListener('mousemove', onMove, { passive: true });
   document.addEventListener('click', onClick, true);
   document.addEventListener('mouseup', onSelectionEnd);

@@ -1,7 +1,8 @@
 // This revision's decisions, answered here or in the plan: one answer, shown in both.
+import { Button } from '../../../ui/Button.tsx';
 import { Choice } from '../../../ui/Choice.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
-import { answerLabel, asList } from '../../../shared/answers.ts';
+import { answerLabel, asList, hasAnswer } from '../../../shared/answers.ts';
 import type { Decision } from '../../../shared/types.ts';
 import { closed, reveal, setAnswer } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
@@ -24,27 +25,60 @@ function Options({ decision }: { decision: Decision }) {
   }
   const picked = asList(answer);
   const suggested = asList(recommended);
+  const answered = hasAnswer(answer);
   const multi = decision.kind === 'multi';
   return (
     <div className='grid gap-0.5'>
-      {decision.options.map((option) => (
-        <Choice
-          key={option.value}
-          type={multi ? 'checkbox' : 'radio'}
-          name={'decision-' + decision.id}
-          data-value={option.value}
-          checked={picked.includes(option.value)}
-          disabled={disabled}
-          label={option.label}
-          hint={option.hint}
-          meta={suggested.includes(option.value) ? <span className='text-xs text-faint'>recommended</span> : undefined}
-          onChange={(checked) => {
-            if (!multi) return void setAnswer(decision.id, option.value);
-            const next = checked ? [...picked, option.value] : picked.filter((value) => value !== option.value);
-            void setAnswer(decision.id, next);
-          }}
-        />
-      ))}
+      {decision.options.map((option) => {
+        const isRecommended = suggested.includes(option.value);
+        return (
+          <Choice
+            key={option.value}
+            type={multi ? 'checkbox' : 'radio'}
+            name={'decision-' + decision.id}
+            data-value={option.value}
+            data-recommended={isRecommended ? '' : undefined}
+            checked={picked.includes(option.value)}
+            disabled={disabled}
+            toggle
+            label={option.label}
+            hint={option.hint}
+            meta={isRecommended ? <span className='text-xs text-faint'>recommended</span> : undefined}
+            // the recommendation, outlined until the reader answers: as the plan shows it
+            className={
+              isRecommended && !answered ? 'outline-1 -outline-offset-1 outline-add outline-dashed' : undefined
+            }
+            onChange={(checked) => {
+              if (!multi) return void setAnswer(decision.id, checked ? option.value : undefined);
+              const next = checked ? [...picked, option.value] : picked.filter((value) => value !== option.value);
+              void setAnswer(decision.id, next);
+            }}
+          />
+        );
+      })}
+      {!disabled && (answered || suggested.length > 0) && (
+        <span className='flex gap-1'>
+          {answered ? (
+            <Button
+              variant='ghost'
+              size='xs'
+              data-part='clear-answer'
+              onClick={() => void setAnswer(decision.id, undefined)}
+            >
+              Clear
+            </Button>
+          ) : (
+            <Button
+              variant='ghost'
+              size='xs'
+              data-part='use-recommended'
+              onClick={() => void setAnswer(decision.id, multi ? suggested : suggested[0])}
+            >
+              Use recommended
+            </Button>
+          )}
+        </span>
+      )}
     </div>
   );
 }

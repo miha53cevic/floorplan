@@ -203,7 +203,8 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
     }
     toSdk({
       type: 'init',
-      answers: { ...message.answers, ...answers },
+      // the reader's own: the plan shows its pre-picks as recommendations (sdk.ts markRecommended)
+      answers,
       readOnly,
       commenting: getState().commenting,
       scrollY: scrolled.get(view.name) ?? 0,

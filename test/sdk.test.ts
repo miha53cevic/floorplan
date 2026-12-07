@@ -61,6 +61,39 @@ describe('decisions', () => {
   });
 });
 
+describe('recommendations', () => {
+  test('a pre-checked option is unchecked and marked; free text keeps what the plan wrote', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    document.querySelector('main')!.insertAdjacentHTML(
+      'beforeend',
+      `<fieldset data-decision="extras"><legend>Extras</legend>
+         <label><input type="checkbox" value="a" checked> Alpha</label>
+         <label><input type="checkbox" value="b" checked> Beta</label>
+         <label><input type="checkbox" value="c"> Gamma</label>
+       </fieldset>
+       <fieldset data-decision="notes"><legend>Notes</legend><textarea>Draft</textarea></fieldset>`,
+    );
+    const decisions = sdk.readDecisions();
+    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'lens', extras: ['a', 'b'], notes: 'Draft' });
+    sdk.markRecommended(decisions);
+    expect(sdk.readAnswers(decisions)).toEqual({ extras: [], notes: 'Draft' });
+    const marked = [...document.querySelectorAll('[data-lp-recommended] input')].map(
+      (input) => (input as HTMLInputElement).value,
+    );
+    expect(marked).toEqual(['lens', 'a', 'b']);
+  });
+
+  test('an answer cleared in the rail empties the plan’s inputs only when asked to', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    const decisions = sdk.readDecisions();
+    sdk.applyAnswers(decisions, { storage: 'docs' });
+    sdk.applyAnswers(decisions, {});
+    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'docs' });
+    sdk.applyAnswers(decisions, {}, true);
+    expect(sdk.readAnswers(decisions)).toEqual({});
+  });
+});
+
 describe('where a comment points', () => {
   test('a selector by the nearest id, and a label by the nearest heading', () => {
     load(readFileSync(FIXTURE, 'utf8'));

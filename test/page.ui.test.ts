@@ -103,6 +103,29 @@ describe('defaults are not answers', () => {
   });
 });
 
+describe('taking a choice back', () => {
+  test('a picked option clicked again in the rail clears it; Use recommended and Clear', async () => {
+    const order = () => must('[data-decision-id=order]');
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
+    await until(() => order().dataset.answered === 'true', 'the saved answer');
+    await click(must('[data-decision-id=order] [data-value=all] input'));
+    await until(() => order().dataset.answered === 'false', 'the answer cleared');
+    await until(() => state(planner).answers.order === undefined, 'the cleared answer saved');
+    expect(order().querySelector('[data-value=all]')!.className).toContain('outline-dashed');
+
+    await click(must('[data-decision-id=order] [data-part=use-recommended]'));
+    await until(() => order().dataset.answered === 'true', 'the recommendation taken');
+    await until(() => state(planner).answers.order === 'all', 'the recommendation saved');
+    expect(order().querySelector('[data-value=all]')!.className).not.toContain('outline-dashed');
+
+    await click(must('[data-decision-id=order] [data-part=clear-answer]'));
+    await until(() => order().dataset.answered === 'false', 'cleared again');
+    // as it was, for the tests after
+    await click(must('[data-decision-id=order] [data-part=use-recommended]'));
+    await until(() => state(planner).answers.order === 'all', 'answered again');
+  });
+});
+
 describe('comments and the message box', () => {
   test('a pick in the plan opens its box in Chat; Enter adds, Shift+Enter does not', async () => {
     await fromSdk({ type: 'pick', target: { selector: '#goal', label: 'Goal', quote: null } });
