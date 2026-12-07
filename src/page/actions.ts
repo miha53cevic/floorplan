@@ -51,16 +51,29 @@ const agentReplies = (view: PlanView | null): number =>
 
 let lastStamp = '';
 
-/** The poll's turn: asks for the stamp, and reloads the list and the open plan when it moved. */
-export async function checkStamp(): Promise<void> {
+/**
+ * Asks for the stamp, and reloads the list and the open plan when it moved. `held`: the server
+ * answers only once it differs from the last one seen (or after a while), so a change shows at once.
+ */
+export async function checkStamp(held = false): Promise<boolean> {
   try {
-    const { stamp } = await api<Stamp>('GET', '/api/stamp');
+    const since = held && lastStamp ? `?since=${enc(lastStamp)}` : '';
+    const { stamp } = await api<Stamp>('GET', `/api/stamp${since}`);
     if (getState().gone) update({ gone: false });
-    if (stamp === lastStamp) return;
+    if (stamp === lastStamp) return true;
     lastStamp = stamp;
     await refresh();
+    return true;
   } catch {
     update({ gone: true });
+    return false;
+  }
+}
+
+/** The page's watch on the server: a held stamp, asked again as soon as it answers; a second's pause when it's gone. */
+export async function watchStamp(): Promise<void> {
+  for (;;) {
+    if (!(await checkStamp(true))) await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 }
 

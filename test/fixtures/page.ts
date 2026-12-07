@@ -32,7 +32,11 @@ export async function startPlanner(): Promise<Planner> {
 }
 
 export async function stopPlanner(planner: Planner): Promise<void> {
+  // the page holds a stamp request open: let it fail with the server, not be aborted by the teardown
+  const exited = new Promise((resolve) => planner.process.once('exit', resolve));
   planner.process.kill();
+  await exited;
+  await Bun.sleep(50);
   await GlobalRegistrator.unregister();
 }
 

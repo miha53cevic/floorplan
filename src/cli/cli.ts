@@ -20,7 +20,9 @@ import skill from '../../skills/lens-plan/SKILL.md' with { type: 'text' };
 
 const HELP = `lens-plan: plan with your agent in the browser
 
-  lens-plan open <plan> [--no-open]   show a plan (.lens-plan/<plan>.html) in the planner
+  lens-plan open <plan> [--no-open] [--listen]
+                                         show a plan (.lens-plan/<plan>.html) in the planner
+                                         (--listen: then listen, as listen does)
   lens-plan listen <plan>             wait for the user's next send and print it
   lens-plan reply <plan> <text | -> [--listen]
                                          show a reply in the planner (- reads stdin)
@@ -263,6 +265,7 @@ async function main(argv: string[]): Promise<void> {
     const url = `${base}/?plan=${encodeURIComponent(name)}`;
     if (!flags.has('--no-open')) openBrowser(url);
     console.log(`Opened ${relPath(root, planFile(root, name))} at ${url}`);
+    if (flags.has('--listen')) return listen(root, name);
     console.log(`Next: lens-plan listen ${name}  (as a background task if you can)`);
     return;
   }

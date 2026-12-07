@@ -36,7 +36,7 @@ The plan opens in your browser. Plans live in `.lens-plan/`, which git ignores.
 | `lens-plan update`       | install the latest release                          |
 | `lens-plan --version`    | the version                                         |
 
-The agent uses `listen`, `reply`, `end` and `guide`; `lens-plan help` lists them all.
+The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `lens-plan help` lists them all.
 
 ## Development
 

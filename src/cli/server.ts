@@ -1,7 +1,7 @@
 // The planner's server: one per repository, on loopback. It serves the page, the plans (each with
 // the SDK injected, in a frame that can't reach the API), and the API the page and `listen`/`reply`
 // use. All state is on disk (store.ts), so a restart loses nothing but who's listening.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
 import { bundles } from './bundle.ts';
@@ -27,8 +27,10 @@ import { plannerCss } from './theme.ts';
 
 export const VERSION = 1;
 
-/** How long one `listen` request is held before it answers 204 and the CLI asks again. */
+/** How long one `listen` (or held stamp) request is held before it answers and is asked again. */
 const HOLD_MS = 25_000;
+/** An editor's save can be several file events (write, rename): they bump once. */
+const WATCH_DEBOUNCE_MS = 10;
 /** A gap between two `listen` requests shorter than this still counts as listening. */
 const LISTEN_GRACE_MS = 4_000;
 
@@ -180,8 +182,11 @@ export async function startServer(
 
   // bumped on every change the page should notice; the plans' own files are in the stamp by mtime
   let version = 0;
+  // pages holding `GET /api/stamp?since=`, answered on the next bump
+  const stampWaiters = new Set<() => void>();
   const bump = (): void => {
     version++;
+    for (const resolve of stampWaiters) resolve();
   };
   const waiters = new Map<string, Set<() => void>>();
   const lastListen = new Map<string, number>();
@@ -243,9 +248,38 @@ export async function startServer(
       set.delete(resolveWait);
       // a listen that timed out is asked again at once; one that handed a send over has ended: its agent is working
       if (handedOver) lastListen.delete(name);
-      else lastListen.set(name, Date.now());
+      else {
+        lastListen.set(name, Date.now());
+        // no listen comes back within the grace: the agent stopped listening, which the page shows
+        setTimeout(() => {
+          if (!listening(name)) bump();
+        }, LISTEN_GRACE_MS + 10).unref();
+      }
       bump();
     }
+  }
+
+  /**
+   * The stamp; with `since`, held until it differs from that (or HOLD_MS passes), so the page hears a
+   * change as it happens instead of on its next poll.
+   */
+  async function heldStamp(since: string | null, request: Request): Promise<Response> {
+    if (since !== null && since === stamp() && !stopping) {
+      let resolveWait: () => void = () => {};
+      const woken = new Promise<void>((resolve) => {
+        resolveWait = resolve;
+      });
+      stampWaiters.add(resolveWait);
+      const timer = setTimeout(resolveWait, HOLD_MS);
+      request.signal.addEventListener('abort', resolveWait);
+      try {
+        await woken;
+      } finally {
+        clearTimeout(timer);
+        stampWaiters.delete(resolveWait);
+      }
+    }
+    return json({ stamp: stamp() });
   }
 
   async function api(request: Request, url: URL): Promise<Response> {
@@ -253,7 +287,7 @@ export async function startServer(
     const parts = url.pathname.split('/').slice(2).map(decode);
     const [first, rawName, action, id] = parts;
 
-    if (method === 'GET' && first === 'stamp') return json({ stamp: stamp() });
+    if (method === 'GET' && first === 'stamp') return heldStamp(url.searchParams.get('since'), request);
     if (method === 'GET' && first === 'plans' && parts.length === 1) {
       return json(listPlans(root).map((plan) => ({ ...plan, listening: listening(plan.name) })));
     }
@@ -419,6 +453,14 @@ export async function startServer(
     },
   });
 
+  // an agent's edit to a plan (or a new plan) reaches held stamps at once; the stamp sees it by mtime
+  let watchTimer: ReturnType<typeof setTimeout> | undefined;
+  const watcher = watch(plansDir(root), (_event, file) => {
+    if (!file?.endsWith('.html')) return;
+    clearTimeout(watchTimer);
+    watchTimer = setTimeout(bump, WATCH_DEBOUNCE_MS);
+  });
+
   const idleMs = options.idleMs;
   const idleTimer = idleMs
     ? setInterval(() => {
@@ -435,6 +477,9 @@ export async function startServer(
     if (stopping) return;
     stopping = true;
     if (idleTimer) clearInterval(idleTimer);
+    watcher.close();
+    clearTimeout(watchTimer);
+    for (const resolve of stampWaiters) resolve();
     const anyone = waiters.size > 0;
     for (const name of waiters.keys()) wake(name);
     setTimeout(

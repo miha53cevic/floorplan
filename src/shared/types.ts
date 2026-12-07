@@ -104,7 +104,7 @@ export type PlanView = {
   listening: boolean;
 };
 
-/** `GET /api/stamp`: changes whenever anything the page shows does. */
+/** `GET /api/stamp[?since=<stamp>]`: changes whenever anything the page shows does; `since` holds it until then. */
 export type Stamp = { stamp: string };
 
 /** Messages between the page and the SDK in the plan's frame (postMessage, both ways). */

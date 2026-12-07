@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { reply } from '../src/cli/store.ts';
+import { join } from 'node:path';
 import type { Decision } from '../src/shared/types.ts';
 import {
   $,
@@ -81,7 +81,12 @@ describe('the planner page', () => {
   });
 
   test('the agent’s reply shows without a reload', async () => {
-    reply(planner.root, 'sample', 'Added numbers.');
+    // as the agent does: through the server, which tells the page at once (happy-dom owns fetch here)
+    const cli = join(import.meta.dir, '..', 'src', 'cli', 'cli.ts');
+    const env = { ...process.env, LENS_PLAN_HOME: planner.home };
+    expect(Bun.spawnSync(['bun', cli, 'reply', 'sample', 'Added numbers.'], { cwd: planner.root, env }).exitCode).toBe(
+      0,
+    );
     await until(() => text('[data-part=agent-reply]').includes('Added numbers.'), 'the reply');
   });
 });

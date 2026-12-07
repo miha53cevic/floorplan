@@ -12,14 +12,14 @@ approvals and "looks good" are not `BUILD`.
 ## The loop
 
 1. Write `.lens-plan/<name>.html` (`<name>`: letters, digits, `.`, `_`, `-`).
-2. `lens-plan open <name>`: starts the planner and shows the plan to the user.
-3. `lens-plan listen <name>`: run it as a background task if your harness tells you when
-   one finishes, otherwise in the foreground. It prints nothing until the user sends, then
-   prints what they sent and what to do next, and exits.
-4. Do what it says. For `FEEDBACK`: edit the plan file, then
+2. `lens-plan open <name> --listen`: starts the planner, shows the plan to the user, then
+   listens. Run it as a background task if your harness tells you when one finishes, otherwise
+   in the foreground. It prints nothing more until the user sends, then prints what they sent
+   and what to do next, and exits. (`lens-plan listen <name>` listens alone.)
+3. Do what it says. For `FEEDBACK`: edit the plan file, then
    `lens-plan reply <name> "<what changed>" --listen`. The page reloads on its own, marks
    what changed since the last revision, and keeps the user's answers.
-5. `ENDED`: stop. `BUILD`: build the plan as it stands, then `lens-plan reply <name> "<what you built>"`.
+4. `ENDED`: stop. `BUILD`: build the plan as it stands, then `lens-plan reply <name> "<what you built>"`.
    The user may end the plan while you build; then `reply` prints `ENDED` and posts nothing, and
    telling them in the chat is enough.
 

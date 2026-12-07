@@ -124,6 +124,40 @@ describe('the API', () => {
     expect(await stamp()).not.toBe(before);
   });
 
+  test('a held stamp answers at once when it already differs, else on the next change', async () => {
+    const { url } = await serve();
+    const stamp = async (since?: string): Promise<string> =>
+      ((await (await fetch(`${url}/api/stamp${since ? `?since=${since}` : ''}`)).json()) as { stamp: string }).stamp;
+    const before = await stamp();
+    expect(await stamp('old')).toBe(before);
+
+    let answered = false;
+    const held = stamp(before).then((next) => {
+      answered = true;
+      return next;
+    });
+    await Bun.sleep(100);
+    expect(answered).toBe(false);
+    await change(`${plan(url)}/comments`, 'POST', {
+      target: { selector: null, label: 'Plan', quote: null },
+      text: 'x',
+    });
+    expect(await held).not.toBe(before);
+  });
+
+  test("a held stamp answers when a plan's file is edited", async () => {
+    const { root, url } = await serve();
+    const before = ((await (await fetch(`${url}/api/stamp`)).json()) as { stamp: string }).stamp;
+    const held = fetch(`${url}/api/stamp?since=${before}`).then(
+      async (r) => ((await r.json()) as { stamp: string }).stamp,
+    );
+    await Bun.sleep(100);
+    appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- edited -->');
+    const next = await Promise.race([held, Bun.sleep(1000).then(() => 'timed out')]);
+    expect(next).not.toBe('timed out');
+    expect(next).not.toBe(before);
+  });
+
   test('listen waits for a send, hands it over once, and shows as listening meanwhile', async () => {
     const { url } = await serve();
     const listening = fetch(`${plan(url)}/listen`);

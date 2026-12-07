@@ -10,7 +10,7 @@ import { installTooltips } from '../ui/tooltip.tsx';
 import { DEFAULT_SETTINGS, parseSettings } from '../shared/settings.ts';
 import { applyTheme } from '../shared/theme.ts';
 import type { FromSdk } from '../shared/types.ts';
-import { checkStamp, currentTheme, onFrameMessage, onVisible, toSdk } from './actions.ts';
+import { checkStamp, currentTheme, onFrameMessage, onVisible, toSdk, watchStamp } from './actions.ts';
 import { App } from './components/App.tsx';
 import { getState, initialState, update, usePlanner } from './store.ts';
 
@@ -50,8 +50,7 @@ document.addEventListener('visibilitychange', () => {
   void checkStamp();
 });
 window.addEventListener('focus', onVisible);
-void checkStamp();
-setInterval(() => void checkStamp(), 1000);
+void watchStamp();
 
 const root = document.getElementById('root')!;
 createRoot(root).render(
