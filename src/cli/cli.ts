@@ -10,7 +10,7 @@ import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
 import { call, clearServerInfo, ensureServer, findServer, listServers, writeServerInfo } from './discovery.ts';
 import { isBinary } from './bundle.ts';
-import { formatDelivery, mergeDeliveries, REPLY_ENDED } from './format.ts';
+import { formatDelivery, mergeDeliveries, REPLY_ENDED, replyUnseen } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
@@ -279,8 +279,13 @@ async function main(argv: string[]): Promise<void> {
     const text = rest[1] === '-' ? await readStdin() : rest.slice(1).join(' ');
     if (!text.trim()) throw new PlannerError('reply needs a message: lens-plan reply <plan> "<text>" (or - for stdin)');
     const base = await ensureServer(root);
-    const answer = (await (await call(base, 'POST', `${path}/reply`, { text })).json()) as { ended?: boolean };
+    const answer = (await (await call(base, 'POST', `${path}/reply`, { text })).json()) as {
+      ended?: boolean;
+      viewing?: boolean;
+    };
     if (answer.ended) return console.log(REPLY_ENDED);
+    // nobody can send from a closed tab: listening would wait on nothing
+    if (answer.viewing === false) return console.log(replyUnseen(name));
     console.log('Replied.');
     if (flags.has('--listen')) await listen(root, name);
     return;

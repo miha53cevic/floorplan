@@ -7,6 +7,13 @@ import { answerLabel } from '../shared/answers.ts';
 export const REPLY_ENDED =
   'ENDED — the user ended this plan, so the reply was not posted. Tell them in the chat instead, and stop listening.';
 
+/** What `reply` prints when no tab shows the plan: posted, but the user won't see it there. */
+export const replyUnseen = (name: string): string =>
+  [
+    "NOT SEEN — replied, but no tab shows this plan, so the user won't see it there. Tell them in the chat instead;",
+    `if they want to carry on in the planner, \`lens-plan open ${name} --listen\` reopens it.`,
+  ].join('\n');
+
 const HEADS: Record<Delivery['kind'], string> = {
   feedback:
     'FEEDBACK — update the plan only. Do not build, edit project code, install anything or commit because of this.',

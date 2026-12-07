@@ -22,6 +22,8 @@ approvals and "looks good" are not `BUILD`.
 4. `ENDED`: stop. `BUILD`: build the plan as it stands, then `lens-plan reply <name> "<what you built>"`.
    The user may end the plan while you build; then `reply` prints `ENDED` and posts nothing, and
    telling them in the chat is enough.
+5. If no tab shows the plan any more, `reply` prints `NOT SEEN` and doesn't listen: tell the user
+   in the chat instead.
 
 If `listen` is killed, run it again: nothing sent is lost.
 

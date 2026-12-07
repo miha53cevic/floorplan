@@ -22,9 +22,10 @@ import { getState, update, type RailTab } from './store.ts';
 const enc = encodeURIComponent;
 
 /** A call to the server. Every change carries `x-planner`, which a plan's frame can't send. */
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     method,
+    signal,
     headers: body === undefined ? { 'x-planner': '1' } : { 'x-planner': '1', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -51,6 +52,9 @@ const agentReplies = (view: PlanView | null): number =>
 // ---- loading ----
 
 let lastStamp = '';
+// the held stamp names the plan this tab shows (so the agent's `reply` knows whether anyone sees
+// it); switching plans asks again at once under the new name
+let heldStamp: AbortController | null = null;
 
 /**
  * Asks for the stamp, and reloads the list and the open plan when it moved. `held`: the server
@@ -58,8 +62,16 @@ let lastStamp = '';
  */
 export async function checkStamp(held = false): Promise<boolean> {
   try {
-    const since = held && lastStamp ? `?since=${enc(lastStamp)}` : '';
-    const { stamp } = await api<Stamp>('GET', `/api/stamp${since}`);
+    const query = new URLSearchParams();
+    if (held && lastStamp) query.set('since', lastStamp);
+    const plan = getState().name ?? new URLSearchParams(location.search).get('plan');
+    if (plan) query.set('plan', plan);
+    const controller = new AbortController();
+    if (held) heldStamp = controller;
+    const { stamp } = await api<Stamp>('GET', `/api/stamp?${query}`, undefined, controller.signal).catch((error) => {
+      if (controller.signal.aborted) return { stamp: lastStamp };
+      throw error;
+    });
     if (getState().gone) update({ gone: false });
     if (stamp === lastStamp) return true;
     lastStamp = stamp;
@@ -119,6 +131,7 @@ export function openPlan(name: string): void {
     changes: null,
   });
   history.replaceState(null, '', `?plan=${enc(name)}`);
+  heldStamp?.abort();
   void guard(refresh);
 }
 

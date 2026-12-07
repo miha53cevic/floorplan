@@ -14,9 +14,9 @@ afterEach(() => {
   running = [];
 });
 
-async function serve(): Promise<{ root: string; url: string }> {
+async function serve(options: Parameters<typeof startServer>[1] = {}): Promise<{ root: string; url: string }> {
   const root = tempRoot();
-  const server = await startServer(root);
+  const server = await startServer(root, options);
   running.push(server);
   return { root, url: server.url };
 }
@@ -231,6 +231,40 @@ describe('the API', () => {
     const answer = await change(`${plan(url)}/reply`, 'POST', { text: 'Built it.' });
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({ ended: true });
+  });
+
+  test('a reply says whether a tab shows the plan: one holding its stamp, until that tab goes', async () => {
+    const { url } = await serve({ viewGraceMs: 0 });
+    const replied = async (): Promise<unknown> =>
+      (await change(`${plan(url)}/reply`, 'POST', { text: 'Updated.' })).json();
+    expect(await replied()).toEqual({ ok: true, viewing: false });
+
+    // a tab holds the stamp under the plan it shows; the reply's change answers it, and it asks again
+    const hold = async (tab: AbortController): Promise<{ done: Promise<unknown> }> => {
+      const { stamp } = (await (await fetch(`${url}/api/stamp`)).json()) as { stamp: string };
+      const held = fetch(`${url}/api/stamp?since=${encodeURIComponent(stamp)}&plan=sample`, { signal: tab.signal });
+      await Bun.sleep(50);
+      return { done: held.catch(() => null) };
+    };
+    const held = await hold(new AbortController());
+    expect(await replied()).toEqual({ ok: true, viewing: true });
+    await held.done;
+
+    // a closed tab's request aborts, and the plan is unseen at once
+    const tab = new AbortController();
+    const closing = await hold(tab);
+    tab.abort();
+    await closing.done;
+    await Bun.sleep(20);
+    expect(await replied()).toEqual({ ok: true, viewing: false });
+  });
+
+  test('a new server counts a plan as shown at first, while open tabs reconnect', async () => {
+    const { url } = await serve();
+    expect(await (await change(`${plan(url)}/reply`, 'POST', { text: 'Hi.' })).json()).toEqual({
+      ok: true,
+      viewing: true,
+    });
   });
 
   test('bad input is a 400 with a reason', async () => {

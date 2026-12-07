@@ -33,6 +33,11 @@ const HOLD_MS = 25_000;
 const WATCH_DEBOUNCE_MS = 10;
 /** A gap between two `listen` requests shorter than this still counts as listening. */
 const LISTEN_GRACE_MS = 4_000;
+/**
+ * A gap between two held stamps from a page showing a plan shorter than this still counts as a tab
+ * showing it; so do the first moments after the server starts, while open pages reconnect.
+ */
+const VIEW_GRACE_MS = 4_000;
 
 // "</script" in the code would end the inline script early, "</style" the inline style; "<\/" means
 // the same in strings, template literals and regexes alike
@@ -173,7 +178,7 @@ export type PlannerServer = { port: number; url: string; stop: () => void };
 
 export async function startServer(
   root: string,
-  options: { port?: number; idleMs?: number; onStop?: () => void } = {},
+  options: { port?: number; idleMs?: number; viewGraceMs?: number; onStop?: () => void } = {},
 ): Promise<PlannerServer> {
   ensurePlansDir(root);
   const built = await bundles();
@@ -191,6 +196,13 @@ export async function startServer(
   const waiters = new Map<string, Set<() => void>>();
   const lastListen = new Map<string, number>();
   let lastRequest = Date.now();
+  // pages holding a stamp, by the plan they show: a closed tab's request aborts, so it drops at once
+  const viewers = new Map<string, number>();
+  const lastViewed = new Map<string, number>();
+  const startedAt = Date.now();
+  const viewGraceMs = options.viewGraceMs ?? VIEW_GRACE_MS;
+  const viewing = (name: string): boolean =>
+    (viewers.get(name) ?? 0) > 0 || Date.now() - (lastViewed.get(name) ?? startedAt) < viewGraceMs;
   let stopping = false;
 
   const wake = (name: string): void => {
@@ -263,7 +275,21 @@ export async function startServer(
    * The stamp; with `since`, held until it differs from that (or HOLD_MS passes), so the page hears a
    * change as it happens instead of on its next poll.
    */
-  async function heldStamp(since: string | null, request: Request): Promise<Response> {
+  async function heldStamp(since: string | null, plan: string | null, request: Request): Promise<Response> {
+    if (plan) viewers.set(plan, (viewers.get(plan) ?? 0) + 1);
+    try {
+      return await holdStamp(since, request);
+    } finally {
+      if (plan) {
+        const left = (viewers.get(plan) ?? 1) - 1;
+        if (left > 0) viewers.set(plan, left);
+        else viewers.delete(plan);
+        lastViewed.set(plan, Date.now());
+      }
+    }
+  }
+
+  async function holdStamp(since: string | null, request: Request): Promise<Response> {
     if (since !== null && since === stamp() && !stopping) {
       let resolveWait: () => void = () => {};
       const woken = new Promise<void>((resolve) => {
@@ -287,7 +313,9 @@ export async function startServer(
     const parts = url.pathname.split('/').slice(2).map(decode);
     const [first, rawName, action, id] = parts;
 
-    if (method === 'GET' && first === 'stamp') return heldStamp(url.searchParams.get('since'), request);
+    if (method === 'GET' && first === 'stamp') {
+      return heldStamp(url.searchParams.get('since'), url.searchParams.get('plan'), request);
+    }
     if (method === 'GET' && first === 'plans' && parts.length === 1) {
       return json(listPlans(root).map((plan) => ({ ...plan, listening: listening(plan.name) })));
     }
@@ -353,7 +381,7 @@ export async function startServer(
       const input = await body<{ text: unknown }>(request);
       const posted = reply(root, name, isString(input.text) ? input.text.slice(0, 20000) : '');
       bump();
-      return json(posted ? { ok: true } : { ended: true });
+      return json(posted ? { ok: true, viewing: viewing(name) } : { ended: true });
     }
     if (method === 'POST' && action === 'status') {
       const input = await body<{ status: unknown }>(request);
