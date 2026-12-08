@@ -62,6 +62,21 @@ describe('decisions', () => {
 });
 
 describe('recommendations', () => {
+  test('data-required marks a decision required; the others are not', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    document.querySelector('[data-decision=storage]')!.setAttribute('data-required', '');
+    document
+      .querySelector('main')!
+      .insertAdjacentHTML(
+        'beforeend',
+        '<fieldset data-decision="notes" data-required><legend>Notes</legend><textarea></textarea></fieldset>',
+      );
+    const decisions = sdk.readDecisions();
+    expect(decisions.find((decision) => decision.id === 'storage')?.required).toBe(true);
+    expect(decisions.find((decision) => decision.id === 'notes')?.required).toBe(true);
+    expect(decisions.filter((decision) => decision.required)).toHaveLength(2);
+  });
+
   test('a pre-checked option is unchecked and marked; free text keeps what the plan wrote', () => {
     load(readFileSync(FIXTURE, 'utf8'));
     document.querySelector('main')!.insertAdjacentHTML(

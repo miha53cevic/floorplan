@@ -9,6 +9,8 @@ export type Decision = {
   /** `choice`: radios, `multi`: checkboxes, `text`: a textarea or text input */
   kind: 'choice' | 'multi' | 'text';
   options: { value: string; label: string; hint?: string }[];
+  /** `data-required`: no safe default to build on, so Build it waits for the reader's answer */
+  required?: true;
 };
 
 /** A decision's answer: one value (`choice`, `text`) or several (`multi`). */

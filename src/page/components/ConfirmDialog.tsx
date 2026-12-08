@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../../ui/Button.tsx';
-import { answerLabel } from '../../shared/answers.ts';
+import { CornerDownRight } from 'lucide-react';
+import { answerLabel, openRequired } from '../../shared/answers.ts';
 import { buildCarries } from '../../shared/text.ts';
-import { askConfirm, send } from '../actions.ts';
+import { answerDecision, askConfirm, send } from '../actions.ts';
 import { useAgent } from '../hooks/useAgent.ts';
 import { usePlanner } from '../store.ts';
 
@@ -26,7 +27,9 @@ export function ConfirmDialog() {
   }, [confirm]);
 
   const queued = view?.state.queue.length ?? 0;
-  const open = decisions.filter((decision) => !answerLabel(decision, answers[decision.id]));
+  // a required one holds the build (the server refuses it too); the rest go on the recommendation
+  const required = openRequired(decisions, answers);
+  const open = decisions.filter((decision) => !decision.required && !answerLabel(decision, answers[decision.id]));
   const answered = decisions.length - open.length;
   const build = confirm === 'build';
 
@@ -54,6 +57,28 @@ export function ConfirmDialog() {
                   </span>
                 )}
               </p>
+              {required.length > 0 && (
+                <div data-part='confirm-required' className='flex flex-col gap-1 rounded-md border border-line p-3'>
+                  <span className='text-xs font-semibold'>Needs your answer first</span>
+                  <ul className='m-0 flex flex-col gap-1 pl-4 text-sm text-muted'>
+                    {required.map((decision) => (
+                      <li key={decision.id}>
+                        <span className='inline-flex flex-wrap items-center gap-2'>
+                          {decision.title}
+                          <Button
+                            variant='ghost'
+                            size='xs'
+                            data-part='confirm-answer'
+                            onClick={() => answerDecision(decision.id)}
+                          >
+                            <CornerDownRight size={12} /> Answer
+                          </Button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {open.length > 0 && (
                 <div data-part='confirm-open' className='flex flex-col gap-1 rounded-md border border-line p-3'>
                   <span className='text-xs font-semibold'>Not answered: the agent builds the recommendation</span>
@@ -76,14 +101,19 @@ export function ConfirmDialog() {
               The agent stops listening. Anything still queued goes with it. You can't send to this plan after.
             </p>
           )}
-          <div className='flex justify-end gap-2'>
+          <div className='flex items-center justify-end gap-2'>
+            {build && required.length > 0 && (
+              <span className='min-w-0 flex-1 text-sm text-muted'>
+                {required.length === 1 ? '1 required decision left' : `${required.length} required decisions left`}
+              </span>
+            )}
             <Button data-part='confirm-cancel' onClick={() => askConfirm(null)}>
               Cancel
             </Button>
             <Button
               data-part='confirm-ok'
               variant={build ? 'primary' : 'danger'}
-              disabled={busy}
+              disabled={busy || (build && required.length > 0)}
               autoFocus={!build}
               onClick={() => void send(build ? 'build' : 'end')}
             >

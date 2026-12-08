@@ -65,7 +65,7 @@ export function formatDelivery(delivery: Delivery, name: string, file: string): 
           : delivery.kind === 'build'
             ? `not answered; build the plan's recommendation: ${recommended}`
             : `not answered (the plan recommends: ${recommended})`);
-      out.push(`- ${decision.title} (${decision.id}): ${shown}`);
+      out.push(`- ${decision.title} (${decision.id}${decision.required ? ', required' : ''}): ${shown}`);
     }
   }
 

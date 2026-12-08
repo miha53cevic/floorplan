@@ -2,7 +2,7 @@
 import { Button } from '../../../ui/Button.tsx';
 import { Choice } from '../../../ui/Choice.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
-import { answerLabel, asList, hasAnswer } from '../../../shared/answers.ts';
+import { answerLabel, asList, hasAnswer, openRequired } from '../../../shared/answers.ts';
 import type { Decision } from '../../../shared/types.ts';
 import { closed, reveal, setAnswer } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
@@ -95,10 +95,12 @@ export function Decisions() {
     );
   }
   const answered = decisions.filter((decision) => answerLabel(decision, answers[decision.id])).length;
+  const required = openRequired(decisions, answers).length;
   return (
     <section data-part='decisions' className='flex flex-col gap-4'>
       <span className='text-xs text-faint'>
         Revision {revision} · {answered} of {decisions.length} answered
+        {required > 0 && <span data-part='required-left'> · {required} required left</span>}
       </span>
       {decisions.map((decision) => (
         <div
@@ -106,14 +108,23 @@ export function Decisions() {
           data-part='decision'
           data-decision-id={decision.id}
           data-answered={String(Boolean(answerLabel(decision, answers[decision.id])))}
+          data-required={decision.required ? '' : undefined}
           className='flex flex-col gap-1'
         >
           <button
             type='button'
-            className='text-left text-sm font-semibold text-text hover:underline'
+            className='flex items-center gap-2 text-left text-sm font-semibold text-text hover:underline'
             onClick={() => reveal(`[data-decision="${CSS.escape(decision.id)}"]`)}
           >
             {decision.title}
+            {decision.required && (
+              <span
+                data-part='required'
+                className='rounded-full border border-line px-2 text-xs font-medium text-danger no-underline'
+              >
+                required
+              </span>
+            )}
           </button>
           <Options decision={decision} />
         </div>

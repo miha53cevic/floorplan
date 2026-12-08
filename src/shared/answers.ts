@@ -21,6 +21,10 @@ const same = (a: Answer | undefined, b: Answer | undefined): boolean => {
 export const changedAnswers = (decisions: Decision[], answers: Answers, sent: Answers): Decision[] =>
   decisions.filter((decision) => hasAnswer(answers[decision.id]) && !same(answers[decision.id], sent[decision.id]));
 
+/** The required decisions the reader hasn't answered: while there are any, Build it waits (dialog and server alike). */
+export const openRequired = (decisions: Decision[], answers: Answers): Decision[] =>
+  decisions.filter((decision) => decision.required && !hasAnswer(answers[decision.id]));
+
 /** The answer by its options' labels (a value with no option, free text, is itself); null when empty. */
 export function answerLabel(decision: Decision, answer: Answer | undefined): string | null {
   if (!hasAnswer(answer)) return null;

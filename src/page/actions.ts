@@ -379,6 +379,17 @@ export async function send(kind: SendKind): Promise<void> {
 
 export const askConfirm = (confirm: 'build' | 'end' | null): void => update({ confirm });
 
+/** The Build it dialog's Answer: to the decision, in the Decisions tab and in the plan. */
+export function answerDecision(id: string): void {
+  askConfirm(null);
+  showRailTab('decisions');
+  if (!getState().settings.railOpen) toggleRail();
+  reveal(`[data-decision="${CSS.escape(id)}"]`);
+  requestAnimationFrame(() =>
+    document.querySelector(`[data-decision-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }),
+  );
+}
+
 export async function copyPlanPath(): Promise<void> {
   const { view } = getState();
   if (view) await guard(() => navigator.clipboard.writeText(view.file));

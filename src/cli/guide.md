@@ -99,6 +99,8 @@ them, and no Send or Build button: the planner has both.
   recommended one while nothing is checked. `listen` prints
   untouched ones as `not answered (the plan recommends: …)`; ask again or keep the recommendation
   visible, don't treat it as decided. On `BUILD`, build the recommendation for those.
+- `<fieldset data-decision="…" data-required>`: a question with no safe default to build on. Build it
+  waits until the user answers it (sends don't). Use it only for those; the rest keep a recommendation.
 - When a decision is made, fold it into the plan and remove the question.
 - No catch-all "Anything else?" text decision: the planner's message box is for that.
 - The user can answer in the plan or in the planner's Decisions tab; both show the same answer.

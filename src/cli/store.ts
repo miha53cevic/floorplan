@@ -13,7 +13,7 @@ import type {
   SendKind,
   Target,
 } from '../shared/types.ts';
-import { answerLabel, changedAnswers } from '../shared/answers.ts';
+import { answerLabel, changedAnswers, openRequired } from '../shared/answers.ts';
 import { isClosed } from '../shared/status.ts';
 import { checkName, planFile, PlannerError, plansDir, stateDir } from './paths.ts';
 
@@ -173,6 +173,11 @@ export function send(root: string, name: string, kind: SendKind, message: string
   const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers);
   if (kind === 'feedback' && !text && state.queue.length === 0 && changed.length === 0) {
     throw new PlannerError('nothing new to send: add a comment, change an answer or write a message');
+  }
+  // only a build waits on them: talking a required decision through, or ending, never does
+  const open = kind === 'build' ? openRequired(state.decisions, state.answers) : [];
+  if (open.length > 0) {
+    throw new PlannerError(`answer first: ${open.map((decision) => decision.title).join('; ')} (required)`);
   }
   const delivery: Delivery = {
     id: newId(),

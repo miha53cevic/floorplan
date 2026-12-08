@@ -163,6 +163,21 @@
     padding: 0;
     margin-bottom: var(--space-1);
   }
+  /* a decision Build it waits on */
+  fieldset[data-decision][data-required] legend::after {
+    content: 'required';
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    margin-left: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--del);
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--del);
+    vertical-align: middle;
+  }
   fieldset[data-decision] label {
     display: flex;
     gap: var(--space-3);

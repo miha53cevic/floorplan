@@ -236,6 +236,24 @@ describe('what listen prints', () => {
     expect(build).toContain("not answered; build the plan's recommendation: .lens/plans/");
   });
 
+  test('a required decision holds only a build, until the reader answers it', () => {
+    const root = tempRoot();
+    const required: Decision = { ...STORAGE, required: true };
+    setAnswers(root, 'sample', [required], {}, { storage: 'lens' });
+    expect(() => send(root, 'sample', 'build', '')).toThrow('answer first: Where do plans live? (required)');
+    // talking it through still goes, and says which one holds the build
+    const feedback = formatDelivery(send(root, 'sample', 'feedback', 'why?'), 'sample', 'x');
+    expect(feedback).toContain('- Where do plans live? (storage, required): not answered');
+    setAnswers(root, 'sample', [required], { storage: 'docs' }, { storage: 'lens' });
+    expect(send(root, 'sample', 'build', '').kind).toBe('build');
+  });
+
+  test('a required decision never holds End', () => {
+    const root = tempRoot();
+    setAnswers(root, 'sample', [{ ...STORAGE, required: true }], {}, {});
+    expect(send(root, 'sample', 'end', '').kind).toBe('end');
+  });
+
   test('a send taken by listen means the agent is working, until it replies; an end never is', () => {
     const root = tempRoot();
     send(root, 'sample', 'feedback', 'go');

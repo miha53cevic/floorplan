@@ -307,6 +307,21 @@ describe('the API', () => {
     });
   });
 
+  test('a required decision is kept, and holds a build until it is answered', async () => {
+    const { url } = await serve();
+    const decisions = [
+      { id: 'storage', title: 'Where?', kind: 'choice', required: true, options: [{ value: 'a', label: 'A' }] },
+    ];
+    await change(`${plan(url)}/answers`, 'POST', { decisions, answers: {}, defaults: {} });
+    const view = (await (await fetch(plan(url))).json()) as PlanView;
+    expect(view.state.decisions[0]?.required).toBe(true);
+    const held = await change(`${plan(url)}/send`, 'POST', { kind: 'build' });
+    expect(held.status).toBe(400);
+    expect(((await held.json()) as { error: string }).error).toBe('answer first: Where? (required)');
+    await change(`${plan(url)}/answers`, 'POST', { decisions, answers: { storage: 'a' }, defaults: {} });
+    expect((await change(`${plan(url)}/send`, 'POST', { kind: 'build' })).status).toBe(200);
+  });
+
   test('bad input is a 400 with a reason', async () => {
     const { url } = await serve();
     const empty = await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: '' });

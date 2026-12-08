@@ -48,6 +48,7 @@ export function readDecisions(): Decision[] {
     if (!id) return [];
     const legend = box.querySelector('legend');
     const title = box.dataset.title?.trim() || collapse(legend?.textContent ?? '') || id;
+    const required = box.hasAttribute('data-required') ? { required: true as const } : {};
     const choices = [...box.querySelectorAll<HTMLInputElement>('input[type=radio], input[type=checkbox]')];
     if (choices.length) {
       const kind = choices.some((input) => input.type === 'checkbox') ? 'multi' : 'choice';
@@ -55,9 +56,9 @@ export function readDecisions(): Decision[] {
         const hint = hintText(input);
         return { value: input.value, label: labelText(input), ...(hint ? { hint } : {}) };
       });
-      return [{ id, title, kind, options }];
+      return [{ id, title, kind, options, ...required }];
     }
-    if (box.querySelector('textarea, input')) return [{ id, title, kind: 'text', options: [] }];
+    if (box.querySelector('textarea, input')) return [{ id, title, kind: 'text', options: [], ...required }];
     return [];
   });
 }
@@ -336,6 +337,8 @@ const STYLE = `
 /** A recommendation's outline on a plan with its own styles; planner.css draws its own in tokens. */
 const OWN_STYLE = `
 label[${RECOMMENDED}]:not(:has(input:checked)) { outline: 1.5px dashed #5cb87a; outline-offset: 2px; }
+fieldset[data-required] legend::after { content: 'required'; margin-left: 8px; padding: 0 8px; border: 1px solid currentColor;
+  border-radius: 999px; font: 600 11px ui-sans-serif, system-ui, sans-serif; color: #e06c75; vertical-align: middle; }
 `;
 
 /**

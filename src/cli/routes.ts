@@ -73,6 +73,7 @@ function parseDecisions(value: unknown): Decision[] {
       id: item.id.slice(0, 100),
       title: item.title.slice(0, 200),
       kind: item.kind as Decision['kind'],
+      ...(item.required === true && { required: true as const }),
       options: options
         .filter((option) => isString(option?.value) && isString(option?.label))
         .slice(0, 30)
