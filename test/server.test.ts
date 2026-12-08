@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, type PlannerServer } from '../src/cli/server.ts';
-import type { Delivery, PlanSummary, PlanView } from '../src/shared/types.ts';
+import type { ClearKindInfo, Delivery, PlanSummary, PlanView } from '../src/shared/types.ts';
 import { tempRoot } from './helpers.ts';
 
 // the settings file goes to a temp folder, never the real ~/.floorplan
@@ -325,5 +325,70 @@ describe('the API', () => {
     const plans = (await (await fetch(`${url}/api/plans`)).json()) as PlanSummary[];
     expect(plans.map((item) => item.name)).toEqual(['sample']);
     expect((await fetch(`${url}/lavish/old.html`)).status).toBe(404);
+  });
+});
+
+describe('clearing saved data', () => {
+  /** A second plan, built: the only kind of plan a clear takes */
+  async function builtPlan(root: string, url: string, name = 'old'): Promise<void> {
+    writeFileSync(join(root, '.floorplan', `${name}.html`), '<html><body><main>old</main></body></html>');
+    mkdirSync(join(root, '.floorplan', `${name}.assets`));
+    writeFileSync(join(root, '.floorplan', `${name}.assets`, 'logo.svg'), '<svg/>');
+    expect((await change(`${url}/api/plans/${name}/send`, 'POST', { kind: 'build' })).status).toBe(200);
+  }
+  const kinds = async (url: string, query = ''): Promise<ClearKindInfo[]> =>
+    (await (await fetch(`${url}/api/clear${query}`)).json()) as ClearKindInfo[];
+
+  test('lists closed plans only, with what goes; "this" only for a closed plan', async () => {
+    const { root, url } = await serve();
+    await builtPlan(root, url);
+    const [plans] = await kinds(url, '?plan=old');
+    expect(plans!.id).toBe('plans');
+    expect(plans!.plans.all).toEqual({
+      count: 1,
+      paths: ['.floorplan/old.html', '.floorplan/old.assets/', '.floorplan/old/'],
+    });
+    expect(plans!.plans.this?.count).toBe(1);
+    // the open plan isn't offered
+    expect(Object.keys((await kinds(url, '?plan=sample'))[0]!.plans)).toEqual(['all']);
+  });
+
+  test('clears a closed plan whole, leaves the open one, and the page hears it', async () => {
+    const { root, url } = await serve();
+    await builtPlan(root, url);
+    const { stamp } = (await (await fetch(`${url}/api/stamp`)).json()) as { stamp: string };
+    const answer = await change(`${url}/api/clear`, 'POST', { plan: 'old', picks: { plans: 'this' } });
+    expect(answer.status).toBe(200);
+    expect(((await answer.json()) as { cleared: Record<string, { count: number }> }).cleared.plans!.count).toBe(1);
+    for (const path of ['old.html', 'old.assets', 'old'])
+      expect(existsSync(join(root, '.floorplan', path))).toBe(false);
+    expect(existsSync(join(root, '.floorplan', 'sample.html'))).toBe(true);
+    const plans = (await (await fetch(`${url}/api/plans`)).json()) as PlanSummary[];
+    expect(plans.map((item) => item.name)).toEqual(['sample']);
+    expect(((await (await fetch(`${url}/api/stamp`)).json()) as { stamp: string }).stamp).not.toBe(stamp);
+  });
+
+  test('an open plan, an unknown kind or scope is refused before anything goes', async () => {
+    const { root, url } = await serve();
+    await builtPlan(root, url);
+    const open = await change(`${url}/api/clear`, 'POST', { plan: 'sample', picks: { plans: 'this' } });
+    expect(open.status).toBe(400);
+    expect(((await open.json()) as { error: string }).error).toContain("sample isn't built or ended");
+    const bad = await change(`${url}/api/clear`, 'POST', { picks: { plans: 'all', settings: 'all' } });
+    expect(bad.status).toBe(400);
+    expect((await change(`${url}/api/clear`, 'POST', { picks: { timings: 'this' } })).status).toBe(400);
+    expect(existsSync(join(root, '.floorplan', 'old.html'))).toBe(true);
+  });
+
+  test('timings are every repository’s, cleared whole', async () => {
+    const { url } = await serve();
+    const file = join(process.env.FLOORPLAN_HOME!, 'timings.jsonl');
+    mkdirSync(process.env.FLOORPLAN_HOME!, { recursive: true });
+    appendFileSync(file, '{"at":"x","run":"r","side":"cli","name":"a","ms":1}\n');
+    const timings = (await kinds(url)).find((kind) => kind.id === 'timings')!;
+    // the server records its own steps there too
+    expect(timings.plans.all?.count).toBeGreaterThan(0);
+    expect((await change(`${url}/api/clear`, 'POST', { picks: { timings: 'all' } })).status).toBe(200);
+    expect(existsSync(file)).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { railWidthAt, saveSettings } from '../actions.ts';
 import { usePlanner } from '../store.ts';
+import { ClearDialog } from './ClearDialog.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { KeysDialog } from './KeysDialog.tsx';
 import { PlanFrame } from './PlanFrame.tsx';
@@ -36,6 +37,7 @@ export function App() {
       <Status />
       <ConfirmDialog />
       <KeysDialog />
+      <ClearDialog />
     </div>
   );
 }

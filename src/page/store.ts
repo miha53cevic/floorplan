@@ -1,7 +1,7 @@
 // The page's one state, read with `usePlanner(selector)`. Changed only by actions.ts.
 import { create } from 'zustand';
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings.ts';
-import type { Answers, Decision, PlanSummary, PlanView, Target } from '../shared/types.ts';
+import type { Answers, ClearKindInfo, Decision, PlanSummary, PlanView, Target } from '../shared/types.ts';
 
 export type Pick = { target: Target; text: string };
 export type RailTab = 'chat' | 'decisions';
@@ -48,6 +48,8 @@ export type PageState = {
   frameReady: string | null;
   /** The ? list of keys is open */
   keysOpen: boolean;
+  /** The Clear saved data dialog is open, with what each kind holds as it opened (`opened`: a fresh pick each time) */
+  clearInfo: { kinds: ClearKindInfo[]; opened: number } | null;
 };
 
 export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState => ({
@@ -73,6 +75,7 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   loaded: false,
   frameReady: null,
   keysOpen: false,
+  clearInfo: null,
 });
 
 export const usePlanner = create<PageState>(() => initialState());

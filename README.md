@@ -1,4 +1,5 @@
 ![](docs/logo.svg)
+
 # floorplan
 
 **Plan with your agent before it builds.**
@@ -24,19 +25,20 @@ In your agent, in the repository you're planning for:
 /floorplan add a keyboard shortcut for the theme menu
 ```
 
-The plan opens in your browser. Plans live in `.floorplan/`, which git ignores.
+The plan opens in your browser. Plans live in `.floorplan/`, which git ignores; ⋯ → Clear saved data… (or `floorplan clear`) removes the closed ones.
 
 ## Commands
 
-| Command                  | What it does                                        |
-| ------------------------ | --------------------------------------------------- |
-| `floorplan open <plan>`  | show a plan (reopens a closed one)                  |
-| `floorplan list`         | this repository's plans                             |
-| `floorplan ps`           | every running planner, its plans and agents         |
-| `floorplan stop [--all]` | stop this repository's planner (`--all`: every one) |
-| `floorplan timings`      | how long each step took (`--repo <name>`, `--json`) |
-| `floorplan update`       | install the latest release                          |
-| `floorplan --version`    | the version                                         |
+| Command                  | What it does                                                   |
+| ------------------------ | -------------------------------------------------------------- |
+| `floorplan open <plan>`  | show a plan (reopens a closed one)                             |
+| `floorplan list`         | this repository's plans                                        |
+| `floorplan ps`           | every running planner, its plans and agents                    |
+| `floorplan stop [--all]` | stop this repository's planner (`--all`: every one)            |
+| `floorplan clear`        | closed plans and timings kept; `clear plans --all` clears them |
+| `floorplan timings`      | how long each step took (`--repo <name>`, `--json`)            |
+| `floorplan update`       | install the latest release                                     |
+| `floorplan --version`    | the version                                                    |
 
 The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `floorplan help` lists them all.
 

@@ -2,6 +2,7 @@
 // each request's body is checked before it reaches the store. The server (server.ts) matches a
 // request to a route and hands it what only the server knows: who listens, who views, the stamp.
 import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
+import { clearKinds, describeKinds } from './clear.ts';
 import { checkName, PlannerError } from './paths.ts';
 import {
   addComment,
@@ -95,6 +96,9 @@ function parseAnswers(value: unknown, decisions: Decision[]): Answers {
   return answers;
 }
 
+/** The plan a clear's "this" means: a checked name, or none */
+const planParam = (value: unknown): string | null => (isString(value) && value ? checkName(value) : null);
+
 const SEND_KINDS: SendKind[] = ['feedback', 'build', 'end'];
 
 /** The page's posted timings: its own and its plan's steps only, a batch at most, names and details short. */
@@ -164,6 +168,24 @@ const ROUTES: Route[] = [
     handler: async (server, request) => {
       recordAll(server.root, parseTimings((await body<{ timings: unknown }>(request)).timings));
       return json({ ok: true });
+    },
+  },
+  {
+    method: 'GET',
+    path: 'clear',
+    handler: (server, _request, url) =>
+      json(describeKinds({ root: server.root, plan: planParam(url.searchParams.get('plan')) })),
+  },
+  {
+    method: 'POST',
+    path: 'clear',
+    handler: async (server, request) => {
+      const input = await body<{ plan: unknown; picks: unknown }>(request);
+      const picks = input.picks && typeof input.picks === 'object' ? (input.picks as Record<string, unknown>) : null;
+      if (!picks) throw new PlannerError('picks must be { kind: scope }');
+      const cleared = clearKinds({ root: server.root, plan: planParam(input.plan) }, picks);
+      server.bump();
+      return json({ cleared });
     },
   },
   { method: 'POST', path: 'stop', handler: (server) => json({ ok: true, told: server.stop() }) },

@@ -12,6 +12,7 @@ import {
   PanelRight,
   Plus,
   Power,
+  Trash2,
 } from 'lucide-react';
 import { Brand } from '../../ui/Brand.tsx';
 import { Button } from '../../ui/Button.tsx';
@@ -26,6 +27,7 @@ import { UI_ZOOMS } from '../../shared/settings.ts';
 import {
   askConfirm,
   copyPlanPath,
+  openClear,
   openPlan,
   saveSettings,
   setCommenting,
@@ -129,6 +131,9 @@ function MoreMenu() {
       <MenuSeparator />
       <ZoomRow />
       <MenuSeparator />
+      <MenuItem id='clear-data' danger icon={<Trash2 size={14} />} onSelect={() => void openClear()}>
+        Clear saved data…
+      </MenuItem>
       <MenuItem
         id='end-plan'
         danger

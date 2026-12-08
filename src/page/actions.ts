@@ -9,6 +9,8 @@ import { themeNamed } from '../shared/theme.ts';
 import type {
   Answer,
   Answers,
+  ClearKindInfo,
+  ClearScope,
   Comment,
   FromSdk,
   PlanSummary,
@@ -112,7 +114,7 @@ export async function watchStamp(): Promise<void> {
   }
 }
 
-export async function refresh(): Promise<void> {
+export async function refresh(again = true): Promise<void> {
   const plans = await api<PlanSummary[]>('GET', '/api/plans');
   let { name } = getState();
   if (!name || !plans.some((plan) => plan.name === name)) {
@@ -120,6 +122,8 @@ export async function refresh(): Promise<void> {
     name = plans.find((plan) => plan.name === wanted)?.name ?? plans[0]?.name ?? null;
   }
   const view = name ? await api<PlanView>('GET', planPath(name)).catch(() => null) : null;
+  // the plan went between the list and its own request (cleared, deleted): the next list won't have it
+  if (name && !view && again) return refresh(false);
   const before = getState();
   const samePlan = Boolean(view && before.view && view.name === before.view.name);
   // a new reply from the agent: marked where the reader isn't looking
@@ -429,6 +433,34 @@ export function focusMessage(): void {
 }
 
 export const showKeys = (keysOpen: boolean): void => update({ keysOpen });
+
+// ---- clear saved data (cli/clear.ts) ----
+
+/** ⋯ → Clear saved data…: what each kind holds now, for the plan this tab shows. */
+export async function openClear(): Promise<void> {
+  const { name } = getState();
+  await guard(async () => {
+    const query = name ? `?plan=${enc(name)}` : '';
+    const kinds = await api<ClearKindInfo[]>('GET', `/api/clear${query}`);
+    update({ clearInfo: { kinds, opened: Date.now() } });
+  });
+}
+
+export const closeClear = (): void => update({ clearInfo: null });
+
+/** Clears the picked kinds; the open plan cleared, the tab moves to the newest one left. */
+export async function clearData(picks: Record<string, ClearScope>): Promise<void> {
+  const { name } = getState();
+  if (getState().busy) return;
+  update({ busy: true });
+  const cleared = await guard(async () => {
+    await api('POST', '/api/clear', { plan: name, picks });
+    await refresh();
+  });
+  update({ busy: false, ...(cleared ? { clearInfo: null } : {}) });
+  const now = getState().name;
+  if (cleared && now !== name) history.replaceState(history.state, '', now ? `?plan=${enc(now)}` : location.pathname);
+}
 
 /** ⌘↵: a comment being written goes in first, then everything is sent. */
 export async function sendNow(): Promise<void> {

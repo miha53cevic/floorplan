@@ -18,6 +18,7 @@ import {
   writeServerInfo,
 } from './discovery.ts';
 import { isBinary } from './bundle.ts';
+import { clearedText, clearKinds, clearListing, clearPick, describeKinds } from './clear.ts';
 import { formatDelivery, mergeDeliveries, REPLY_ENDED, replyUnseen } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
@@ -40,6 +41,9 @@ const HELP = `floorplan: plan with your agent in the browser
   floorplan ps                        every planner running on this machine, its plans and agents
   floorplan stop [--all]              stop this repository's planner (--all: every one); agents
                                          listening on it are told to stop
+  floorplan clear [<kind> --all | plans <plan>]
+                                         what floorplan keeps (closed plans, timings), and
+                                         clearing it
   floorplan timings [--repo <name>] [--json]
                                          how long each step took, in every repository
                                          (~/.floorplan/timings.jsonl)
@@ -266,6 +270,29 @@ async function main(argv: string[]): Promise<void> {
     for (const plan of plans) {
       console.log(`${plan.name}  (${plan.status}, rev ${plan.revision})`);
     }
+    return;
+  }
+  if (command === 'clear') {
+    // through the server when it runs: it writes the plans, and the page hears what went
+    const base = await findServer(root);
+    if (rest.length === 0) {
+      const kinds = base
+        ? ((await (await call(base, 'GET', '/api/clear')).json()) as ReturnType<typeof describeKinds>)
+        : describeKinds({ root, plan: null });
+      console.log(clearListing(kinds));
+      return;
+    }
+    const pick = clearPick(rest, flags.has('--all'));
+    const plan = pick.plan ? planArg(root, cwd, pick.plan) : null;
+    const picks = { [pick.kind]: plan ? 'this' : 'all' };
+    const cleared = base
+      ? (
+          (await (await call(base, 'POST', '/api/clear', { plan, picks })).json()) as {
+            cleared: ReturnType<typeof clearKinds>;
+          }
+        ).cleared
+      : clearKinds({ root, plan }, picks);
+    console.log(clearedText(pick.kind, cleared[pick.kind]!));
     return;
   }
   if (command === 'stop') {
