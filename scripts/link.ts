@@ -17,13 +17,13 @@ import { delimiter, join, resolve } from 'node:path';
 
 const REPO = resolve(import.meta.dir, '..');
 const CLI = join(REPO, 'src', 'cli', 'cli.ts');
-const SKILL = join(REPO, 'skills', 'lens-plan');
+const SKILL = join(REPO, 'skills', 'floorplan');
 const SKILLS_DIR = join(homedir(), '.claude', 'skills');
 
 // where a command goes: an explicit folder, else the usual ones in PATH order (lens puts its own
 // `lens` in the first two too)
 const CANDIDATES = [
-  process.env.LENS_PLAN_BIN_DIR,
+  process.env.FLOORPLAN_BIN_DIR,
   '/opt/homebrew/bin',
   '/usr/local/bin',
   join(homedir(), '.local', 'bin'),
@@ -78,24 +78,24 @@ function install(): void {
   const dir =
     CANDIDATES.find((candidate) => existsSync(candidate) && onPath.has(resolve(candidate)) && writable(candidate)) ??
     null;
-  console.log('lens-plan: installing');
+  console.log('floorplan: installing');
   chmodSync(CLI, 0o755);
-  if (dir) link(join(dir, 'lens-plan'), CLI);
+  if (dir) link(join(dir, 'floorplan'), CLI);
   else {
     console.error(
-      `  no writable folder on your PATH among ${CANDIDATES.join(', ')}; set LENS_PLAN_BIN_DIR to one and run again`,
+      `  no writable folder on your PATH among ${CANDIDATES.join(', ')}; set FLOORPLAN_BIN_DIR to one and run again`,
     );
   }
   mkdirSync(SKILLS_DIR, { recursive: true });
-  link(join(SKILLS_DIR, 'lens-plan'), SKILL);
-  console.log('Done. Start a new agent session to pick up /lens-plan.');
+  link(join(SKILLS_DIR, 'floorplan'), SKILL);
+  console.log('Done. Start a new agent session to pick up /floorplan.');
 }
 
 function uninstall(): void {
-  console.log('lens-plan: uninstalling');
-  for (const dir of CANDIDATES) unlink(join(dir, 'lens-plan'), CLI);
-  unlink(join(SKILLS_DIR, 'lens-plan'), SKILL);
-  console.log("Done. Plans in your repositories' .lens-plan/ are left as they are.");
+  console.log('floorplan: uninstalling');
+  for (const dir of CANDIDATES) unlink(join(dir, 'floorplan'), CLI);
+  unlink(join(SKILLS_DIR, 'floorplan'), SKILL);
+  console.log("Done. Plans in your repositories' .floorplan/ are left as they are.");
 }
 
 const command = process.argv[2];

@@ -22,10 +22,10 @@ export async function startPlanner(): Promise<Planner> {
   mkdirSync(home, { recursive: true });
   const child = spawn(process.execPath, [CLI, 'serve', '--root', root], {
     cwd: root,
-    env: { ...process.env, LENS_PLAN_HOME: home },
+    env: { ...process.env, FLOORPLAN_HOME: home },
     stdio: 'ignore',
   });
-  const info = join(root, '.lens-plan', 'server.json');
+  const info = join(root, '.floorplan', 'server.json');
   for (let tries = 0; tries < 200 && !existsSync(info); tries++) await Bun.sleep(25);
   const { port } = JSON.parse(readFileSync(info, 'utf8')) as { port: number };
   return { root, url: `http://127.0.0.1:${port}`, home, process: child };

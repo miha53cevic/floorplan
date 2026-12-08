@@ -1,4 +1,4 @@
-// `lens-plan update` and `lens-plan setup`, for the released binary (install.sh installs it). A
+// `floorplan update` and `floorplan setup`, for the released binary (install.sh installs it). A
 // release is made by hand with `bun run release` (scripts/release.ts): a GitHub Release tagged
 // v<x.y.z> with one asset, the macOS (Apple silicon) binary. Update asks GitHub for the latest one,
 // and when it's newer downloads it beside this binary and renames it over (running planners keep
@@ -8,8 +8,8 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, 
 import { dirname, join } from 'node:path';
 import { PlannerError } from './paths.ts';
 
-export const REPOSITORY = 'miha53cevic/lens-plan';
-export const ASSET = 'lens-plan-darwin-arm64';
+export const REPOSITORY = 'miha53cevic/floorplan';
+export const ASSET = 'floorplan-darwin-arm64';
 export const LATEST_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
 export const DOWNLOAD_PREFIX = `https://github.com/${REPOSITORY}/releases/download/`;
 
@@ -60,11 +60,11 @@ export function parseRelease(body: unknown, prefix: string = DOWNLOAD_PREFIX): R
 export async function latestRelease(url: string = LATEST_URL, prefix: string = DOWNLOAD_PREFIX): Promise<Release> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'lens-plan' } });
+    response = await fetch(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'floorplan' } });
   } catch {
     throw new PlannerError("couldn't reach GitHub to check for an update");
   }
-  if (response.status === 404) throw new PlannerError('lens-plan has no release yet');
+  if (response.status === 404) throw new PlannerError('floorplan has no release yet');
   if (!response.ok) throw new PlannerError(`GitHub answered ${response.status} for the latest release`);
   const release = parseRelease(await response.json(), prefix);
   if (!release) throw new PlannerError(`the latest release has no ${ASSET}`);
@@ -76,11 +76,11 @@ export async function latestRelease(url: string = LATEST_URL, prefix: string = D
  * the version it should be. Nothing is replaced when any step fails.
  */
 export async function replaceBinary(target: string, release: Release): Promise<void> {
-  const temp = join(dirname(target), `.lens-plan-${release.version}-${process.pid}`);
+  const temp = join(dirname(target), `.floorplan-${release.version}-${process.pid}`);
   try {
     let response: Response;
     try {
-      response = await fetch(release.assetUrl, { headers: { 'user-agent': 'lens-plan' } });
+      response = await fetch(release.assetUrl, { headers: { 'user-agent': 'floorplan' } });
     } catch {
       throw new PlannerError(`couldn't download ${release.assetUrl}`);
     }
@@ -93,7 +93,7 @@ export async function replaceBinary(target: string, release: Release): Promise<v
     chmodSync(temp, 0o755);
     const said = spawnSync(temp, ['--version'], { encoding: 'utf8', timeout: 30_000 });
     if (said.status !== 0 || said.stdout.trim() !== release.version) {
-      throw new PlannerError(`the downloaded binary isn't lens-plan ${release.version}; nothing was replaced`);
+      throw new PlannerError(`the downloaded binary isn't floorplan ${release.version}; nothing was replaced`);
     }
     renameSync(temp, target);
   } finally {
@@ -104,11 +104,11 @@ export async function replaceBinary(target: string, release: Release): Promise<v
 export type SkillResult = 'written' | 'unchanged' | 'linked';
 
 /**
- * Writes the skill to `<skillsDir>/lens-plan/SKILL.md`. A link there is a checkout's
+ * Writes the skill to `<skillsDir>/floorplan/SKILL.md`. A link there is a checkout's
  * (`bun run install-local`) and is left alone: writing through it would change the checkout.
  */
 export function installSkill(skill: string, skillsDir: string): SkillResult {
-  const dir = join(skillsDir, 'lens-plan');
+  const dir = join(skillsDir, 'floorplan');
   try {
     if (lstatSync(dir).isSymbolicLink()) return 'linked';
   } catch {}

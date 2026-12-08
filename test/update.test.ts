@@ -6,7 +6,7 @@ import { bump } from '../scripts/release.ts';
 import { ASSET, installSkill, isNewer, latestRelease, parseRelease, replaceBinary } from '../src/cli/update.ts';
 import { tempRoot } from './helpers.ts';
 
-const PREFIX = 'https://github.com/miha53cevic/lens-plan/releases/download/';
+const PREFIX = 'https://github.com/miha53cevic/floorplan/releases/download/';
 const release = (tag: string, url = `${PREFIX}${tag}/${ASSET}`, name = ASSET) => ({
   tag_name: tag,
   body: '- feat: something\n',
@@ -40,7 +40,7 @@ describe('parseRelease', () => {
     });
   });
   test("refuses a binary from anywhere but the repository's releases", () => {
-    expect(parseRelease(release('v0.2.0', 'https://example.com/lens-plan'))).toBeNull();
+    expect(parseRelease(release('v0.2.0', 'https://example.com/floorplan'))).toBeNull();
     expect(
       parseRelease(release('v0.2.0', `https://github.com/someone/else/releases/download/v0.2.0/${ASSET}`)),
     ).toBeNull();
@@ -77,7 +77,7 @@ describe('downloading a release', () => {
   test('replaces the binary with the newer one', async () => {
     const { latest, prefix } = github('0.2.0', '0.2.0');
     const dir = tempRoot();
-    const target = join(dir, 'lens-plan');
+    const target = join(dir, 'floorplan');
     writeFileSync(target, fakeBinary('0.1.0'), { mode: 0o755 });
     const found = await latestRelease(latest, prefix);
     expect(found.version).toBe('0.2.0');
@@ -88,9 +88,9 @@ describe('downloading a release', () => {
   test("keeps the old binary when the download isn't the version it should be", async () => {
     const { latest, prefix } = github('0.2.0', '0.1.5');
     const dir = tempRoot();
-    const target = join(dir, 'lens-plan');
+    const target = join(dir, 'floorplan');
     writeFileSync(target, fakeBinary('0.1.0'), { mode: 0o755 });
-    await expect(replaceBinary(target, await latestRelease(latest, prefix))).rejects.toThrow("isn't lens-plan 0.2.0");
+    await expect(replaceBinary(target, await latestRelease(latest, prefix))).rejects.toThrow("isn't floorplan 0.2.0");
     expect(spawnSync(target, ['--version'], { encoding: 'utf8' }).stdout.trim()).toBe('0.1.0');
   });
 
@@ -106,7 +106,7 @@ describe('installSkill', () => {
     expect(installSkill('one', skills)).toBe('written');
     expect(installSkill('one', skills)).toBe('unchanged');
     expect(installSkill('two', skills)).toBe('written');
-    expect(readFileSync(join(skills, 'lens-plan', 'SKILL.md'), 'utf8')).toBe('two');
+    expect(readFileSync(join(skills, 'floorplan', 'SKILL.md'), 'utf8')).toBe('two');
   });
   test("leaves a checkout's link alone", () => {
     const root = tempRoot();
@@ -115,7 +115,7 @@ describe('installSkill', () => {
     writeFileSync(join(checkout, 'SKILL.md'), 'mine');
     const skills = join(root, 'skills');
     mkdirSync(skills);
-    symlinkSync(checkout, join(skills, 'lens-plan'));
+    symlinkSync(checkout, join(skills, 'floorplan'));
     expect(installSkill('theirs', skills)).toBe('linked');
     expect(readFileSync(join(checkout, 'SKILL.md'), 'utf8')).toBe('mine');
   });
@@ -137,10 +137,10 @@ describe('install.sh', () => {
       env: {
         ...process.env,
         HOME: join(dir, 'home'),
-        LENS_PLAN_HOME: join(dir, 'home', '.lens-plan'),
-        LENS_PLAN_BIN_DIR: pathDir,
+        FLOORPLAN_HOME: join(dir, 'home', '.floorplan'),
+        FLOORPLAN_BIN_DIR: pathDir,
         PATH: `${pathDir}:/usr/bin:/bin`,
-        LENS_PLAN_INSTALL_URL: `file://${binary}`,
+        FLOORPLAN_INSTALL_URL: `file://${binary}`,
       },
     });
   }
@@ -153,26 +153,26 @@ describe('install.sh', () => {
     mkdirSync(pathDir);
     const first = install(dir, binary, pathDir);
     expect(first.status).toBe(0);
-    const bin = join(dir, 'home', '.lens-plan', 'bin', 'lens-plan');
-    expect(readlinkSync(join(pathDir, 'lens-plan'))).toBe(bin);
-    expect(first.stdout).toContain('lens-plan 0.3.0 is in');
-    expect(readFileSync(join(dir, 'home', '.lens-plan', 'bin', 'ran'), 'utf8')).toBe('setup\n');
+    const bin = join(dir, 'home', '.floorplan', 'bin', 'floorplan');
+    expect(readlinkSync(join(pathDir, 'floorplan'))).toBe(bin);
+    expect(first.stdout).toContain('floorplan 0.3.0 is in');
+    expect(readFileSync(join(dir, 'home', '.floorplan', 'bin', 'ran'), 'utf8')).toBe('setup\n');
     // an update: setup again, then the planners stopped
     expect(install(dir, binary, pathDir).status).toBe(0);
-    expect(readFileSync(join(dir, 'home', '.lens-plan', 'bin', 'ran'), 'utf8')).toBe('setup\nsetup\nstop --all\n');
+    expect(readFileSync(join(dir, 'home', '.floorplan', 'bin', 'ran'), 'utf8')).toBe('setup\nsetup\nstop --all\n');
   });
 
-  test.skipIf(!macArm)('leaves another lens-plan on the PATH alone', () => {
+  test.skipIf(!macArm)('leaves another floorplan on the PATH alone', () => {
     const dir = tempRoot();
     const binary = join(dir, 'download');
     writeFileSync(binary, fakeBinary('0.3.0'));
     const pathDir = join(dir, 'pathbin');
     mkdirSync(pathDir);
-    symlinkSync('/somewhere/checkout/src/cli/cli.ts', join(pathDir, 'lens-plan'));
+    symlinkSync('/somewhere/checkout/src/cli/cli.ts', join(pathDir, 'floorplan'));
     const result = install(dir, binary, pathDir);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("isn't this install's");
-    expect(readlinkSync(join(pathDir, 'lens-plan'))).toBe('/somewhere/checkout/src/cli/cli.ts');
+    expect(readlinkSync(join(pathDir, 'floorplan'))).toBe('/somewhere/checkout/src/cli/cli.ts');
   });
 
   test.skipIf(!macArm)("stops when the download doesn't run", () => {
@@ -183,6 +183,6 @@ describe('install.sh', () => {
     mkdirSync(pathDir);
     const result = install(dir, binary, pathDir);
     expect(result.status).not.toBe(0);
-    expect(existsSync(join(dir, 'home', '.lens-plan', 'bin', 'lens-plan'))).toBe(false);
+    expect(existsSync(join(dir, 'home', '.floorplan', 'bin', 'floorplan'))).toBe(false);
   });
 });

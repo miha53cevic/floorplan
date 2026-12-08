@@ -5,8 +5,8 @@ import { startServer, type PlannerServer } from '../src/cli/server.ts';
 import type { Delivery, PlanSummary, PlanView } from '../src/shared/types.ts';
 import { tempRoot } from './helpers.ts';
 
-// the settings file goes to a temp folder, never the real ~/.lens-plan
-process.env.LENS_PLAN_HOME = join(tempRoot(), '.home');
+// the settings file goes to a temp folder, never the real ~/.floorplan
+process.env.FLOORPLAN_HOME = join(tempRoot(), '.home');
 
 let running: PlannerServer[] = [];
 afterEach(() => {
@@ -35,7 +35,9 @@ describe('serving', () => {
     const { url } = await serve();
     const page = await fetch(`${url}/`);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('<title>lens.plan</title>');
+    const pageHtml = await page.text();
+    expect(pageHtml).toContain('<title>floorplan</title>');
+    expect(pageHtml).toContain('<link rel="icon" href="data:image/svg+xml,');
 
     const served = await fetch(`${url}/plan/sample.html`);
     const html = await served.text();
@@ -60,7 +62,7 @@ describe('serving', () => {
     const css = await (await fetch(`${url}/plan/planner.css`)).text();
     expect(css).toContain('--surface');
     expect(css).toContain('prefers-color-scheme: light');
-    writeFileSync(join(root, '.lens-plan/planner.css'), 'body{}');
+    writeFileSync(join(root, '.floorplan/planner.css'), 'body{}');
     expect(await (await fetch(`${url}/plan/planner.css`)).text()).toBe('body{}');
   });
 
@@ -84,8 +86,8 @@ describe('serving', () => {
 
   test('a plan’s <name>.assets/ folder is served', async () => {
     const { root, url } = await serve();
-    mkdirSync(join(root, '.lens-plan', 'sample.assets'));
-    writeFileSync(join(root, '.lens-plan', 'sample.assets', 'a.css'), 'main{}');
+    mkdirSync(join(root, '.floorplan', 'sample.assets'));
+    writeFileSync(join(root, '.floorplan', 'sample.assets', 'a.css'), 'main{}');
     expect(await (await fetch(`${url}/plan/sample.assets/a.css`)).text()).toBe('main{}');
   });
 
@@ -106,7 +108,7 @@ describe('the API', () => {
   test('a view syncs the revision; an edited file is the next one', async () => {
     const { root, url } = await serve();
     expect(((await (await fetch(plan(url))).json()) as PlanView).state.revision).toBe(1);
-    appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- 2 -->');
+    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- 2 -->');
     expect(((await (await fetch(plan(url))).json()) as PlanView).state.revision).toBe(2);
     expect(await (await fetch(`${plan(url)}/revisions/1`)).text()).not.toContain('<!-- 2 -->');
   });
@@ -152,7 +154,7 @@ describe('the API', () => {
       async (r) => ((await r.json()) as { stamp: string }).stamp,
     );
     await Bun.sleep(100);
-    appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- edited -->');
+    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- edited -->');
     const next = await Promise.race([held, Bun.sleep(1000).then(() => 'timed out')]);
     expect(next).not.toBe('timed out');
     expect(next).not.toBe(before);
@@ -248,7 +250,7 @@ describe('the API', () => {
     await Bun.sleep(50);
     await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: 'Hi.' });
     await listening;
-    const lines = readFileSync(join(process.env.LENS_PLAN_HOME!, 'timings.jsonl'), 'utf8');
+    const lines = readFileSync(join(process.env.FLOORPLAN_HOME!, 'timings.jsonl'), 'utf8');
     const names = lines
       .split('\n')
       .filter(Boolean)
@@ -316,7 +318,7 @@ describe('the API', () => {
     expect((await fetch(`${url}/plan/%E0%A4%A.html`)).status).toBe(400);
   });
 
-  test('plans are listed by name, and nothing outside .lens-plan/ is a plan', async () => {
+  test('plans are listed by name, and nothing outside .floorplan/ is a plan', async () => {
     const { root, url } = await serve();
     mkdirSync(join(root, '.lavish'));
     writeFileSync(join(root, '.lavish', 'old.html'), '<p>old</p>');

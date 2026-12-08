@@ -1,5 +1,5 @@
 // How the CLI finds this repository's server, or starts one, and every server on the machine.
-// `.lens-plan/server.json` holds a repository's server's port; `~/.lens-plan/servers/<pid>.json` lists
+// `.floorplan/server.json` holds a repository's server's port; `~/.floorplan/servers/<pid>.json` lists
 // them all. A server that doesn't answer /health is treated as gone.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -85,7 +85,7 @@ export async function findServer(root: string): Promise<string | null> {
 
 /**
  * Starts a server for `root` in the background (its own process, outliving this command) and
- * waits until it answers. Its output goes to `.lens-plan/server.log`.
+ * waits until it answers. Its output goes to `.floorplan/server.log`.
  */
 export async function ensureServer(root: string): Promise<string> {
   const start = performance.now();

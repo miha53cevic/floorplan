@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "lens-plan",
+      "name": "floorplan",
       "dependencies": {
         "bun-plugin-tailwind": "0.1.2",
         "clsx": "^2.1.1",

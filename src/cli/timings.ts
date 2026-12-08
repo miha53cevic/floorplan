@@ -1,8 +1,8 @@
 // Timings, for debugging slowness, as lens keeps them (lens's src/cli-app/timings.ts): the CLI, the
 // server, the page and the plan's SDK each record how long their steps took, one JSON line each, in
-// the machine's ~/.lens-plan/timings.jsonl, whatever the repository: the file is what the reader hands
-// over to have lens-plan's speed looked at. Each run starts with a line about the machine.
-// `lens-plan timings` reads them back. On unless settings.json says `"timings": false`.
+// the machine's ~/.floorplan/timings.jsonl, whatever the repository: the file is what the reader hands
+// over to have floorplan's speed looked at. Each run starts with a line about the machine.
+// `floorplan timings` reads them back. On unless settings.json says `"timings": false`.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { basename, join } from 'node:path';
@@ -32,14 +32,14 @@ export interface Timing {
 export interface TimingHost {
   at: string;
   run: string;
-  host: { os: string; arch: string; cpu: string; cores: number; memoryGb: number; bun: string; lensPlan: string };
+  host: { os: string; arch: string; cpu: string; cores: number; memoryGb: number; bun: string; floorplan: string };
 }
 
 export const timingsPath = (): string => join(plannerHome(), 'timings.jsonl');
 
 /** Past this the file is cut to its newer half: it is for the last runs, not a history */
 const MAX_BYTES = 1_000_000;
-/** How many of the last run's steps `lens-plan timings` lists in order */
+/** How many of the last run's steps `floorplan timings` lists in order */
 const LAST_RUN_STEPS = 40;
 
 const RUN = `${process.pid}@${new Date().toISOString()}`;
@@ -120,7 +120,7 @@ function hostLine(): TimingHost {
       cores: cpus().length,
       memoryGb: Math.round(totalmem() / 2 ** 30),
       bun: process.versions.bun ?? 'none',
-      lensPlan: pkg.version,
+      floorplan: pkg.version,
     },
   };
 }
@@ -215,7 +215,7 @@ function table(rows: string[][]): string[] {
 }
 
 /**
- * `lens-plan timings`: each step's count, median, max and last, per repository, then the last run's
+ * `floorplan timings`: each step's count, median, max and last, per repository, then the last run's
  * machine and its steps in order. `repo` keeps one repository's; `json` prints them as kept.
  */
 export function timingsReport(repo: string | null, json: boolean): string {
@@ -227,7 +227,7 @@ export function timingsReport(repo: string | null, json: boolean): string {
   if (timings.length === 0) {
     return timingsOn()
       ? `No timings yet${repo === null ? '' : ` for ${repo}`}: open a plan.`
-      : 'No timings: they are off ("timings": false in ~/.lens-plan/settings.json).';
+      : 'No timings: they are off ("timings": false in ~/.floorplan/settings.json).';
   }
   const out = [`${timings.length} timings in ${timingsPath()}${timingsOn() ? '' : ' (timings are off now)'}`, ''];
   out.push(
@@ -248,7 +248,7 @@ export function timingsReport(repo: string | null, json: boolean): string {
   const steps = timings.filter((timing) => timing.run === lastRun).slice(-LAST_RUN_STEPS);
   const host = hosts.find((line) => line.run === lastRun)?.host;
   const machine = host
-    ? `${host.os} ${host.arch}, ${host.cpu} (${host.cores} cores), ${host.memoryGb} GB, bun ${host.bun}, lens-plan ${host.lensPlan}`
+    ? `${host.os} ${host.arch}, ${host.cpu} (${host.cores} cores), ${host.memoryGb} GB, bun ${host.bun}, floorplan ${host.floorplan}`
     : 'machine not recorded';
   out.push('', `the last run (${lastRun}, ${steps[0]!.repo ?? 'no repository'}), on ${machine}`);
   out.push(`its last ${steps.length} steps in order:`, '');

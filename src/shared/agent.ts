@@ -1,5 +1,5 @@
 // What a plan's agent is doing, from what the server knows: waiting in `listen`, working on a send it
-// took, or nowhere. Pure: the page and `lens-plan ps` both say it.
+// took, or nowhere. Pure: the page and `floorplan ps` both say it.
 import type { PlanState } from './types.ts';
 
 /** What it's worked out from: a plan's view, or its line in the list */

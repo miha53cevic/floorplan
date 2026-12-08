@@ -7,11 +7,11 @@
 //   4. Commits `chore: release v<x.y.z>`, tags it, pushes main and the tag.
 //   5. `gh release create` with the binary and notes: the commit subjects since the last tag.
 //
-// `bun run release build` only builds dist/lens-plan-darwin-arm64 at the current version, to try it.
+// `bun run release build` only builds dist/floorplan-darwin-arm64 at the current version, to try it.
 //
 // The binary: the page and the SDK bundled here (bundle.ts, as the server would), written into a
 // generated entry that hands them to the CLI, compiled with `bun build --compile` for Apple silicon
-// and ad-hoc signed. install.sh and `lens-plan update` download it from the release.
+// and ad-hoc signed. install.sh and `floorplan update` download it from the release.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -54,7 +54,7 @@ export function bump(version: string, level: Level): string {
 
 const readVersion = (): string => (JSON.parse(readFileSync(PACKAGE, 'utf8')) as { version: string }).version;
 
-/** dist/lens-plan-darwin-arm64 at package.json's version, checked to run and say so. */
+/** dist/floorplan-darwin-arm64 at package.json's version, checked to run and say so. */
 async function build(): Promise<void> {
   const version = readVersion();
   rmSync(DIST, { recursive: true, force: true });
@@ -129,7 +129,7 @@ async function release(level: Level): Promise<void> {
   const notesFile = join(DIST, 'notes.md');
   writeFileSync(notesFile, `${body}\n`);
   run('gh', ['release', 'create', tag, BINARY, '--title', tag, '--notes-file', notesFile, '--verify-tag']);
-  console.log(`Released ${tag}. Anyone can now run: lens-plan update`);
+  console.log(`Released ${tag}. Anyone can now run: floorplan update`);
 }
 
 if (import.meta.main) {

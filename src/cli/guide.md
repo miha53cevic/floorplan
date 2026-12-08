@@ -1,4 +1,4 @@
-# lens-plan: how to write a plan
+# floorplan: how to write a plan
 
 You write a plan as one HTML file; the user reads it in the planner, answers its decisions,
 comments on any part of it, and sends feedback. You update the plan until they press **Build it**.
@@ -11,15 +11,15 @@ approvals and "looks good" are not `BUILD`.
 
 ## The loop
 
-1. Write `.lens-plan/<name>.html` (`<name>`: letters, digits, `.`, `_`, `-`).
-2. `lens-plan open <name> --listen`: starts the planner, shows the plan to the user, then
+1. Write `.floorplan/<name>.html` (`<name>`: letters, digits, `.`, `_`, `-`).
+2. `floorplan open <name> --listen`: starts the planner, shows the plan to the user, then
    listens. Run it as a background task if your harness tells you when one finishes, otherwise
    in the foreground. It prints nothing more until the user sends, then prints what they sent
-   and what to do next, and exits. (`lens-plan listen <name>` listens alone.)
+   and what to do next, and exits. (`floorplan listen <name>` listens alone.)
 3. Do what it says. For `FEEDBACK`: edit the plan file, then
-   `lens-plan reply <name> "<what changed>" --listen`. The page reloads on its own, marks
+   `floorplan reply <name> "<what changed>" --listen`. The page reloads on its own, marks
    what changed since the last revision, and keeps the user's answers.
-4. `ENDED`: stop. `BUILD`: build the plan as it stands, then `lens-plan reply <name> "<what you built>"`.
+4. `ENDED`: stop. `BUILD`: build the plan as it stands, then `floorplan reply <name> "<what you built>"`.
    The user may end the plan while you build; then `reply` prints `ENDED` and posts nothing, and
    telling them in the chat is enough.
 5. If no tab shows the plan any more, `reply` prints `NOT SEEN` and doesn't listen: tell the user
@@ -56,7 +56,7 @@ If `listen` is killed, run it again: nothing sent is lost.
 - No layout that scrolls sideways: `minmax(0, 1fr)` columns, `min-width: 0`, wrap long code.
 - Scripts and styles may be inline or from cdn.jsdelivr.net, cdnjs.cloudflare.com or unpkg.com;
   fonts from Google Fonts. The plan can't fetch anything. Images, stylesheets and other files go
-  in `.lens-plan/<name>.assets/` and are referenced by relative path (`<name>.assets/logo.svg`):
+  in `.floorplan/<name>.assets/` and are referenced by relative path (`<name>.assets/logo.svg`):
   the planner serves plans, their `.assets/` folders and `planner.css`, nothing else.
 
 ## Mocks of the project's UI
@@ -67,8 +67,8 @@ A mock must look like the project, not like the planner. Put it in `<div class="
 0. What the user asked for: a look, a reference or a design they named comes first.
 1. The project has components (React, Vue, …): render the real ones to static HTML (React's
    `renderToStaticMarkup`) with the project's built CSS, from a script you keep outside
-   `.lens-plan/`. Paste the HTML into the plan.
-2. Otherwise: copy the project's stylesheet or its design tokens to `.lens-plan/<name>.assets/`,
+   `.floorplan/`. Paste the HTML into the plan.
+2. Otherwise: copy the project's stylesheet or its design tokens to `.floorplan/<name>.assets/`,
    link it, and write the mock with the project's own class names.
 3. A project with no UI of its own yet: `planner.css`'s look, outside `.app-mock`.
 
@@ -85,7 +85,7 @@ them, and no Send or Build button: the planner has both.
 <fieldset data-decision="storage">
   <legend>Where do plans live?</legend>
   <label><input type="radio" name="storage" value="lens" checked>
-    <span>.lens-plan/ <span class="recommended">recommended</span>
+    <span>.floorplan/ <span class="recommended">recommended</span>
     <small>Next to lens's data, already ignored by git.</small></span></label>
   <label><input type="radio" name="storage" value="docs">
     <span>docs/plans/ <small>Committed with the code.</small></span></label>

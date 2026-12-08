@@ -42,7 +42,7 @@ export function readState(root: string, name: string): PlanState {
   const file = stateFile(root, name);
   if (!existsSync(file)) return emptyState();
   const parsed = JSON.parse(readFileSync(file, 'utf8')) as PlanState;
-  if (parsed.version !== 1) throw new PlannerError(`${file} is from a newer lens-plan`);
+  if (parsed.version !== 1) throw new PlannerError(`${file} is from a newer floorplan`);
   return { ...emptyState(), ...parsed };
 }
 
@@ -62,9 +62,9 @@ function change(root: string, name: string, edit: (state: PlanState) => void): P
   return state;
 }
 
-const IGNORE = '# lens-plan working files: never commit\n*\n';
+const IGNORE = '# floorplan working files: never commit\n*\n';
 
-/** `.lens-plan/` with its own `*` .gitignore, as lens's `.lens/` has: nothing to add to the repo's, nothing in git. */
+/** `.floorplan/` with its own `*` .gitignore, as lens's `.lens/` has: nothing to add to the repo's, nothing in git. */
 export function ensurePlansDir(root: string): void {
   const dir = plansDir(root);
   mkdirSync(dir, { recursive: true });
@@ -77,7 +77,7 @@ function planExists(root: string, name: string): boolean {
 }
 
 export function requirePlan(root: string, name: string): void {
-  if (!planExists(root, name)) throw new PlannerError(`no plan named ${name} in .lens-plan/`);
+  if (!planExists(root, name)) throw new PlannerError(`no plan named ${name} in .floorplan/`);
 }
 
 /**
@@ -119,12 +119,12 @@ export function setAnswers(
   });
 }
 
-/** A built or ended plan takes nothing more; `lens-plan open` reopens it. */
+/** A built or ended plan takes nothing more; `floorplan open` reopens it. */
 function requireOpen(root: string, name: string): void {
   requirePlan(root, name);
   const { status } = readState(root, name);
   if (isClosed(status)) {
-    throw new PlannerError(`this plan is ${status}: run lens-plan open ${name} to reopen it`);
+    throw new PlannerError(`this plan is ${status}: run floorplan open ${name} to reopen it`);
   }
 }
 

@@ -1,4 +1,4 @@
-// The page's settings, per machine (~/.lens-plan/settings.json): the theme, and the rail's state
+// The page's settings, per machine (~/.floorplan/settings.json): the theme, and the rail's state
 // and width. Pure: the page bundles this file for the limits and defaults.
 import { DEFAULT_THEME, isThemeName } from './theme.ts';
 
@@ -8,7 +8,7 @@ export type Settings = {
   railWidth: number;
   /** The page's size in percent, one of UI_ZOOMS: the whole page zoomed, the plan too */
   uiZoom: number;
-  /** Steps' times go to ~/.lens-plan/timings.jsonl (cli/timings.ts); on unless turned off here */
+  /** Steps' times go to ~/.floorplan/timings.jsonl (cli/timings.ts); on unless turned off here */
   timings: boolean;
 };
 

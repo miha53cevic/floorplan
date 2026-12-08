@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// The `lens-plan` command. Everything but `serve` and `guide` talks to this repository's server,
+// The `floorplan` command. Everything but `serve` and `guide` talks to this repository's server,
 // starting it when needed.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
@@ -25,30 +25,30 @@ import { startServer } from './server.ts';
 import { timingsReport } from './timings.ts';
 import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
 import pkg from '../../package.json' with { type: 'json' };
-import skill from '../../skills/lens-plan/SKILL.md' with { type: 'text' };
+import skill from '../../skills/floorplan/SKILL.md' with { type: 'text' };
 
-const HELP = `lens-plan: plan with your agent in the browser
+const HELP = `floorplan: plan with your agent in the browser
 
-  lens-plan open <plan> [--no-open] [--listen]
-                                         show a plan (.lens-plan/<plan>.html) in the planner
+  floorplan open <plan> [--no-open] [--listen]
+                                         show a plan (.floorplan/<plan>.html) in the planner
                                          (--listen: then listen, as listen does)
-  lens-plan listen <plan>             wait for the user's next send and print it
-  lens-plan reply <plan> <text | -> [--listen]
+  floorplan listen <plan>             wait for the user's next send and print it
+  floorplan reply <plan> <text | -> [--listen]
                                          show a reply in the planner (- reads stdin)
-  lens-plan end <plan>                end a plan from the agent's side
-  lens-plan list                      this repository's plans
-  lens-plan ps                        every planner running on this machine, its plans and agents
-  lens-plan stop [--all]              stop this repository's planner (--all: every one); agents
+  floorplan end <plan>                end a plan from the agent's side
+  floorplan list                      this repository's plans
+  floorplan ps                        every planner running on this machine, its plans and agents
+  floorplan stop [--all]              stop this repository's planner (--all: every one); agents
                                          listening on it are told to stop
-  lens-plan timings [--repo <name>] [--json]
+  floorplan timings [--repo <name>] [--json]
                                          how long each step took, in every repository
-                                         (~/.lens-plan/timings.jsonl)
-  lens-plan guide                     how to write a plan (for agents)
-  lens-plan update                    install the latest release, then stop running planners
-  lens-plan setup                     install the /lens-plan skill (install.sh and update run it)
-  lens-plan --version
+                                         (~/.floorplan/timings.jsonl)
+  floorplan guide                     how to write a plan (for agents)
+  floorplan update                    install the latest release, then stop running planners
+  floorplan setup                     install the /floorplan skill (install.sh and update run it)
+  floorplan --version
 
-<plan> is a name (editor-layout) or the file's path (.lens-plan/editor-layout.html).
+<plan> is a name (editor-layout) or the file's path (.floorplan/editor-layout.html).
 `;
 
 const IDLE_MS = 30 * 60_000;
@@ -72,7 +72,7 @@ function duration(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** `lens-plan ps`: every server on the machine, its plans, and what their agents are doing. */
+/** `floorplan ps`: every server on the machine, its plans, and what their agents are doing. */
 async function ps(): Promise<void> {
   const servers = await listServers();
   if (servers.length === 0) return console.log('No planners are running.');
@@ -92,7 +92,7 @@ async function ps(): Promise<void> {
     // from a checkout: a server runs the code it started with (the page rebuilds itself, the server doesn't)
     const stale =
       codeChanged !== null && codeChanged > Date.parse(server.started)
-        ? ' · older than its code: lens-plan stop, then open, to restart'
+        ? ' · older than its code: floorplan stop, then open, to restart'
         : '';
     console.log(
       `${home(server.root).padEnd(width)}   ${server.url}   up ${duration(now - Date.parse(server.started))}${idle}${stale}`,
@@ -124,7 +124,7 @@ async function stopServer(base: string, stillUp: () => Promise<unknown>): Promis
 
 const toldText = (told: number): string => (told ? ` (told ${plural(told, 'listening agent')} to stop)` : '');
 
-/** `lens-plan stop --all`: every planner on the machine. */
+/** `floorplan stop --all`: every planner on the machine. */
 async function stopAll(): Promise<void> {
   const servers = await listServers();
   if (servers.length === 0) console.log('No planners are running.');
@@ -136,26 +136,26 @@ async function stopAll(): Promise<void> {
 }
 
 const fromCheckout = (what: string): PlannerError =>
-  new PlannerError(`this lens-plan runs from a checkout (${home(CHECKOUT)}); ${what}`);
+  new PlannerError(`this floorplan runs from a checkout (${home(CHECKOUT)}); ${what}`);
 
-/** `lens-plan setup`: the skill, from the binary. */
+/** `floorplan setup`: the skill, from the binary. */
 function setup(): void {
   if (!isBinary()) throw fromCheckout('`bun run install-local` links its skill');
   const result = installSkill(skill, SKILLS_DIR);
-  const dir = home(join(SKILLS_DIR, 'lens-plan'));
+  const dir = home(join(SKILLS_DIR, 'floorplan'));
   if (result === 'linked') console.log(`Left ${dir}: it links to a checkout (bun run uninstall-local there first).`);
   else console.log(result === 'written' ? `Installed the skill in ${dir}.` : `The skill in ${dir} is current.`);
 }
 
-/** `lens-plan update`: the latest release over this binary, its skill, and every planner restarted. */
+/** `floorplan update`: the latest release over this binary, its skill, and every planner restarted. */
 async function update(): Promise<void> {
   if (!isBinary()) throw fromCheckout('update it with `git pull && bun install` there');
   const release = await latestRelease();
-  if (!isNewer(release.version, VERSION)) return console.log(`lens-plan ${VERSION} is the latest release.`);
+  if (!isNewer(release.version, VERSION)) return console.log(`floorplan ${VERSION} is the latest release.`);
   const target = realpathSync(process.execPath);
-  console.log(`Downloading lens-plan ${release.version}…`);
+  console.log(`Downloading floorplan ${release.version}…`);
   await replaceBinary(target, release);
-  console.log(`lens-plan ${VERSION} → ${release.version}`);
+  console.log(`floorplan ${VERSION} → ${release.version}`);
   if (release.notes) console.log(`\n${release.notes}\n`);
   // the new binary's skill, not this one's
   spawnSync(target, ['setup'], { stdio: 'inherit' });
@@ -186,7 +186,7 @@ function requireFile(root: string, name: string): void {
 async function listen(root: string, name: string): Promise<void> {
   const file = relPath(root, planFile(root, name));
   let base = await ensureServer(root);
-  console.error(`lens-plan: listening on ${file}; this exits when the user sends something.`);
+  console.error(`floorplan: listening on ${file}; this exits when the user sends something.`);
   for (;;) {
     let response: Response;
     try {
@@ -242,7 +242,7 @@ async function main(argv: string[]): Promise<void> {
     });
     writeServerInfo(root, server.port);
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => server.stop());
-    console.log(`lens-plan serving ${root} on ${server.url}`);
+    console.log(`floorplan serving ${root} on ${server.url}`);
     return;
   }
 
@@ -262,7 +262,7 @@ async function main(argv: string[]): Promise<void> {
     const plans = base
       ? ((await (await call(base, 'GET', '/api/plans')).json()) as PlanSummary[])
       : (await import('./store.ts')).listPlans(root);
-    if (plans.length === 0) console.log('No plans in .lens-plan/ yet.');
+    if (plans.length === 0) console.log('No plans in .floorplan/ yet.');
     for (const plan of plans) {
       console.log(`${plan.name}  (${plan.status}, rev ${plan.revision})`);
     }
@@ -279,7 +279,7 @@ async function main(argv: string[]): Promise<void> {
   }
 
   const target = rest[0];
-  if (!target) throw new PlannerError(`${command} needs a plan: lens-plan ${command} <plan>`);
+  if (!target) throw new PlannerError(`${command} needs a plan: floorplan ${command} <plan>`);
   const name = planArg(root, cwd, target);
   const path = `/api/plans/${encodeURIComponent(name)}`;
 
@@ -291,7 +291,7 @@ async function main(argv: string[]): Promise<void> {
     if (!flags.has('--no-open')) openBrowser(url);
     console.log(`Opened ${relPath(root, planFile(root, name))} at ${url}`);
     if (flags.has('--listen')) return listen(root, name);
-    console.log(`Next: lens-plan listen ${name}  (as a background task if you can)`);
+    console.log(`Next: floorplan listen ${name}  (as a background task if you can)`);
     return;
   }
   if (command === 'listen') {
@@ -302,7 +302,7 @@ async function main(argv: string[]): Promise<void> {
   if (command === 'reply') {
     requireFile(root, name);
     const text = rest[1] === '-' ? await readStdin() : rest.slice(1).join(' ');
-    if (!text.trim()) throw new PlannerError('reply needs a message: lens-plan reply <plan> "<text>" (or - for stdin)');
+    if (!text.trim()) throw new PlannerError('reply needs a message: floorplan reply <plan> "<text>" (or - for stdin)');
     const base = await ensureServer(root);
     const answer = (await (await call(base, 'POST', `${path}/reply`, { text })).json()) as {
       ended?: boolean;
@@ -322,12 +322,12 @@ async function main(argv: string[]): Promise<void> {
     console.log('Ended.');
     return;
   }
-  throw new PlannerError(`unknown command ${command}; see lens-plan help`);
+  throw new PlannerError(`unknown command ${command}; see floorplan help`);
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
   if (error instanceof PlannerError) {
-    console.error(`lens-plan: ${error.message}`);
+    console.error(`floorplan: ${error.message}`);
     process.exit(1);
   }
   throw error;

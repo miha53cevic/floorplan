@@ -26,7 +26,7 @@ function Ended({ name, file, onShow }: { name: string; file: string; onShow: () 
         The agent stopped listening. The plan and its conversation stay in <code>{file}</code>.
       </span>
       <span className='text-sm text-muted'>To pick it up again:</span>
-      <CopyCommand command={`lens-plan open ${name}`} />
+      <CopyCommand command={`floorplan open ${name}`} />
       <Button variant='ghost' size='sm' data-part='show-ended' onClick={onShow}>
         Show the plan
       </Button>
@@ -84,7 +84,7 @@ export function PlanFrame() {
         <span className='text-muted'>
           Ask your agent for one. It writes the plan here and listens for what you say.
         </span>
-        <CopyCommand command='/lens-plan <what to plan>' />
+        <CopyCommand command='/floorplan <what to plan>' />
       </div>
     );
   }

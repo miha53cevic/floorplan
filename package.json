@@ -1,12 +1,12 @@
 {
-  "name": "lens-plan",
+  "name": "floorplan",
   "version": "0.1.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Plan with your agent in the browser: it writes an HTML plan, you answer its decisions and comment on it, and nothing gets built until you press Build it",
   "type": "module",
   "bin": {
-    "lens-plan": "src/cli/cli.ts"
+    "floorplan": "src/cli/cli.ts"
   },
   "engines": {
     "bun": ">=1.4"

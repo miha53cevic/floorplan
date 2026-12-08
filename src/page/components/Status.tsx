@@ -11,7 +11,7 @@ export function Status() {
   const { agent, working } = useAgent();
   const queued = view?.state.queue.length ?? 0;
   const status: BarStatus = gone
-    ? { kind: 'gone', label: 'The planner stopped', detail: 'Run lens-plan open to start it again.' }
+    ? { kind: 'gone', label: 'The planner stopped', detail: 'Run floorplan open to start it again.' }
     : error
       ? { kind: 'failed', label: 'Not saved', detail: error }
       : !view

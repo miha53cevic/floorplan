@@ -40,7 +40,7 @@ describe('the planner page', () => {
     expect(frame.getAttribute('src')).toBe('/plan/sample.html?rev=1');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
     expect(text('#plan-menu')).toContain('sample');
-    expect(document.title).toBe('sample · lens.plan');
+    expect(document.title).toBe('sample · floorplan');
     expect(must('[data-part=status]').dataset.agent).toBe('none');
   });
 
@@ -83,7 +83,7 @@ describe('the planner page', () => {
   test('the agent’s reply shows without a reload', async () => {
     // as the agent does: through the server, which tells the page at once (happy-dom owns fetch here)
     const cli = join(import.meta.dir, '..', 'src', 'cli', 'cli.ts');
-    const env = { ...process.env, LENS_PLAN_HOME: planner.home };
+    const env = { ...process.env, FLOORPLAN_HOME: planner.home };
     expect(Bun.spawnSync(['bun', cli, 'reply', 'sample', 'Added numbers.'], { cwd: planner.root, env }).exitCode).toBe(
       0,
     );

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
-/** A failure the CLI prints as `lens-plan: <message>` and the server answers with a 400. */
+/** A failure the CLI prints as `floorplan: <message>` and the server answers with a 400. */
 export class PlannerError extends Error {}
 
 /** The repository the plans belong to: git's top level, or the folder itself outside git. */
@@ -11,10 +11,10 @@ export function findRoot(cwd: string): string {
   return top || resolve(cwd);
 }
 
-/** lens-plan's own folder: the plans, their assets and state, and the server's file. It ignores itself. */
-export const plansDir = (root: string): string => join(root, '.lens-plan');
-export const serverFile = (root: string): string => join(root, '.lens-plan', 'server.json');
-export const serverLog = (root: string): string => join(root, '.lens-plan', 'server.log');
+/** floorplan's own folder: the plans, their assets and state, and the server's file. It ignores itself. */
+export const plansDir = (root: string): string => join(root, '.floorplan');
+export const serverFile = (root: string): string => join(root, '.floorplan', 'server.json');
+export const serverLog = (root: string): string => join(root, '.floorplan', 'server.log');
 
 // a plan's name is its file name without `.html`; it's also a folder name and a URL segment
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -26,12 +26,12 @@ export function checkName(name: string): string {
 
 export const planFile = (root: string, name: string): string => join(plansDir(root), `${checkName(name)}.html`);
 
-/** Where a plan's state, snapshots and nothing else live: `.lens-plan/<name>/`. Never served. */
+/** Where a plan's state, snapshots and nothing else live: `.floorplan/<name>/`. Never served. */
 export const stateDir = (root: string, name: string): string => join(plansDir(root), checkName(name));
 
 /**
  * The plan an argument names: a name (`editor-layout`) or the file's path from `cwd`
- * (`.lens-plan/editor-layout.html`). Plans live in `.lens-plan/` only, so the page can list them
+ * (`.floorplan/editor-layout.html`). Plans live in `.floorplan/` only, so the page can list them
  * and the server can serve them and nothing else.
  */
 export function planArg(root: string, cwd: string, arg: string): string {

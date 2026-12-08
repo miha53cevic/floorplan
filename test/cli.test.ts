@@ -5,7 +5,7 @@ import { tempRoot } from './helpers.ts';
 
 const CLI = join(import.meta.dir, '..', 'src', 'cli', 'cli.ts');
 const root = tempRoot();
-const env = { ...process.env, LENS_PLAN_HOME: join(root, '.home') };
+const env = { ...process.env, FLOORPLAN_HOME: join(root, '.home') };
 
 afterAll(() => {
   Bun.spawnSync(['bun', CLI, 'stop'], { cwd: root, env });
@@ -18,7 +18,7 @@ describe('the command', () => {
       env,
       stdout: 'pipe',
     });
-    const serverFile = join(root, '.lens-plan', 'server.json');
+    const serverFile = join(root, '.floorplan', 'server.json');
     const deadline = Date.now() + 10_000;
     while (!existsSync(serverFile) && Date.now() < deadline) await Bun.sleep(50);
     const { port } = JSON.parse(readFileSync(serverFile, 'utf8')) as { port: number };
@@ -32,8 +32,8 @@ describe('the command', () => {
     });
     const out = await new Response(child.stdout).text();
     expect(await child.exited).toBe(0);
-    expect(out).toContain('Opened .lens-plan/sample.html');
-    expect(out).not.toContain('Next: lens-plan listen');
+    expect(out).toContain('Opened .floorplan/sample.html');
+    expect(out).not.toContain('Next: floorplan listen');
     expect(out).toContain('FEEDBACK');
     expect(out).toContain('hello');
   }, 20_000);

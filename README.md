@@ -1,4 +1,4 @@
-# lens planner
+# floorplan
 
 **Plan with your agent before it builds.**
 
@@ -10,37 +10,37 @@ Nothing gets built until you press **Build it**. Part of the [lens](https://gith
 macOS (Apple silicon):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/miha53cevic/lens-plan/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/miha53cevic/floorplan/main/install.sh | sh
 ```
 
-Installs the `lens-plan` command and the `/lens-plan` skill. Update later with `lens-plan update`.
+Installs the `floorplan` command and the `/floorplan` skill. Update later with `floorplan update`.
 
 ## Use it
 
 In your agent, in the repository you're planning for:
 
 ```
-/lens-plan add a keyboard shortcut for the theme menu
+/floorplan add a keyboard shortcut for the theme menu
 ```
 
-The plan opens in your browser. Plans live in `.lens-plan/`, which git ignores.
+The plan opens in your browser. Plans live in `.floorplan/`, which git ignores.
 
 ## Commands
 
 | Command                  | What it does                                        |
 | ------------------------ | --------------------------------------------------- |
-| `lens-plan open <plan>`  | show a plan (reopens a closed one)                  |
-| `lens-plan list`         | this repository's plans                             |
-| `lens-plan ps`           | every running planner, its plans and agents         |
-| `lens-plan stop [--all]` | stop this repository's planner (`--all`: every one) |
-| `lens-plan timings`      | how long each step took (`--repo <name>`, `--json`) |
-| `lens-plan update`       | install the latest release                          |
-| `lens-plan --version`    | the version                                         |
+| `floorplan open <plan>`  | show a plan (reopens a closed one)                  |
+| `floorplan list`         | this repository's plans                             |
+| `floorplan ps`           | every running planner, its plans and agents         |
+| `floorplan stop [--all]` | stop this repository's planner (`--all`: every one) |
+| `floorplan timings`      | how long each step took (`--repo <name>`, `--json`) |
+| `floorplan update`       | install the latest release                          |
+| `floorplan --version`    | the version                                         |
 
-The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `lens-plan help` lists them all.
+The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `floorplan help` lists them all.
 
-Each step's time goes to `~/.lens-plan/timings.jsonl`, to hand over when something is slow
-(`"timings": false` in `~/.lens-plan/settings.json` turns it off).
+Each step's time goes to `~/.floorplan/timings.jsonl`, to hand over when something is slow
+(`"timings": false` in `~/.floorplan/settings.json` turns it off).
 
 ## Development
 
@@ -49,7 +49,7 @@ Needs [Bun](https://bun.com) 1.4+.
 ```bash
 bun install
 bun run install-local     # link this checkout's command and skill (uninstall-local removes them)
-bun run planner …         # run the live source (the page rebuilds as you edit it; lens-plan ps
+bun run planner …         # run the live source (the page rebuilds as you edit it; floorplan ps
                           # says when the server's own code changed and it needs a restart)
 bun run test              # typecheck, format check, tests
 bun run release minor     # from a Mac: test, bump, build, tag, push, GitHub release (patch | minor | major)

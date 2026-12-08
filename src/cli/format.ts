@@ -11,7 +11,7 @@ export const REPLY_ENDED =
 export const replyUnseen = (name: string): string =>
   [
     "NOT SEEN — replied, but no tab shows this plan, so the user won't see it there. Tell them in the chat instead;",
-    `if they want to carry on in the planner, \`lens-plan open ${name} --listen\` reopens it.`,
+    `if they want to carry on in the planner, \`floorplan open ${name} --listen\` reopens it.`,
   ].join('\n');
 
 const HEADS: Record<Delivery['kind'], string> = {
@@ -84,12 +84,12 @@ export function formatDelivery(delivery: Delivery, name: string, file: string): 
   if (delivery.kind === 'feedback') {
     out.push(
       `Next: apply this to ${file} (the plan only), then run`,
-      `  lens-plan reply ${name} "<what you changed, in a sentence or two>" --listen`,
+      `  floorplan reply ${name} "<what you changed, in a sentence or two>" --listen`,
     );
   } else if (delivery.kind === 'build') {
     out.push(
       'Next: implement it. When you are done, tell the user in the chat, and run',
-      `  lens-plan reply ${name} "<what you built>"`,
+      `  floorplan reply ${name} "<what you built>"`,
       'If the user ended the plan meanwhile, reply prints ENDED and posts nothing: the chat is enough.',
     );
   } else {

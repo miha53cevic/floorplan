@@ -51,7 +51,7 @@ paint();
 // one tab is one plan: the tab says which, and ● while the agent said something not seen yet
 const title = () => {
   const { view, tabUnseen } = getState();
-  document.title = view ? `${tabUnseen ? '● ' : ''}${view.name} · lens.plan` : 'lens.plan';
+  document.title = view ? `${tabUnseen ? '● ' : ''}${view.name} · floorplan` : 'floorplan';
 };
 title();
 

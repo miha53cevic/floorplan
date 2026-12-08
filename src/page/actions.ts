@@ -266,7 +266,7 @@ export function setCommenting(on: boolean): void {
   toSdk({ type: 'commenting', on });
 }
 
-/** A built or ended plan takes nothing more until `lens-plan open` reopens it. */
+/** A built or ended plan takes nothing more until `floorplan open` reopens it. */
 export const closed = (view: PlanView | null): boolean => isClosed(view?.state.status);
 
 /** An answer picked in the rail: saved, and the plan's inputs follow. */

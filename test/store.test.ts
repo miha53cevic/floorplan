@@ -34,11 +34,11 @@ const STORAGE: Decision = {
 const TARGET = { selector: '#goal > p', label: 'Goal › Make the thing faster.', quote: null };
 
 describe('names and paths', () => {
-  test('a plan is a name or a file in .lens-plan/', () => {
+  test('a plan is a name or a file in .floorplan/', () => {
     const root = tempRoot();
     expect(planArg(root, root, 'sample')).toBe('sample');
-    expect(planArg(root, root, '.lens-plan/sample.html')).toBe('sample');
-    expect(planArg(root, join(root, '.lens-plan'), 'sample.html')).toBe('sample');
+    expect(planArg(root, root, '.floorplan/sample.html')).toBe('sample');
+    expect(planArg(root, join(root, '.floorplan'), 'sample.html')).toBe('sample');
     expect(() => planArg(root, root, 'docs/sample.html')).toThrow(PlannerError);
   });
 
@@ -59,7 +59,7 @@ describe('revisions', () => {
     const root = tempRoot();
     expect(syncRevision(root, 'sample').revision).toBe(1);
     expect(syncRevision(root, 'sample').revision).toBe(1);
-    appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- 2 -->');
+    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- 2 -->');
     expect(syncRevision(root, 'sample').revision).toBe(2);
     expect(revisionHtml(root, 'sample', 1)).not.toContain('<!-- 2 -->');
     expect(revisionHtml(root, 'sample', 2)).toContain('<!-- 2 -->');
@@ -70,7 +70,7 @@ describe('revisions', () => {
   test('a reply names the revision it answers with', () => {
     const root = tempRoot();
     syncRevision(root, 'sample');
-    appendFileSync(join(root, '.lens-plan/sample.html'), '<!-- edit -->');
+    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- edit -->');
     const state = reply(root, 'sample', 'Edited.');
     expect(state?.conversation.at(-1)).toMatchObject({ from: 'agent', text: 'Edited.', revision: 2 });
   });
@@ -112,7 +112,7 @@ describe('sending', () => {
     expect(() => editComment(root, 'sample', queued.id, 'later')).toThrow(/built/);
     expect(() => removeComment(root, 'sample', queued.id)).toThrow(/built/);
     expect(() => addComment(root, 'sample', { selector: null, label: 'Plan', quote: null }, 'more')).toThrow(/built/);
-    expect(() => send(root, 'sample', 'feedback', 'more')).toThrow(/lens-plan open sample/);
+    expect(() => send(root, 'sample', 'feedback', 'more')).toThrow(/floorplan open sample/);
     expect(() => send(root, 'sample', 'build', '')).toThrow(PlannerError);
   });
 
@@ -213,14 +213,14 @@ describe('what listen prints', () => {
       {},
     );
     addComment(root, 'sample', { ...TARGET, quote: 'faster' }, 'By how much?\nA number.');
-    const text = formatDelivery(send(root, 'sample', 'feedback', ''), 'sample', '.lens-plan/sample.html');
+    const text = formatDelivery(send(root, 'sample', 'feedback', ''), 'sample', '.floorplan/sample.html');
     expect(text.split('\n')[0]).toStartWith('FEEDBACK — update the plan only.');
     expect(text).toContain('- Where do plans live? (storage): docs/plans/');
     expect(text).toContain('- Name (name): not answered');
     expect(text).toContain(
       '1. On “Goal › Make the thing faster.” (`#goal > p`), quoting “faster”:\n   By how much?\n   A number.',
     );
-    expect(text).toContain('lens-plan reply sample');
+    expect(text).toContain('floorplan reply sample');
     expect(text).toContain('--listen');
   });
 
@@ -266,15 +266,15 @@ describe('the plans folder', () => {
   test('gets its own * .gitignore', () => {
     const root = tempRoot();
     ensurePlansDir(root);
-    expect(readFileSync(join(root, '.lens-plan/.gitignore'), 'utf8')).toBe(
-      '# lens-plan working files: never commit\n*\n',
+    expect(readFileSync(join(root, '.floorplan/.gitignore'), 'utf8')).toBe(
+      '# floorplan working files: never commit\n*\n',
     );
   });
 
   test('lists the plans, newest first', () => {
     const root = tempRoot();
-    writeFileSync(join(root, '.lens-plan/older.html'), '<p>x</p>');
-    utimesSync(join(root, '.lens-plan/older.html'), new Date(2000, 0, 1), new Date(2000, 0, 1));
+    writeFileSync(join(root, '.floorplan/older.html'), '<p>x</p>');
+    utimesSync(join(root, '.floorplan/older.html'), new Date(2000, 0, 1), new Date(2000, 0, 1));
     expect(listPlans(root).map((plan) => plan.name)).toEqual(['sample', 'older']);
   });
 });

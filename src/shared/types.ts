@@ -64,7 +64,7 @@ export type ConversationEntry =
 /** draft: never sent; open: talked about; built: Build it pressed; ended: closed by the reader or the agent */
 export type PlanStatus = 'draft' | 'open' | 'built' | 'ended';
 
-/** What's kept on disk for a plan, beside it in `.lens-plan/<name>/state.json`. */
+/** What's kept on disk for a plan, beside it in `.floorplan/<name>/state.json`. */
 export type PlanState = {
   version: 1;
   status: PlanStatus;

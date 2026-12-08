@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { record, readTimings, resetTimings, timed, timingsPath, timingsReport } from '../src/cli/timings.ts';
 import { tempRoot } from './helpers.ts';
 
-// the timings go to a temp folder, never the real ~/.lens-plan
+// the timings go to a temp folder, never the real ~/.floorplan
 const home = join(tempRoot(), '.home');
-process.env.LENS_PLAN_HOME = home;
+process.env.FLOORPLAN_HOME = home;
 
 beforeEach(() => {
   rmSync(home, { recursive: true, force: true });
@@ -26,7 +26,7 @@ describe('timings', () => {
     );
     const { timings, hosts } = readTimings();
     expect(hosts).toHaveLength(1);
-    expect(hosts[0]!.host.lensPlan).toBeString();
+    expect(hosts[0]!.host.floorplan).toBeString();
     expect(timings.map((timing) => [timing.side, timing.name, timing.repo, timing.detail])).toEqual([
       ['server', 'bundle', 'shop', 'from source'],
       ['cli', 'ensure server', 'shop', 'running'],
@@ -53,7 +53,7 @@ describe('timings', () => {
     expect(readTimings().timings.at(-1)!.name).toBe('new');
   });
 
-  test('lens-plan timings: each step’s count, median, max and last, then the last run in order', () => {
+  test('floorplan timings: each step’s count, median, max and last, then the last run in order', () => {
     for (const ms of [10, 30, 20]) record('/work/shop', 'page', 'plan ready', ms, 'demo rev 2');
     record('/work/other', 'server', 'start', 120);
     const report = timingsReport(null, false);

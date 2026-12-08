@@ -4,7 +4,7 @@ import { isBinary, usePrebuilt } from '../src/cli/bundle.ts';
 import { startServer, type PlannerServer } from '../src/cli/server.ts';
 import { tempRoot } from './helpers.ts';
 
-process.env.LENS_PLAN_HOME = join(tempRoot(), '.home');
+process.env.FLOORPLAN_HOME = join(tempRoot(), '.home');
 
 let server: PlannerServer | null = null;
 afterEach(() => server?.stop());

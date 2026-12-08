@@ -199,12 +199,12 @@ describe('what the agent is doing', () => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     expect((await call('/reply', 'POST', { text: 'Updated.' })).status).toBe(200);
     await until(() => $('[data-part=chat-unseen]'), 'the Chat mark');
-    expect(document.title).toBe('● sample · lens.plan');
+    expect(document.title).toBe('● sample · floorplan');
     expect(agent()).toBe('none');
 
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
-    await until(() => document.title === 'sample · lens.plan', 'the title cleared');
+    await until(() => document.title === 'sample · floorplan', 'the title cleared');
     await click('#rail-tab-chat');
     expect($('[data-part=chat-unseen]')).toBeNull();
     expect(text('[data-part=agent-reply]')).toContain('Updated.');
@@ -232,18 +232,18 @@ describe('what the agent is doing', () => {
 describe('the agent’s replies', () => {
   const lastReply = () => $$('[data-part=agent-reply]').at(-1);
   test('a reply renders a little markdown, and never the HTML in it', async () => {
-    const reply = 'Moved it to `.lens-plan/`, **done**.\n- one\n- two\n<b>raw</b>';
+    const reply = 'Moved it to `.floorplan/`, **done**.\n- one\n- two\n<b>raw</b>';
     expect((await call('/reply', 'POST', { text: reply })).status).toBe(200);
     await until(() => lastReply()?.textContent?.includes('raw'), 'the reply');
     const last = lastReply()!;
-    expect(last.querySelector('code')!.textContent).toBe('.lens-plan/');
+    expect(last.querySelector('code')!.textContent).toBe('.floorplan/');
     expect(last.querySelector('b')!.textContent).toBe('done');
     expect([...last.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['one', 'two']);
     expect(last.textContent).toContain('<b>raw</b>');
   });
 
   test('a reply with a new revision comes under its divider, and links to the changes on screen', async () => {
-    const file = join(planner.root, '.lens-plan', 'sample.html');
+    const file = join(planner.root, '.floorplan', 'sample.html');
     writeFileSync(file, readFileSync(file, 'utf8').replace('</main>', '<p>More.</p></main>'));
     expect((await call('/reply', 'POST', { text: 'Added a line.' })).status).toBe(200);
     await until(() => lastReply()?.textContent?.includes('Added a line.'), 'the reply');
@@ -310,10 +310,10 @@ describe('Build it and End plan ask first', () => {
     await click(ok);
     await until(() => state(planner).status === 'ended', 'the end');
     await until(() => $('[data-part=ended]'), 'the Ended view');
-    expect(text('[data-part=ended]')).toContain('lens-plan open sample');
+    expect(text('[data-part=ended]')).toContain('floorplan open sample');
     // a closed plan has no composer: one line, and how to reopen it
     expect($('[data-part=build]')).toBeNull();
-    expect(text('[data-part=rail-foot]')).toContain('lens-plan open sample');
+    expect(text('[data-part=rail-foot]')).toContain('floorplan open sample');
     await click('[data-part=show-ended]');
     await until(() => $('[data-part=frame]'), 'the plan again');
   });
@@ -322,7 +322,7 @@ describe('Build it and End plan ask first', () => {
 describe('the rail and the theme, saved per machine', () => {
   test('the rail closes and opens, and that is saved; closed, it shows the queued count', async () => {
     writeFileSync(
-      join(planner.root, '.lens-plan/sample/state.json'),
+      join(planner.root, '.floorplan/sample/state.json'),
       JSON.stringify({ ...state(planner), status: 'open' }),
     );
     await call('/comments', 'POST', { target: { selector: '#goal', label: 'Goal', quote: null }, text: 'More?' });
@@ -395,7 +395,7 @@ describe('UI size', () => {
 
 describe('the plan menu', () => {
   test('lists the other plans, finished ones under Done, and opens one', async () => {
-    writeFileSync(join(planner.root, '.lens-plan/other.html'), '<html><body><main>other</main></body></html>');
+    writeFileSync(join(planner.root, '.floorplan/other.html'), '<html><body><main>other</main></body></html>');
     await until(() => $('#plan-other'), 'the other plan');
     expect(must('[role=group][aria-label=Plans]').textContent).toContain('other');
     await click('#plan-other');
@@ -409,6 +409,6 @@ describe('the plan menu', () => {
     await until(() => !$('[data-part=frame-behind]'), 'the old plan gone');
     expect($('[data-part=loading]')).toBeNull();
     expect(location.search).toBe('?plan=other');
-    expect(document.title).toBe('other · lens.plan');
+    expect(document.title).toBe('other · floorplan');
   });
 });

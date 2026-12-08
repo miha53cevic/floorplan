@@ -1,10 +1,10 @@
-// The settings file, ~/.lens-plan/settings.json (LENS_PLAN_HOME moves the folder; tests do).
+// The settings file, ~/.floorplan/settings.json (FLOORPLAN_HOME moves the folder; tests do).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from '../shared/settings.ts';
 
-export const plannerHome = (): string => process.env.LENS_PLAN_HOME || join(homedir(), '.lens-plan');
+export const plannerHome = (): string => process.env.FLOORPLAN_HOME || join(homedir(), '.floorplan');
 const settingsFile = (): string => join(plannerHome(), 'settings.json');
 
 export function readSettings(): Settings {

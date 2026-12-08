@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { extname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
+import { faviconHref } from '../shared/mark.ts';
 import { bundles, isBinary, type Bundles } from './bundle.ts';
 import { checkName, inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
 import {
@@ -493,7 +494,8 @@ export async function startServer(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lens.plan</title>
+<title>floorplan</title>
+<link rel="icon" href="${faviconHref}">
 <style>${pageBundle.css}</style>
 <script id="planner-data" type="application/json">${JSON.stringify({ settings, build }).replace(/</g, '\\u003c')}</script>
 </head>
@@ -511,7 +513,7 @@ export async function startServer(
     idleTimeout: Math.ceil(HOLD_MS / 1000) + 15,
     async fetch(request): Promise<Response> {
       const url = new URL(request.url);
-      // `lens-plan ps` asking how idle it is isn't using it
+      // `floorplan ps` asking how idle it is isn't using it
       if (url.pathname !== '/health') lastRequest = Date.now();
       // DNS rebinding: answer only to the loopback names
       const host = request.headers.get('host') ?? '';
@@ -557,7 +559,7 @@ export async function startServer(
   });
 
   // from a checkout, the page's own sources: a change rebuilds it, and open pages reload (the stamp's
-  // build). The server's code (src/cli) needs a restart; `lens-plan ps` says when.
+  // build). The server's code (src/cli) needs a restart; `floorplan ps` says when.
   let sourceTimer: ReturnType<typeof setTimeout> | undefined;
   const rebuild = async (changed: string): Promise<void> => {
     const start = performance.now();
@@ -567,7 +569,7 @@ export async function startServer(
       bump();
     } catch (error) {
       // a file saved half-way: the page keeps the last bundle that built
-      console.error(`lens-plan: the page didn't rebuild after ${changed} changed:`, error);
+      console.error(`floorplan: the page didn't rebuild after ${changed} changed:`, error);
     }
   };
   const sourceWatchers =

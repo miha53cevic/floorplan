@@ -215,7 +215,7 @@ function Agent() {
   return (
     <div data-part='agent' data-state='none' className='text-sm leading-[1.55] text-muted'>
       {unread ? 'Sent, but no agent is listening. ' : 'No agent is listening. '}
-      Run <CopyCommand command={`lens-plan listen ${view?.name ?? '<plan>'}`} /> in your agent, or ask it to.
+      Run <CopyCommand command={`floorplan listen ${view?.name ?? '<plan>'}`} /> in your agent, or ask it to.
     </div>
   );
 }

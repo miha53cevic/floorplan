@@ -53,7 +53,7 @@ function Closed() {
       <span className='flex-1'>
         {built ? 'Built' : 'Ended'} at rev {view.state.revision}. Reopen with
       </span>
-      <CopyCommand command={`lens-plan open ${view.name}`} />
+      <CopyCommand command={`floorplan open ${view.name}`} />
     </div>
   );
 }
