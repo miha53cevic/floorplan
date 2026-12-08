@@ -29,7 +29,7 @@ import {
   copyPlanPath,
   openClear,
   openPlan,
-  saveSettings,
+  pickTheme,
   setCommenting,
   showKeys,
   stepChange,
@@ -217,7 +217,7 @@ export function Top() {
         )}
       </IconButton>
       <TopBarDivider />
-      <ThemeMenu theme={settings.theme} themes={THEME_OPTIONS} onPick={(theme) => void saveSettings({ theme })} />
+      <ThemeMenu theme={settings.theme} themes={THEME_OPTIONS} onPick={pickTheme} />
       <MoreMenu />
     </TopBar>
   );

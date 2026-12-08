@@ -1,5 +1,6 @@
 // Everything that changes the page's state or talks to the server.
-import { slideIn, slideOut, stay } from '../ui/motion.ts';
+import { flushSync } from 'react-dom';
+import { crossFade, flip, places, slideIn, slideOut, stay } from '../ui/motion.ts';
 import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
 import { DEFAULT_SETTINGS, RAIL_WIDTH, steppedZoom, type Settings } from '../shared/settings.ts';
@@ -341,12 +342,23 @@ export async function addComment(): Promise<void> {
   });
 }
 
+/** The drafts and the composer under them: what moves when a draft leaves. */
+const draftRows = (): HTMLElement[] => [
+  ...document.querySelectorAll<HTMLElement>('[data-part="queued-comment"], [data-part="composer"]'),
+];
+const draftKey = (element: HTMLElement): string | undefined =>
+  element.dataset.part === 'composer' ? 'composer' : element.dataset.commentId;
+
 export async function removeComment(id: string): Promise<void> {
   const { view } = getState();
   if (!view) return;
   await guard(async () => {
     await api('DELETE', `${planPath(view.name)}/comments/${enc(id)}`);
+    const before = places(draftRows(), draftKey);
     await refresh();
+    // drawn now, so the rest close the gap from where they stood and the removed one drops away
+    flushSync(() => {});
+    flip(draftRows(), draftKey, before, document.querySelector<HTMLElement>('[data-part="comment-ghosts"]'));
   });
 }
 
@@ -403,6 +415,12 @@ export async function saveSettings(change: Partial<Settings>): Promise<void> {
     const settings = await api<Settings>('POST', '/api/settings', change);
     update({ settings });
   });
+}
+
+/** A theme picked: the page cross-fades into it, the plan repainting inside the fade. */
+export function pickTheme(theme: Settings['theme']): void {
+  crossFade(() => flushSync(() => update((state) => ({ settings: { ...state.settings, theme } }))));
+  void saveSettings({ theme });
 }
 
 /** Opens or closes the rail, sliding it as lens's Ask rail does. */

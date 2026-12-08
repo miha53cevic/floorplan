@@ -5,6 +5,7 @@ import { Kbd } from '../../ui/Kbd.tsx';
 import { KEY_HELP } from '../../shared/keys.ts';
 import { showKeys } from '../actions.ts';
 import { usePlanner } from '../store.ts';
+import { DIALOG } from '../../ui/dialog.ts';
 
 export function KeysDialog() {
   const open = usePlanner((state) => state.keysOpen);
@@ -23,7 +24,7 @@ export function KeysDialog() {
       data-part='keys'
       open={open && !ref.current?.showModal ? true : undefined}
       onClose={() => showKeys(false)}
-      className='m-auto w-[min(440px,calc(100vw-32px))] rounded-lg border border-line bg-raised p-0 text-text shadow-lg backdrop:bg-black/40'
+      className={`${DIALOG} w-[min(440px,calc(var(--screen-w)-32px))]`}
     >
       {open && (
         <form method='dialog' className='flex flex-col gap-3 p-5' onSubmit={(event) => event.preventDefault()}>

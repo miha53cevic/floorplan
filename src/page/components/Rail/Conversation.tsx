@@ -233,7 +233,7 @@ export function Conversation() {
   const lastReply = shown.findLast((entry) => entry.from === 'agent');
   let sentOn = -1;
   return (
-    <section data-part='conversation' className='flex flex-col gap-4 text-md'>
+    <section data-part='conversation' className='relative flex flex-col gap-4 text-md'>
       {shown.flatMap((entry) => {
         if (entry.from === 'user') {
           sentOn = entry.revision;

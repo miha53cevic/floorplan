@@ -1,7 +1,8 @@
 import { Power } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { CopyCommand } from '../../ui/CopyCommand.tsx';
+import { fadeIn } from '../../ui/motion.ts';
 import { usePlanner } from '../store.ts';
 import { frameStart } from '../timings.ts';
 import { PlanSkeleton } from './PlannerSkeleton.tsx';
@@ -41,6 +42,8 @@ const LoadingLine = () => (
   </span>
 );
 
+type Frame = { key: string; src: string; title: string };
+
 /**
  * The open plan in a sandboxed frame. A new revision, or another plan, is a new frame (its `key`):
  * it loads hidden behind the one shown, dimmed, until its SDK says ready, then takes its place. With
@@ -52,8 +55,12 @@ export function PlanFrame() {
   const frameReady = usePlanner((state) => state.frameReady);
   const [shown, setShown] = useState<string | null>(null);
   // the last frame that was ready, kept on screen while the next one loads
-  const last = useRef<{ key: string; src: string; title: string } | null>(null);
+  const last = useRef<Frame | null>(null);
   const [late, setLate] = useState<string | null>(null);
+  // another plan took the last one's place: the old frame stays under the new one while it fades in
+  const fading = useRef<{ from: Frame; to: string } | null>(null);
+  const current = useRef<HTMLIFrameElement>(null);
+  const [, settled] = useState(0);
 
   const src = view ? `/plan/${encodeURIComponent(view.name)}.html?rev=${view.state.revision}` : null;
   const key = view ? `${view.name}@${src}` : null;
@@ -66,6 +73,19 @@ export function PlanFrame() {
     const timer = setTimeout(() => setLate(key), READY_WITHIN_MS);
     return () => clearTimeout(timer);
   }, [key, frameReady]);
+  const isReady = Boolean(key) && (frameReady === key || late === key);
+  useLayoutEffect(() => {
+    const fade = fading.current;
+    if (!fade || fade.to !== key || !isReady) return;
+    const done = () => {
+      if (fading.current !== fade) return;
+      fading.current = null;
+      settled((n) => n + 1);
+    };
+    const animation = fadeIn(current.current);
+    if (animation) void animation.finished.then(done, done);
+    else done();
+  }, [key, isReady]);
 
   // the first ask for the plans hasn't come back: nothing to say yet, not "no plans"
   if (!loaded) {
@@ -95,9 +115,14 @@ export function PlanFrame() {
     return <Ended name={view.name} file={view.file} onShow={() => setShown(view.name)} />;
   }
 
-  const ready = frameReady === key || late === key;
-  if (ready) last.current = { key, src, title: view.name };
-  const behind = !ready && last.current && last.current.key !== key ? last.current : null;
+  const ready = isReady;
+  if (ready && last.current?.key !== key) {
+    // a new revision of the same plan swaps at once, where the reader was; another plan fades in
+    fading.current = last.current && last.current.title !== view.name ? { from: last.current, to: key } : null;
+    last.current = { key, src, title: view.name };
+  }
+  const outgoing = ready && fading.current?.to === key ? fading.current.from : null;
+  const behind = !ready && last.current && last.current.key !== key ? last.current : outgoing;
   const frames = [...(behind ? [{ ...behind, current: false }] : []), { key, src, title: view.name, current: true }];
   return (
     <div className='relative min-h-0 min-w-0'>
@@ -105,6 +130,7 @@ export function PlanFrame() {
       {frames.map((frame) => (
         <iframe
           key={frame.key}
+          ref={frame.current ? current : undefined}
           data-part={frame.current ? 'frame' : 'frame-behind'}
           data-key={frame.key}
           title={frame.title}

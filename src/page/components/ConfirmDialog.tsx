@@ -6,6 +6,7 @@ import { buildCarries } from '../../shared/text.ts';
 import { answerDecision, askConfirm, send } from '../actions.ts';
 import { useAgent } from '../hooks/useAgent.ts';
 import { usePlanner } from '../store.ts';
+import { DIALOG } from '../../ui/dialog.ts';
 
 /** The confirm before Build it and End plan: a native <dialog>, so Escape and focus work as usual. */
 export function ConfirmDialog() {
@@ -40,7 +41,7 @@ export function ConfirmDialog() {
       data-kind={confirm ?? undefined}
       open={confirm !== null && !ref.current?.showModal ? true : undefined}
       onClose={() => askConfirm(null)}
-      className='m-auto w-[min(440px,calc(100vw-32px))] rounded-lg border border-line bg-raised p-0 text-text shadow-lg backdrop:bg-black/40'
+      className={`${DIALOG} w-[min(440px,calc(var(--screen-w)-32px))]`}
     >
       {confirm && (
         <form method='dialog' className='flex flex-col gap-3 p-5' onSubmit={(event) => event.preventDefault()}>

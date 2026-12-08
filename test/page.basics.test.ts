@@ -78,6 +78,10 @@ describe('the planner page', () => {
     await click(must('[data-part=queued-comment] [data-part=remove-comment]'));
     await until(() => $$('[data-part=queued-comment]').length === 0, 'the comment removed');
     expect(state(planner).queue).toEqual([]);
+    // the removed one drops away as a ghost: a copy, never counted as a draft
+    const ghosts = must('[data-part=comment-ghosts]');
+    expect(ghosts.getAttribute('aria-hidden')).toBe('true');
+    expect(ghosts.querySelector('[data-part]')).toBeNull();
   });
 
   test('Send feedback sends the message and shows it in the conversation', async () => {

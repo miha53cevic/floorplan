@@ -8,6 +8,7 @@ import { Segmented } from '../../ui/Segmented.tsx';
 import type { ClearKindInfo, ClearScope } from '../../shared/types.ts';
 import { clearData, closeClear } from '../actions.ts';
 import { usePlanner } from '../store.ts';
+import { DIALOG } from '../../ui/dialog.ts';
 
 const SCOPE_LABELS: Record<ClearScope, string> = { this: 'This plan', all: 'All' };
 
@@ -37,7 +38,7 @@ export function ClearDialog() {
       data-part='clear'
       open={info !== null && !ref.current?.showModal ? true : undefined}
       onClose={closeClear}
-      className='m-auto w-[min(440px,calc(100vw-32px))] rounded-lg border border-line bg-raised p-0 text-text shadow-lg backdrop:bg-black/40'
+      className={`${DIALOG} w-[min(440px,calc(var(--screen-w)-32px))]`}
     >
       {/* a fresh pick on every opening: nothing stays ticked from the last one */}
       {info && <Picker key={info.opened} kinds={info.kinds} />}

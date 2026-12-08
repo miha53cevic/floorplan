@@ -5,6 +5,7 @@ import { Pencil, X } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
+import { riseIn } from '../../../ui/motion.ts';
 import { TextArea } from '../../../ui/TextArea.tsx';
 import {
   addComment,
@@ -85,6 +86,7 @@ export function Drafts() {
           <div
             key={comment.id}
             data-part='queued-comment'
+            data-comment-id={comment.id}
             data-editing=''
             className='ml-7 flex flex-col gap-1 rounded-lg border border-dashed border-accent px-3 py-2'
           >
@@ -103,7 +105,9 @@ export function Drafts() {
         ) : (
           <div
             key={comment.id}
+            ref={riseIn}
             data-part='queued-comment'
+            data-comment-id={comment.id}
             className='relative ml-7 flex flex-col gap-1 rounded-lg border border-dashed border-line-strong px-3 py-2 pr-14'
           >
             <div className='text-xs text-faint'>comment · not sent</div>
@@ -132,6 +136,8 @@ export function Drafts() {
         ),
       )}
       <Composer />
+      {/* a removed draft's ghost drops away here, over where it stood (removeComment) */}
+      <div data-part='comment-ghosts' aria-hidden className='pointer-events-none absolute inset-0' />
     </>
   );
 }
