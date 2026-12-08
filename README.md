@@ -1,3 +1,4 @@
+![](docs/logo.svg)
 # floorplan
 
 **Plan with your agent before it builds.**
