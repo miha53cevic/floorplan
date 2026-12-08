@@ -38,6 +38,7 @@ The plan opens in your browser. Plans live in `.floorplan/`, which git ignores; 
 | `floorplan clear`        | closed plans and timings kept; `clear plans --all` clears them |
 | `floorplan timings`      | how long each step took (`--repo <name>`, `--json`)            |
 | `floorplan update`       | install the latest release                                     |
+| `floorplan uninstall`    | remove the command, the skill and `~/.floorplan` (plans stay)  |
 | `floorplan --version`    | the version                                                    |
 
 The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `floorplan help` lists them all.
@@ -55,7 +56,6 @@ bun run install-local     # link this checkout's command and skill (uninstall-lo
 bun run planner …         # run the live source (the page rebuilds as you edit it; floorplan ps
                           # says when the server's own code changed and it needs a restart)
 bun run test              # typecheck, format check, tests
-bun run release minor     # from a Mac: test, bump, build, tag, push, GitHub release (patch | minor | major)
 ```
 
 ## License

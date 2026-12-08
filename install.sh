@@ -13,7 +13,7 @@
 #   4. Runs `floorplan setup`, which writes the /floorplan skill to ~/.claude/skills/floorplan.
 #   5. On an update, stops running planners, so the next command starts the new one.
 #
-# What it doesn't do: use sudo, or touch anything but those files.
+# What it doesn't do: use sudo, or touch anything but those files. `floorplan uninstall` removes them.
 #
 # FLOORPLAN_INSTALL_URL overrides the download, FLOORPLAN_HOME the ~/.floorplan folder (the tests use both).
 

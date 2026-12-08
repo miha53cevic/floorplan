@@ -25,6 +25,8 @@ import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
 import { timingsReport } from './timings.ts';
 import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
+import { plannerHome } from './settings.ts';
+import { confirmUninstall, installBinDirs, removeTargets, uninstallListing, uninstallTargets } from './uninstall.ts';
 import pkg from '../../package.json' with { type: 'json' };
 import skill from '../../skills/floorplan/SKILL.md' with { type: 'text' };
 
@@ -50,6 +52,8 @@ const HELP = `floorplan: plan with your agent in the browser
   floorplan guide                     how to write a plan (for agents)
   floorplan update                    install the latest release, then stop running planners
   floorplan setup                     install the /floorplan skill (install.sh and update run it)
+  floorplan uninstall [--yes]         remove the command, the skill and ~/.floorplan (asks first;
+                                         plans in .floorplan/ folders stay)
   floorplan --version
 
 <plan> is a name (editor-layout) or the file's path (.floorplan/editor-layout.html).
@@ -167,6 +171,35 @@ async function update(): Promise<void> {
   await stopAll();
 }
 
+/** Plans whose agent is still working, on every running planner: their reply will find nothing. */
+async function workingPlans(): Promise<string[]> {
+  const now = Date.now();
+  const names: string[] = [];
+  for (const server of await listServers()) {
+    try {
+      const plans = (await (await fetch(`${server.url}/api/plans`)).json()) as PlanSummary[];
+      for (const plan of plans) if (agentState(plan, now) === 'working') names.push(plan.name);
+    } catch {}
+  }
+  return names;
+}
+
+/** `floorplan uninstall`: the PATH link, the skill and ~/.floorplan, after asking. Plans stay. */
+async function uninstall(yes: boolean): Promise<void> {
+  if (!isBinary()) throw fromCheckout('`bun run uninstall-local` there removes its links');
+  const targets = uninstallTargets({ home: plannerHome(), skillsDir: SKILLS_DIR, binDirs: installBinDirs() });
+  if (targets.length === 0) return console.log('Nothing of floorplan is left to remove.');
+  console.log(uninstallListing(targets, home, await workingPlans()));
+  console.log('');
+  const answer = confirmUninstall(yes, Boolean(process.stdin.isTTY), () => prompt('Remove all of this? [y/N]'));
+  if (answer === 'refuse') throw new PlannerError('uninstall asks first; run it in a terminal, or add --yes');
+  if (answer === 'cancel') return console.log('Nothing removed.');
+  // first, so no server writes servers/ or a plan's state after the delete
+  await stopAll();
+  removeTargets(targets);
+  console.log(`Removed ${plural(targets.length, 'path')}. floorplan is uninstalled.`);
+}
+
 function openBrowser(url: string): void {
   const [command, ...args] =
     process.platform === 'darwin'
@@ -230,6 +263,7 @@ async function main(argv: string[]): Promise<void> {
   }
   if (command === 'update') return update();
   if (command === 'setup') return setup();
+  if (command === 'uninstall') return uninstall(flags.has('--yes'));
   if (command === 'guide') {
     console.log(guide);
     return;
