@@ -4,6 +4,7 @@ import { Button } from '../../ui/Button.tsx';
 import { CopyCommand } from '../../ui/CopyCommand.tsx';
 import { usePlanner } from '../store.ts';
 import { frameStart } from '../timings.ts';
+import { PlanSkeleton } from './PlannerSkeleton.tsx';
 
 /** How long a new frame may take to say ready before it's shown anyway (a plan whose page broke) */
 const READY_WITHIN_MS = 5000;
@@ -42,7 +43,8 @@ const LoadingLine = () => (
 
 /**
  * The open plan in a sandboxed frame. A new revision, or another plan, is a new frame (its `key`):
- * it loads hidden behind the one shown, dimmed, until its SDK says ready, then takes its place.
+ * it loads hidden behind the one shown, dimmed, until its SDK says ready, then takes its place. With
+ * nothing to show behind it (the first plan this tab shows) a plan's skeleton stands in.
  */
 export function PlanFrame() {
   const view = usePlanner((state) => state.view);
@@ -68,8 +70,8 @@ export function PlanFrame() {
   // the first ask for the plans hasn't come back: nothing to say yet, not "no plans"
   if (!loaded) {
     return (
-      <div className='relative'>
-        <LoadingLine />
+      <div className='relative min-h-0 min-w-0'>
+        <PlanSkeleton />
       </div>
     );
   }
@@ -111,12 +113,12 @@ export function PlanFrame() {
           tabIndex={frame.current ? undefined : -1}
           className={
             frame.current
-              ? `${FRAME} ${behind ? 'invisible' : ''}`
+              ? `${FRAME} ${ready ? '' : 'invisible'}`
               : `${FRAME} pointer-events-none opacity-45 [transition:opacity_var(--motion)]`
           }
         />
       ))}
-      {!ready && <LoadingLine />}
+      {!ready && (behind ? <LoadingLine /> : <PlanSkeleton />)}
     </div>
   );
 }
