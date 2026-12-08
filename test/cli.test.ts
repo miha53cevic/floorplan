@@ -17,6 +17,8 @@ describe('the command', () => {
       cwd: root,
       env,
       stdout: 'pipe',
+      // its "listening on …" note to the agent; the test reads what it prints
+      stderr: 'ignore',
     });
     const serverFile = join(root, '.floorplan', 'server.json');
     const deadline = Date.now() + 10_000;

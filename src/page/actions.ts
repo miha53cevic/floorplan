@@ -66,6 +66,8 @@ function reloadIfRebuilt(build: string | undefined): boolean {
   if (!build || !pageBuild || build === pageBuild) return false;
   const { message, pick, editing } = getState();
   if (message.trim() || pick?.text.trim() || editing) return false;
+  // the reload keeps where each plan was scrolled to, so the reader isn't put back at the top
+  history.replaceState({ ...history.state, scrolled: Object.fromEntries(scrolled) }, '');
   location.reload();
   return true;
 }
@@ -163,8 +165,15 @@ export function onVisible(): void {
 
 // ---- the plan's frame ----
 
-/** Where each plan was scrolled to, so a new revision opens where the reader was (a resource, not state). */
-const scrolled = new Map<string, number>();
+/**
+ * Where each plan was scrolled to, so a new revision opens where the reader was (a resource, not
+ * state). A rebuilt page's reload hands it over in `history.state` (reloadIfRebuilt).
+ */
+const scrolled = new Map<string, number>(
+  Object.entries((history.state as { scrolled?: Record<string, unknown> } | null)?.scrolled ?? {}).flatMap(
+    ([name, y]): [string, number][] => (typeof y === 'number' && Number.isFinite(y) ? [[name, y]] : []),
+  ),
+);
 
 const frame = (): HTMLIFrameElement | null => document.querySelector<HTMLIFrameElement>('[data-part=frame]');
 

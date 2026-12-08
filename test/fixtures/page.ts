@@ -31,8 +31,28 @@ export async function startPlanner(): Promise<Planner> {
   return { root, url: `http://127.0.0.1:${port}`, home, process: child };
 }
 
+/**
+ * What happy-dom reports on the console that these tests expect, kept out of the run's output so a
+ * real error isn't lost among them: the plan's frame not loading (frames don't load here, see
+ * above); a hang-up on a request the page aborted (switching plans aborts the held stamp); and, once
+ * stopPlanner kills the server, the held stamp failing (for the rest of the file: it can come after
+ * the teardown). Anything else still prints.
+ */
+let stopping = false;
+const consoleError = console.error;
+function expectedError(value: unknown): boolean {
+  const error = value as { name?: string; message?: string; code?: string } | null;
+  if (error?.name === 'NotSupportedError' && error.message?.includes('Iframe page loading is disabled')) return true;
+  if (error?.code === 'ECONNRESET' && error.message === 'socket hang up') return true;
+  return stopping && ['ECONNREFUSED', 'ECONNRESET', 'EPIPE'].includes(error?.code ?? '');
+}
+console.error = (...args: unknown[]) => {
+  if (!expectedError(args[0])) consoleError(...args);
+};
+
 export async function stopPlanner(planner: Planner): Promise<void> {
   // the page holds a stamp request open: let it fail with the server, not be aborted by the teardown
+  stopping = true;
   const exited = new Promise((resolve) => planner.process.once('exit', resolve));
   planner.process.kill();
   await exited;

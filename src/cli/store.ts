@@ -81,21 +81,26 @@ export function requirePlan(root: string, name: string): void {
 }
 
 /**
- * Snapshots the plan's file when it differs from the last snapshot, so each version the agent
- * saves gets a number and the page can mark what changed since the one before.
+ * Snapshots the plan's file into `state` when it differs from the last snapshot, so each version
+ * the agent saves gets a number and the page can mark what changed since the one before. True
+ * when it took one: the caller writes the state.
  */
+function snapshot(root: string, name: string, state: PlanState): boolean {
+  const html = readFileSync(planFile(root, name), 'utf8');
+  const last = state.revision > 0 ? snapshotFile(root, name, state.revision) : null;
+  if (last && existsSync(last) && readFileSync(last, 'utf8') === html) return false;
+  state.revision += 1;
+  mkdirSync(join(stateDir(root, name), 'revisions'), { recursive: true });
+  writeFileSync(snapshotFile(root, name, state.revision), html);
+  return true;
+}
+
+/** The plan's state, with a new revision when its file changed since the last snapshot. */
 export function syncRevision(root: string, name: string): PlanState {
   requirePlan(root, name);
-  const html = readFileSync(planFile(root, name), 'utf8');
   const state = readState(root, name);
-  const last = state.revision > 0 ? snapshotFile(root, name, state.revision) : null;
-  if (last && existsSync(last) && readFileSync(last, 'utf8') === html) return state;
-  const revision = state.revision + 1;
-  mkdirSync(join(stateDir(root, name), 'revisions'), { recursive: true });
-  writeFileSync(snapshotFile(root, name, revision), html);
-  return change(root, name, (next) => {
-    next.revision = revision;
-  });
+  if (snapshot(root, name, state)) writeState(root, name, state);
+  return state;
 }
 
 /** A saved revision's HTML, or null when there's no such snapshot. */
@@ -165,8 +170,8 @@ export function send(root: string, name: string, kind: SendKind, message: string
   else requireOpen(root, name);
   const state = readState(root, name);
   const text = message.trim();
-  const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers).length;
-  if (kind === 'feedback' && !text && state.queue.length === 0 && changed === 0) {
+  const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers);
+  if (kind === 'feedback' && !text && state.queue.length === 0 && changed.length === 0) {
     throw new PlannerError('nothing new to send: add a comment, change an answer or write a message');
   }
   const delivery: Delivery = {
@@ -193,7 +198,7 @@ export function send(root: string, name: string, kind: SendKind, message: string
       at: delivery.at,
       revision: state.revision,
       // only what changed since the last send, as Send counted it: the rest the chat showed already
-      decided: changedAnswers(state.decisions, state.answers, state.sentAnswers).flatMap((decision) => {
+      decided: changed.flatMap((decision) => {
         const raw = state.answers[decision.id];
         if (decision.kind === 'text' && typeof raw === 'string') {
           return [{ id: decision.id, title: decision.title, answer: raw.trim(), free: true }];
@@ -227,12 +232,15 @@ export function takeOutbox(root: string, name: string): Delivery[] {
 export function reply(root: string, name: string, text: string): PlanState | null {
   const body = text.trim();
   if (!body) throw new PlannerError('an empty reply');
-  if (readState(root, name).status === 'ended') return null;
-  const revision = syncRevision(root, name).revision;
-  return change(root, name, (state) => {
-    state.conversation.push({ from: 'agent', text: body, revision, at: now() });
-    state.taken = null;
-  });
+  requirePlan(root, name);
+  const state = readState(root, name);
+  if (state.status === 'ended') return null;
+  // the plan as the agent left it is the revision the reply is about
+  snapshot(root, name, state);
+  state.conversation.push({ from: 'agent', text: body, revision: state.revision, at: now() });
+  state.taken = null;
+  writeState(root, name, state);
+  return state;
 }
 
 export function setStatus(root: string, name: string, status: PlanState['status']): PlanState {

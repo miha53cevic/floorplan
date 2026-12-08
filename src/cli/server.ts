@@ -1,32 +1,18 @@
 // The planner's server: one per repository, on loopback. It serves the page, the plans (each with
 // the SDK injected, in a frame that can't reach the API), and the API the page and `listen`/`reply`
-// use. All state is on disk (store.ts), so a restart loses nothing but who's listening.
+// use (routes.ts). All state is on disk (store.ts), so a restart loses nothing but who's listening.
 import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { extname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
+import type { PlanView } from '../shared/types.ts';
 import { faviconHref } from '../shared/mark.ts';
 import { bundles, isBinary, type Bundles } from './bundle.ts';
-import { checkName, inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
-import {
-  addComment,
-  editComment,
-  ensurePlansDir,
-  listPlans,
-  readState,
-  removeComment,
-  reply,
-  requirePlan,
-  revisionHtml,
-  send,
-  setAnswers,
-  setStatus,
-  syncRevision,
-  takeOutbox,
-} from './store.ts';
-import { readSettings, saveSettings } from './settings.ts';
+import { inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
+import { api, decode, fail, json, type ApiServer } from './routes.ts';
+import { ensurePlansDir, listPlans, readState, requirePlan, syncRevision, takeOutbox } from './store.ts';
+import { readSettings } from './settings.ts';
 import { plannerCss } from './theme.ts';
-import { record, recordAll, TIMING_SIDES, type TimingSide } from './timings.ts';
+import { record } from './timings.ts';
 
 export const VERSION = 1;
 
@@ -102,104 +88,6 @@ function injectSdk(html: string, sdk: string): string {
   return at >= 0 ? `${html.slice(0, at)}${tag}${html.slice(at)}` : `${html}${tag}`;
 }
 
-/** A URL's path segment decoded; a malformed `%` is the caller's mistake (400), not the server's. */
-function decode(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    throw new PlannerError('a malformed URL');
-  }
-}
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-}
-
-const fail = (message: string, status = 400): Response => json({ error: message }, status);
-
-async function body<T>(request: Request): Promise<T> {
-  try {
-    return (await request.json()) as T;
-  } catch {
-    throw new PlannerError('the body is not JSON');
-  }
-}
-
-const isString = (value: unknown): value is string => typeof value === 'string';
-
-function commentText(value: unknown): string {
-  const text = isString(value) ? value.trim().slice(0, 8000) : '';
-  if (!text) throw new PlannerError('an empty comment');
-  return text;
-}
-
-function parseTarget(value: unknown): Target {
-  const target = value as Partial<Target> | null;
-  if (!target || !isString(target.label) || !(target.selector === null || isString(target.selector))) {
-    throw new PlannerError('a comment needs a target');
-  }
-  return {
-    selector: target.selector?.slice(0, 500) ?? null,
-    label: target.label.slice(0, 200),
-    quote: isString(target.quote) ? target.quote.slice(0, 500) : null,
-  };
-}
-
-function parseDecisions(value: unknown): Decision[] {
-  if (!Array.isArray(value)) throw new PlannerError('decisions must be a list');
-  return value.slice(0, 50).map((item: Partial<Decision>) => {
-    if (!isString(item.id) || !isString(item.title) || !['choice', 'multi', 'text'].includes(item.kind ?? '')) {
-      throw new PlannerError('a decision needs an id, a title and a kind');
-    }
-    const options = Array.isArray(item.options) ? item.options : [];
-    return {
-      id: item.id.slice(0, 100),
-      title: item.title.slice(0, 200),
-      kind: item.kind as Decision['kind'],
-      options: options
-        .filter((option) => isString(option?.value) && isString(option?.label))
-        .slice(0, 30)
-        .map((option) => ({
-          value: option.value.slice(0, 200),
-          label: option.label.slice(0, 200),
-          ...(isString(option.hint) && option.hint ? { hint: option.hint.slice(0, 300) } : {}),
-        })),
-    };
-  });
-}
-
-function parseAnswers(value: unknown, decisions: Decision[]): Answers {
-  const raw = (value ?? {}) as Record<string, unknown>;
-  const answers: Answers = {};
-  for (const decision of decisions) {
-    const answer = raw[decision.id];
-    if (isString(answer)) answers[decision.id] = answer.slice(0, 4000);
-    else if (Array.isArray(answer)) answers[decision.id] = answer.filter(isString).map((item) => item.slice(0, 200));
-  }
-  return answers;
-}
-
-const SEND_KINDS: SendKind[] = ['feedback', 'build', 'end'];
-
-/** The page's posted timings: its own and its plan's steps only, a batch at most, names and details short. */
-function parseTimings(value: unknown): { side: TimingSide; name: string; ms: number; detail?: string }[] {
-  if (!Array.isArray(value)) return [];
-  return value.slice(0, 100).flatMap((raw) => {
-    const item = (raw ?? {}) as Record<string, unknown>;
-    const side = TIMING_SIDES.find((known) => known === item.side && (known === 'page' || known === 'plan'));
-    if (!side || !isString(item.name) || typeof item.ms !== 'number' || !Number.isFinite(item.ms) || item.ms < 0)
-      return [];
-    return [
-      {
-        side,
-        name: item.name.slice(0, 60),
-        ms: item.ms,
-        ...(isString(item.detail) && { detail: item.detail.slice(0, 200) }),
-      },
-    ];
-  });
-}
-
 export type PlannerServer = { port: number; url: string; stop: () => void };
 
 export async function startServer(
@@ -270,12 +158,16 @@ export async function startServer(
 
   function view(name: string): PlanView {
     requirePlan(root, name);
-    return {
+    const replied = repliedAt.get(name);
+    repliedAt.delete(name);
+    const answer: PlanView = {
       name,
       file: relPath(root, planFile(root, name)),
       state: syncRevision(root, name),
       listening: listening(name),
     };
+    if (replied !== undefined) record(root, 'server', 'reply → page', performance.now() - replied, name);
+    return answer;
   }
 
   async function listen(name: string, request: Request): Promise<Response> {
@@ -357,104 +249,32 @@ export async function startServer(
     return json({ stamp: stamp(), build });
   }
 
-  async function api(request: Request, url: URL): Promise<Response> {
-    const method = request.method;
-    const parts = url.pathname.split('/').slice(2).map(decode);
-    const [first, rawName, action, id] = parts;
-
-    if (method === 'GET' && first === 'stamp') {
-      return heldStamp(url.searchParams.get('since'), url.searchParams.get('plan'), request);
-    }
-    if (method === 'GET' && first === 'plans' && parts.length === 1) {
-      return json(listPlans(root).map((plan) => ({ ...plan, listening: listening(plan.name) })));
-    }
-    if (method === 'POST' && first === 'settings') return json(saveSettings(await body<unknown>(request)));
-    if (method === 'POST' && first === 'timings') {
-      recordAll(root, parseTimings((await body<{ timings: unknown }>(request)).timings));
-      return json({ ok: true });
-    }
-    if (method === 'POST' && first === 'stop') {
-      const told = [...waiters.values()].reduce((count, set) => count + set.size, 0);
-      setTimeout(() => stop(), 50);
-      return json({ ok: true, told });
-    }
-    if (first !== 'plans' || !rawName) return fail('not found', 404);
-    const name = checkName(rawName);
-
-    if (method === 'GET' && !action) {
-      const replied = repliedAt.get(name);
-      repliedAt.delete(name);
-      const answer = json(view(name));
-      if (replied !== undefined) record(root, 'server', 'reply → page', performance.now() - replied, name);
-      return answer;
-    }
-
-    if (method === 'GET' && action === 'revisions' && id) {
-      const html = revisionHtml(root, name, Number(id));
-      return html === null
-        ? fail('no such revision', 404)
-        : new Response(html, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
-    }
-    if (method === 'GET' && action === 'listen') return listen(name, request);
-
-    if (method === 'POST' && action === 'answers') {
-      const input = await body<{ decisions: unknown; answers: unknown; defaults: unknown }>(request);
-      const decisions = parseDecisions(input.decisions);
-      setAnswers(
-        root,
-        name,
-        decisions,
-        parseAnswers(input.answers, decisions),
-        parseAnswers(input.defaults, decisions),
-      );
-      bump();
-      return json({ ok: true });
-    }
-    if (method === 'POST' && action === 'comments') {
-      const input = await body<{ target: unknown; text: unknown }>(request);
-      const comment = addComment(root, name, parseTarget(input.target), commentText(input.text));
-      bump();
-      return json(comment);
-    }
-    if (method === 'PATCH' && action === 'comments' && id) {
-      const input = await body<{ text: unknown }>(request);
-      const comment = editComment(root, name, id, commentText(input.text));
-      bump();
-      return json(comment);
-    }
-    if (method === 'DELETE' && action === 'comments' && id) {
-      removeComment(root, name, id);
-      bump();
-      return json({ ok: true });
-    }
-    if (method === 'POST' && action === 'send') {
-      const input = await body<{ kind: unknown; message: unknown }>(request);
-      const kind = SEND_KINDS.find((known) => known === input.kind);
-      if (!kind) throw new PlannerError('kind must be feedback, build or end');
-      const delivery = send(root, name, kind, isString(input.message) ? input.message.slice(0, 20000) : '');
+  // what the routes (routes.ts) need from the running server
+  const apiServer: ApiServer = {
+    root,
+    bump,
+    heldStamp,
+    listen,
+    listening,
+    view,
+    sent(name) {
       // timed only when an agent waits for it: otherwise it's the agent's absence that's measured
       if ((waiters.get(name)?.size ?? 0) > 0) sentAt.set(name, performance.now());
       bump();
       wake(name);
-      return json({ id: delivery.id });
-    }
-    if (method === 'POST' && action === 'reply') {
-      const input = await body<{ text: unknown }>(request);
-      const posted = reply(root, name, isString(input.text) ? input.text.slice(0, 20000) : '');
-      if (posted && viewing(name)) repliedAt.set(name, performance.now());
+    },
+    replied(name) {
+      const seen = viewing(name);
+      if (seen) repliedAt.set(name, performance.now());
       bump();
-      return json(posted ? { ok: true, viewing: viewing(name) } : { ended: true });
-    }
-    if (method === 'POST' && action === 'status') {
-      const input = await body<{ status: unknown }>(request);
-      if (input.status !== 'open' && input.status !== 'ended') throw new PlannerError('status must be open or ended');
-      syncRevision(root, name);
-      setStatus(root, name, input.status);
-      bump();
-      return json({ ok: true });
-    }
-    return fail('not found', 404);
-  }
+      return seen;
+    },
+    stop() {
+      const told = [...waiters.values()].reduce((count, set) => count + set.size, 0);
+      setTimeout(() => stop(), 50);
+      return told;
+    },
+  };
 
   function serveFile(rest: string, origin: string): Response {
     const dir = plansDir(root);
@@ -526,7 +346,7 @@ export async function startServer(
           // every change carries this header: a plan's frame (opaque origin) can't send it
           // without a CORS preflight, which is never answered
           if (request.method !== 'GET' && request.headers.get('x-planner') !== '1') return fail('forbidden', 403);
-          return await api(request, url);
+          return await api(apiServer, request, url);
         }
         if (url.pathname === '/health') {
           return json({ ok: true, root, version: VERSION, pid: process.pid, idleMs: Date.now() - lastRequest });
