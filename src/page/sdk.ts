@@ -316,13 +316,18 @@ function reveal(selector: string): void {
   if (element) flash(element);
 }
 
-/** Scrolls to an element and rings it for a moment. */
+/** Scrolls an element's top to just below the frame's top, and rings it for a moment. */
 export function flash(element: Element): void {
-  element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // not scrollIntoView's `start`: flush to the edge, it cuts off the ring (outline-offset 4px)
+  const top = element.getBoundingClientRect().top + window.scrollY - FLASH_GAP;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   element.classList.remove(`${PREFIX}-flash`);
   void (element as HTMLElement).offsetWidth;
   element.classList.add(`${PREFIX}-flash`);
 }
+
+/** The room left above a block flash() scrolls to */
+export const FLASH_GAP = 16;
 
 const STYLE = `
 .${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }

@@ -155,6 +155,24 @@ describe('changed since the previous revision', () => {
   });
 });
 
+describe('stepping to a block', () => {
+  test('flash() scrolls its top to just below the frame’s top, and rings it', () => {
+    load('<main><p id="x">x</p></main>');
+    const element = document.getElementById('x')!;
+    element.getBoundingClientRect = () => ({ top: 500 }) as DOMRect;
+    const calls: ScrollToOptions[] = [];
+    const scrollTo = window.scrollTo;
+    window.scrollTo = ((options: ScrollToOptions) => calls.push(options)) as typeof window.scrollTo;
+    try {
+      sdk.flash(element);
+    } finally {
+      window.scrollTo = scrollTo;
+    }
+    expect(calls).toEqual([{ top: window.scrollY + 500 - sdk.FLASH_GAP, behavior: 'smooth' }]);
+    expect(element.classList.contains('__lp-flash')).toBe(true);
+  });
+});
+
 describe('the reader’s theme', () => {
   const light = { name: 'github-light', bg: '#fff', fg: '#24292e', accent: '#6f42c1', chrome: null };
 
