@@ -136,7 +136,9 @@ export type ToSdk =
       readOnly: boolean;
       commenting: boolean;
       scrollY: number;
+      /** the previous revision's file, and the file as it is now: changes are read file to file */
       previous: string | null;
+      current: string | null;
       theme: ThemeSwatch;
     }
   /** the reader answered in the rail: the plan's inputs follow */

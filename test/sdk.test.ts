@@ -148,10 +148,23 @@ describe('changed since the previous revision', () => {
   });
 
   test('marks the changed blocks in document order, once each, for the stepper', () => {
-    load(before.replace('<p>one</p>', '<p>one, edited</p>').replace('three', 'three, edited'));
-    const marked = sdk.markChanged(before);
+    const current = before.replace('<p>one</p>', '<p>one, edited</p>').replace('three', 'three, edited');
+    load(current);
+    const marked = sdk.markChanged(before, current);
     expect(marked.map((element) => element.textContent)).toEqual(['one, edited', 'three, edited']);
     expect(document.querySelectorAll('.__lp-changed').length).toBe(2);
+  });
+
+  test('what a script mounts is never marked; a change in a mock marks the mock once', () => {
+    const file = `<main><section id="m"><h2>Mock</h2><div class="app-mock"><ul><li>a</li><li>b</li></ul></div></section></main>`;
+    const edited = file.replace('<li>a</li><li>b</li>', '<li>a2</li><li>b2</li>');
+    load(file);
+    // mounted by a plan's script: in neither file
+    document.querySelector('.app-mock')!.insertAdjacentHTML('beforeend', '<header><p>top bar</p><svg></svg></header>');
+    expect(sdk.markChanged(file, file)).toEqual([]);
+    load(edited);
+    const marked = sdk.markChanged(file, edited);
+    expect(marked).toEqual([document.querySelector('.app-mock')!]);
   });
 });
 

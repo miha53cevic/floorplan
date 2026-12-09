@@ -210,11 +210,19 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
       frameReady: frame()?.dataset.key ?? null,
     });
     timeFrameReady(frame()?.dataset.key ?? '', `${view.name} rev ${view.state.revision}`);
-    let previous: string | null = null;
-    if (view.state.revision > 1) {
-      const response = await fetch(`${planPath(view.name)}/revisions/${view.state.revision - 1}`);
-      previous = response.ok ? await response.text() : null;
-    }
+    // changes are read file to file (sdk.ts markChanged): the previous revision's, and the plan's
+    // file as it is now, which is what the frame shows
+    const text = async (url: string) => {
+      const response = await fetch(url);
+      return response.ok ? await response.text() : null;
+    };
+    const [previous, current] =
+      view.state.revision > 1
+        ? await Promise.all([
+            text(`${planPath(view.name)}/revisions/${view.state.revision - 1}`),
+            text(`/plan/${encodeURIComponent(view.name)}.html`),
+          ])
+        : [null, null];
     toSdk({
       type: 'init',
       // the reader's own: the plan shows its pre-picks as recommendations (sdk.ts markRecommended)
@@ -223,6 +231,7 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
       commenting: getState().commenting,
       scrollY: scrolled.get(view.name) ?? 0,
       previous,
+      current,
       theme: currentTheme(),
     });
     if (!readOnly) await saveAnswers();

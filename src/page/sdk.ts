@@ -197,11 +197,25 @@ export function readBlocks(root: Document): { blocks: Block[]; elements: Element
 /** The blocks marked as changed, in document order, for the top bar's stepper. */
 let changedElements: Element[] = [];
 
-export function markChanged(previous: string): Element[] {
+/**
+ * Marks what changed between two files of the plan (the previous revision's and the current one),
+ * on the live page by the blocks' keys: what a plan's script mounts isn't in either file, so it is
+ * never marked. A change inside a mock marks the mock's frame, once.
+ */
+export function markChanged(previous: string, current: string): Element[] {
   const start = performance.now();
-  const before = readBlocks(new DOMParser().parseFromString(previous, 'text/html')).blocks;
+  const parse = (html: string) => readBlocks(new DOMParser().parseFromString(html, 'text/html')).blocks;
+  const file = parse(current);
+  const changedKeys = new Set(changedBlocks(file, parse(previous)).map((at) => file[at]!.key));
   const now = readBlocks(document);
-  changedElements = changedBlocks(now.blocks, before).flatMap((at) => now.elements[at] ?? []);
+  const marked = new Set<Element>();
+  now.blocks.forEach((block, at) => {
+    if (!changedKeys.has(block.key)) return;
+    changedKeys.delete(block.key);
+    const element = now.elements[at]!;
+    marked.add(element.closest('.app-mock') ?? element);
+  });
+  changedElements = [...marked];
   for (const element of changedElements) element.classList.add(`${PREFIX}-changed`);
   post({ type: 'changes', count: changedElements.length });
   post({
@@ -331,7 +345,7 @@ export const FLASH_GAP = 16;
 
 const STYLE = `
 .${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }
-.${PREFIX}-changed { box-shadow: inset 3px 0 0 #e0b45c !important; padding-left: 12px; }
+.${PREFIX}-changed { box-shadow: -4px 0 0 0 #e0b45c !important; }
 .${PREFIX}-flash { animation: ${PREFIX}-flash 1.2s ease-out; }
 @keyframes ${PREFIX}-flash { 0%, 40% { outline: 3px solid #8fb3ff; outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
 .${PREFIX}-quote { position: absolute; z-index: 2147483647; height: 26px; padding: 0 10px; border-radius: 5px;
@@ -416,7 +430,7 @@ function start(): void {
       markRecommended(decisions);
       applyAnswers(decisions, message.answers);
       notePicked();
-      if (message.previous) markChanged(message.previous);
+      if (message.previous && message.current) markChanged(message.previous, message.current);
       if (message.scrollY) window.scrollTo(0, message.scrollY);
     } else if (message.type === 'commenting') {
       commenting = message.on;
