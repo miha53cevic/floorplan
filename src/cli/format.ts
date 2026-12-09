@@ -49,7 +49,20 @@ export function mergeDeliveries(deliveries: Delivery[]): Delivery {
   };
 }
 
-export function formatDelivery(delivery: Delivery, name: string, file: string): string {
+/** What follows a send when the user flipped Live mocks after the agent loaded the guide. */
+export function liveMocksNote(liveMocks: boolean, passages: string): string {
+  const state = liveMocks ? 'on' : 'off';
+  return [
+    `## Live mocks is now ${state}`,
+    `The user switched Live mocks ${state} in the planner. For mocks from here on, these replace the`,
+    "guide's mocks passages you were given:",
+    '',
+    passages.trim(),
+  ].join('\n');
+}
+
+/** `note`: a section of its own before "Next:" (liveMocksNote). */
+export function formatDelivery(delivery: Delivery, name: string, file: string, note?: string): string {
   const out: string[] = [HEADS[delivery.kind], `plan: ${file} (revision ${delivery.revision})`];
 
   if (delivery.decisions.length) {
@@ -79,6 +92,7 @@ export function formatDelivery(delivery: Delivery, name: string, file: string): 
   }
 
   if (delivery.message) out.push('', '## Message', delivery.message.trim());
+  if (note) out.push('', note);
 
   out.push('');
   if (delivery.kind === 'feedback') {

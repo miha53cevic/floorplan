@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { appendFileSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { formatDelivery, mergeDeliveries } from '../src/cli/format.ts';
+import { formatDelivery, liveMocksNote, mergeDeliveries } from '../src/cli/format.ts';
+import { mocksPassages } from '../src/cli/guideText.ts';
+import guide from '../src/cli/guide.md' with { type: 'text' };
 import { checkName, inside, planArg, PlannerError } from '../src/cli/paths.ts';
 import {
   addComment,
@@ -222,6 +224,21 @@ describe('what listen prints', () => {
     );
     expect(text).toContain('floorplan reply sample');
     expect(text).toContain('--listen');
+  });
+
+  test('a Live mocks note carries one version’s passages, before Next', () => {
+    const live = mocksPassages(guide, true);
+    expect(live).toContain('Live mocks are on');
+    expect(live).not.toContain('renderToStaticMarkup');
+    expect(live).not.toContain('<!--');
+    const fit = mocksPassages(guide, false);
+    expect(fit).toContain('renderToStaticMarkup');
+    expect(fit).not.toContain('Live mocks are on');
+    const root = tempRoot();
+    const text = formatDelivery(send(root, 'sample', 'feedback', 'hm'), 'sample', 'x', liveMocksNote(true, live));
+    expect(text).toContain('## Live mocks is now on');
+    expect(text.indexOf('## Live mocks is now on')).toBeGreaterThan(text.indexOf('## Message'));
+    expect(text.indexOf('## Live mocks is now on')).toBeLessThan(text.indexOf('Next:'));
   });
 
   test('a default is the plan’s recommendation, never an answer', () => {

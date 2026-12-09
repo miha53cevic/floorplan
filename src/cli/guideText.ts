@@ -8,3 +8,12 @@ export function guideText(guide: string, liveMocks: boolean): string {
   const keep = liveMocks ? 'live' : 'fit';
   return guide.replace(BLOCK, (_all, kind: string, body: string) => (kind === keep ? body : ''));
 }
+
+/** One version's mocks passages alone, in order: what `listen` hands an agent whose guide has the other. */
+export function mocksPassages(guide: string, liveMocks: boolean): string {
+  const keep = liveMocks ? 'live' : 'fit';
+  return [...guide.matchAll(BLOCK)]
+    .filter(([, kind]) => kind === keep)
+    .map(([, , body]) => body!.trim())
+    .join('\n\n');
+}

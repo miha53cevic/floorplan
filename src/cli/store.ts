@@ -29,6 +29,7 @@ export const emptyState = (): PlanState => ({
   conversation: [],
   taken: null,
   sentAnswers: {},
+  guideLiveMocks: null,
 });
 
 const stateFile = (root: string, name: string): string => join(stateDir(root, name), 'state.json');
@@ -231,6 +232,19 @@ export function takeOutbox(root: string, name: string): Delivery[] {
 }
 
 /**
+ * The Live mocks setting when it differs from the one the agent's guide was printed with, noted as
+ * told so it's said once; null when it hasn't changed, or no `open` recorded it.
+ */
+export function takeLiveMocks(root: string, name: string, liveMocks: boolean): boolean | null {
+  const known = readState(root, name).guideLiveMocks;
+  if (known === null || known === liveMocks) return null;
+  change(root, name, (state) => {
+    state.guideLiveMocks = liveMocks;
+  });
+  return liveMocks;
+}
+
+/**
  * The agent's reply, shown in the planner. An ended plan takes none: the user has left it, so the
  * agent tells them in its own chat instead. Null then, and nothing is written.
  */
@@ -248,9 +262,11 @@ export function reply(root: string, name: string, text: string): PlanState | nul
   return state;
 }
 
-export function setStatus(root: string, name: string, status: PlanState['status']): PlanState {
+/** `liveMocks`: the setting as `open` found it, so a listen can tell the agent when it has changed since. */
+export function setStatus(root: string, name: string, status: PlanState['status'], liveMocks?: boolean): PlanState {
   return change(root, name, (state) => {
     state.status = status;
+    if (liveMocks !== undefined) state.guideLiveMocks = liveMocks;
     if (status === 'ended') state.taken = null;
     // reopened: an end nobody collected mustn't stop the next listen
     if (status === 'open') state.outbox = state.outbox.filter((delivery) => delivery.kind !== 'end');

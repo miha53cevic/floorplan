@@ -83,6 +83,8 @@ export type PlanState = {
   conversation: ConversationEntry[];
   /** when `listen` last handed a send (not an end) to an agent; a reply clears it. Meanwhile the agent is working. */
   taken: string | null;
+  /** the Live mocks setting when `open` last ran: the guide the agent loaded; null before that */
+  guideLiveMocks: boolean | null;
 };
 
 export type PlanSummary = {

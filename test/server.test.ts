@@ -201,6 +201,26 @@ describe('the API', () => {
     expect(view.state.queue[0]!.text).toBe('b');
   });
 
+  test('Live mocks flipped after open reaches the next send once, never an end', async () => {
+    const { url } = await serve();
+    const take = async () => (await (await fetch(`${plan(url)}/listen`)).json()) as { liveMocks?: boolean };
+    await change(`${plan(url)}/status`, 'POST', { status: 'open' });
+    await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: 'a' });
+    expect((await take()).liveMocks).toBeUndefined();
+    await change(`${url}/api/settings`, 'POST', { liveMocks: true });
+    try {
+      await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: 'b' });
+      expect((await take()).liveMocks).toBe(true);
+      await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: 'c' });
+      expect((await take()).liveMocks).toBeUndefined();
+      await change(`${url}/api/settings`, 'POST', { liveMocks: false });
+      await change(`${plan(url)}/send`, 'POST', { kind: 'end', message: '' });
+      expect((await take()).liveMocks).toBeUndefined();
+    } finally {
+      await change(`${url}/api/settings`, 'POST', { liveMocks: false });
+    }
+  });
+
   test('a send nobody listened for waits on disk for the next listen', async () => {
     const { url } = await serve();
     await change(`${plan(url)}/send`, 'POST', { kind: 'end', message: '' });

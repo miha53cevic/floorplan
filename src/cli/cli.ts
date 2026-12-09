@@ -19,9 +19,9 @@ import {
 } from './discovery.ts';
 import { isBinary } from './bundle.ts';
 import { clearedText, clearKinds, clearListing, clearPick, describeKinds } from './clear.ts';
-import { formatDelivery, mergeDeliveries, REPLY_ENDED, replyUnseen } from './format.ts';
+import { formatDelivery, liveMocksNote, mergeDeliveries, REPLY_ENDED, replyUnseen } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
-import { guideText } from './guideText.ts';
+import { guideText, mocksPassages } from './guideText.ts';
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
 import { timingsReport } from './timings.ts';
@@ -237,13 +237,17 @@ async function listen(root: string, name: string): Promise<void> {
       continue;
     }
     if (response.status === 204) continue;
-    const answer = (await response.json()) as { deliveries?: Delivery[]; stopped?: boolean };
+    const answer = (await response.json()) as { deliveries?: Delivery[]; stopped?: boolean; liveMocks?: boolean };
     if (answer.stopped) {
       console.log(STOPPED);
       return;
     }
     const deliveries = answer.deliveries ?? [];
-    console.log(formatDelivery(mergeDeliveries(deliveries), name, file));
+    const note =
+      answer.liveMocks === undefined
+        ? undefined
+        : liveMocksNote(answer.liveMocks, mocksPassages(guide, answer.liveMocks));
+    console.log(formatDelivery(mergeDeliveries(deliveries), name, file, note));
     return;
   }
 }

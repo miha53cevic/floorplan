@@ -135,7 +135,7 @@ function MoreMenu() {
       <MenuSwitch
         id='live-mocks'
         checked={liveMocks}
-        tip="Plans the agent writes next mount the project's real components in their mocks (from the next /floorplan)"
+        tip="Plans the agent writes next mount the project's real components in their mocks"
         onChange={setLiveMocks}
       >
         Live mocks

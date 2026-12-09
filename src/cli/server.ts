@@ -9,7 +9,7 @@ import { faviconHref } from '../shared/mark.ts';
 import { bundles, isBinary, type Bundles } from './bundle.ts';
 import { inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
 import { api, decode, fail, json, type ApiServer } from './routes.ts';
-import { ensurePlansDir, listPlans, readState, requirePlan, syncRevision, takeOutbox } from './store.ts';
+import { ensurePlansDir, listPlans, readState, requirePlan, syncRevision, takeLiveMocks, takeOutbox } from './store.ts';
 import { readSettings } from './settings.ts';
 import { plannerCss } from './theme.ts';
 import { record } from './timings.ts';
@@ -196,7 +196,10 @@ export async function startServer(
       const sent = sentAt.get(name);
       if (handedOver && sent !== undefined) record(root, 'server', 'send → listen', performance.now() - sent, name);
       sentAt.delete(name);
-      return handedOver ? json({ deliveries }) : new Response(null, { status: 204 });
+      if (!handedOver) return new Response(null, { status: 204 });
+      // only a send: an end needs no more of the guide
+      const liveMocks = deliveries.at(-1)!.kind === 'end' ? null : takeLiveMocks(root, name, readSettings().liveMocks);
+      return json(liveMocks === null ? { deliveries } : { deliveries, liveMocks });
     } finally {
       set.delete(resolveWait);
       // a listen that timed out is asked again at once; one that handed a send over has ended: its agent is working

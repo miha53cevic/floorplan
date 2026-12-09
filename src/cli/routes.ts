@@ -16,7 +16,7 @@ import {
   setStatus,
   syncRevision,
 } from './store.ts';
-import { saveSettings } from './settings.ts';
+import { readSettings, saveSettings } from './settings.ts';
 import { recordAll, TIMING_SIDES, type TimingSide } from './timings.ts';
 
 export function json(body: unknown, status = 200): Response {
@@ -284,7 +284,8 @@ const ROUTES: Route[] = [
       const input = await body<{ status: unknown }>(request);
       if (input.status !== 'open' && input.status !== 'ended') throw new PlannerError('status must be open or ended');
       syncRevision(server.root, name);
-      setStatus(server.root, name, input.status);
+      // an open is the agent's: it has just loaded the guide with the setting as it is now
+      setStatus(server.root, name, input.status, input.status === 'open' ? readSettings().liveMocks : undefined);
       server.bump();
       return json({ ok: true });
     },
