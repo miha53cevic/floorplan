@@ -5,6 +5,8 @@ import { useId, useRef, type ReactNode, type Ref } from 'react';
 import { cn } from './cn.ts';
 import { IconButton } from './IconButton.tsx';
 import { Kbd } from './Kbd.tsx';
+import { SwitchTrack } from './Switch.tsx';
+import { tipAttrs } from './Tip.tsx';
 import { cssPx } from './zoom.ts';
 
 // it grows from its button's corner, and goes quicker than it came
@@ -136,6 +138,36 @@ export function MenuItem({ id, icon, shortcut, danger, disabled, onSelect, child
       {icon}
       <span className='min-w-0 flex-1'>{children}</span>
       {shortcut && <Kbd combo={shortcut} />}
+    </button>
+  );
+}
+
+interface MenuSwitchProps {
+  id?: string;
+  shortcut?: string;
+  tip?: string;
+  /** Can't be changed now: another setting decides it */
+  disabled?: boolean;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}
+
+/** A setting turned on or off: the menu stays open, so several can change in a row. */
+export function MenuSwitch({ id, shortcut, tip, disabled, checked, onChange, children }: MenuSwitchProps) {
+  return (
+    <button
+      id={id}
+      role='menuitemcheckbox'
+      aria-checked={checked}
+      className={ITEM}
+      {...tipAttrs(tip)}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <span className='min-w-0 flex-1'>{children}</span>
+      {shortcut && <Kbd combo={shortcut} />}
+      <SwitchTrack checked={checked} />
     </button>
   );
 }

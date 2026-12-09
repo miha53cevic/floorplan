@@ -446,6 +446,11 @@ export function stepZoom(by: -1 | 0 | 1): void {
   if (uiZoom !== getState().settings.uiZoom) void saveSettings({ uiZoom });
 }
 
+/** Plans' mocks mount real components first, or fit the decision (the default): read by `floorplan guide`. */
+export function setLiveMocks(liveMocks: boolean): void {
+  void saveSettings({ liveMocks });
+}
+
 // ---- the keys' actions (keys.ts) ----
 
 /** Chat ↔ Decisions; a hidden rail opens on the other one. */

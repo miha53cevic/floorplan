@@ -21,11 +21,12 @@ import { isBinary } from './bundle.ts';
 import { clearedText, clearKinds, clearListing, clearPick, describeKinds } from './clear.ts';
 import { formatDelivery, mergeDeliveries, REPLY_ENDED, replyUnseen } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
+import { guideText } from './guideText.ts';
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { startServer } from './server.ts';
 import { timingsReport } from './timings.ts';
 import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
-import { plannerHome } from './settings.ts';
+import { plannerHome, readSettings } from './settings.ts';
 import { confirmUninstall, installBinDirs, removeTargets, uninstallListing, uninstallTargets } from './uninstall.ts';
 import pkg from '../../package.json' with { type: 'json' };
 import skill from '../../skills/floorplan/SKILL.md' with { type: 'text' };
@@ -265,7 +266,7 @@ async function main(argv: string[]): Promise<void> {
   if (command === 'setup') return setup();
   if (command === 'uninstall') return uninstall(flags.has('--yes'));
   if (command === 'guide') {
-    console.log(guide);
+    console.log(guideText(guide, readSettings().liveMocks));
     return;
   }
   if (command === 'serve') {

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot } from './helpers.ts';
 
@@ -12,6 +12,32 @@ afterAll(() => {
 });
 
 describe('the command', () => {
+  test('guide prints the mocks paragraph the Live mocks setting picks', () => {
+    const home = join(root, '.guide-home');
+    const run = () =>
+      Bun.spawnSync(['bun', CLI, 'guide'], { cwd: root, env: { ...env, FLOORPLAN_HOME: home } }).stdout.toString();
+    const fit = run();
+    expect(fit).toContain('Pick the lightest level');
+    expect(fit).not.toContain('Mount the project');
+    expect(fit).not.toContain('<!-- mocks');
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, 'settings.json'), JSON.stringify({ liveMocks: true }));
+    const live = run();
+    expect(live).toContain('Mount the project');
+    expect(live).not.toContain('Pick the lightest level');
+    expect(live).not.toContain('<!-- mocks');
+    expect(live).toContain('## Decisions');
+    // live mode leads the mocks section and swaps step 1; fit keeps the static render
+    expect(live).toContain('Live mocks are on');
+    expect(live.indexOf('Live mocks are on')).toBeLessThan(live.indexOf('A mock must look like the project'));
+    expect(live).toContain('bundle the real ones with fake data');
+    expect(live).not.toContain('renderToStaticMarkup');
+    expect(fit).toContain('renderToStaticMarkup');
+    expect(fit).not.toContain('Live mocks are on');
+    // both keep the shared rules
+    for (const text of [fit, live]) expect(text).toContain('Try first, pick after');
+  });
+
   test('open --listen shows the plan, then prints the next send', async () => {
     const child = Bun.spawn(['bun', CLI, 'open', 'sample', '--no-open', '--listen'], {
       cwd: root,

@@ -48,10 +48,13 @@ If `listen` is killed, run it again: nothing sent is lost.
   in your own `<style>`; no raw colors, so both themes work.
 
 - Structure: the goal and what's true today, then the proposal (what changes, where), then
-  risks. Put each decision where it's about: beside the part of the proposal it changes, or as the
+  risks. Make it complete enough that another developer could build it from the plan alone: the
+  files that change, what fails and what the user sees then, existing data that must migrate, and
+  what stays compatible. Put each decision where it's about: beside the part of the proposal it changes, or as the
   visuals themselves (below), not saved up for the end. Verify every claim about the code before writing it. Show, don't tell:
   inline SVG diagrams for flows and architecture, tables for comparisons, a mock in the
   product's own look for UI (below). Short sections with headings; no walls of prose.
+- Give an SVG chart a `viewBox` about the width it's shown at, so its text reads at the page's size.
 - Give sections an `id` or a heading: comments and the changed-since marks find blocks by them.
 - No layout that scrolls sideways: `minmax(0, 1fr)` columns, `min-width: 0`, wrap long code.
 - Scripts and styles may be inline or from cdn.jsdelivr.net, cdnjs.cloudflare.com or unpkg.com;
@@ -61,19 +64,67 @@ If `listen` is killed, run it again: nothing sent is lost.
 
 ## Mocks of the project's UI
 
+<!-- mocks:live -->
+Live mocks are on: every mock of the project's UI mounts its real components, so the user tries
+the real thing (step 1 and "Interactive mocks" below). Static markup is only the fallback for UI
+that can't run in a browser.
+
+<!-- /mocks:live -->
 A mock must look like the project, not like the planner. Put it in `<div class="app-mock">`:
 `planner.css` styles nothing inside it. Then give it the project's real look, best first:
 
 0. What the user asked for: a look, a reference or a design they named comes first.
+<!-- mocks:fit -->
 1. The project has components (React, Vue, …): render the real ones to static HTML (React's
    `renderToStaticMarkup`) with the project's built CSS, from a script you keep outside
    `.floorplan/`. Paste the HTML into the plan.
+<!-- /mocks:fit -->
+<!-- mocks:live -->
+1. The project has components (React, Vue, …): bundle the real ones with fake data into
+   `.floorplan/<name>.assets/mock.js` (the project's own bundler, from a script you keep outside
+   `.floorplan/`), link the project's built CSS, and mount them in the plan.
+<!-- /mocks:live -->
 2. Otherwise: copy the project's stylesheet or its design tokens to `.floorplan/<name>.assets/`,
    link it, and write the mock with the project's own class names.
 3. A project with no UI of its own yet: `planner.css`'s look, outside `.app-mock`.
 
 Scope the copied CSS to the mock: rewrite its `:root` and `body` selectors to `.app-mock`, so its
-tokens and base styles don't reach the rest of the plan. Never hand-draw a UI with plain boxes.
+tokens and base styles don't reach the rest of the plan. Build that CSS the way the app's own
+build does, from the same entry files imported the same way: merging the project's stylesheets
+into one Tailwind entry changes them (Tailwind v4 lowers `color-mix()` to its first color). Check a
+token or two against the app. Never hand-draw a UI with plain boxes.
+A mock's frame fits its content: no fixed heights that leave empty space or cut it off.
+
+### Interactive mocks
+
+<!-- mocks:fit -->
+Make a mock interactive where trying it beats reading about it. Pick the lightest level that lets
+the user try what's being decided:
+
+1. States: render the real components once per state (busy, failed, empty, each theme), and a
+   small script with a switch shows one at a time. A question about how something looks needs no
+   more.
+2. Behaviour: the real rendered markup and CSS, plus a script for the behaviour the decision is
+   about: tick, filter, type, open a menu.
+3. Live: when the behaviour itself is the question, bundle the project's real components with fake
+   data into `.floorplan/<name>.assets/mock.js` (the project's own bundler, from a script outside
+   `.floorplan/`) and mount them in the plan.
+<!-- /mocks:fit -->
+<!-- mocks:live -->
+Mount the project's real components, so the user tries the real thing: bundle them with fake data
+into `.floorplan/<name>.assets/mock.js` (the project's own bundler, from a script outside
+`.floorplan/`) and mount them in the plan, one per state or option. Step down only when they can't
+run in a browser (no web UI, native code): then the real rendered markup with a script for the
+behaviour being decided, or a switch between rendered states.
+<!-- /mocks:live -->
+
+Plans may load scripts from their `.assets/` folder. When a decision changes the mock, have your
+script redraw it from the picked option, and from the recommended one while nothing is checked.
+
+Try first, pick after: a visual option is a `<label>`, so any click on its mock picks it. Mocks
+inside options stay static. To let the user try the options, put one interactive preview above the
+question with a switch between them (switching picks nothing); the options below are the static
+ones the user picks from.
 
 ## Decisions
 
@@ -93,6 +144,8 @@ them, and no Send or Build button: the planner has both.
 ```
 
 - Radios: one answer. Checkboxes: several. A `<textarea>` alone: free text.
+- Show what each option costs as plainly as what it gains, in the option itself: a slower path,
+  a new field, tests that change. A recommended option that looks free isn't a fair choice.
 - Mark the option you recommend with `checked` and `<span class="recommended">`. A pre-checked option is
   only your recommendation: the planner unchecks it and outlines it, and the decision counts as
   answered once the user picks. A script of yours that shows the picked option should show the
@@ -111,6 +164,11 @@ When the options are things to look at (logos, layouts, mocks), the visual is th
 each inside its `<label>` as a `<figure>`, so the user clicks the one they want. `planner.css`
 lays such a label out as a card with a ring when picked; the option's name is the label's text
 outside the figure.
+
+Size the layout by the mock's width in the app: side by side (`.grid`) when it's about 360px or
+less (a sidebar, a row, a control, a logo); one option per row when it's wider (a screen, a bar
+across the window), at the width it has in the app. A mock must never clip the part the option is
+about.
 
 ```html
 <fieldset data-decision="logo">

@@ -223,6 +223,7 @@ describe('the API', () => {
       railWidth: 280,
       uiZoom: 100,
       timings: true,
+      liveMocks: false,
     });
     expect((await fetch(`${url}/api/settings`, { method: 'POST', body: '{}' })).status).toBe(403);
     await change(`${url}/api/settings`, 'POST', { theme: 'github-light' });

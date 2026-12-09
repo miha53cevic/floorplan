@@ -393,6 +393,19 @@ describe('UI size', () => {
   });
 });
 
+describe('Live mocks', () => {
+  test('the ⋯ menu toggles it in place, and it is saved', async () => {
+    const item = must('#live-mocks');
+    expect(item.getAttribute('aria-checked')).toBe('false');
+    expect(item.querySelector('[data-part="switch-track"]')).not.toBeNull();
+    await click('#live-mocks');
+    await until(() => settings().liveMocks === true, 'the toggle saved');
+    expect(must('#live-mocks').getAttribute('aria-checked')).toBe('true');
+    await click('#live-mocks');
+    await until(() => settings().liveMocks === false, 'off again');
+  });
+});
+
 describe('the plan menu', () => {
   test('lists the other plans, finished ones under Done, and opens one', async () => {
     writeFileSync(join(planner.root, '.floorplan/other.html'), '<html><body><main>other</main></body></html>');

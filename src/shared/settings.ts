@@ -10,6 +10,8 @@ export type Settings = {
   uiZoom: number;
   /** Steps' times go to ~/.floorplan/timings.jsonl (cli/timings.ts); on unless turned off here */
   timings: boolean;
+  /** Plans' mocks mount the project's real components first (`floorplan guide` prints that paragraph) */
+  liveMocks: boolean;
 };
 
 // lens's Ask rail's limits
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   railWidth: 340,
   uiZoom: 100,
   timings: true,
+  liveMocks: false,
 };
 
 /** The zoom a step away, staying within the steps; the default for a zoom that isn't one. */
@@ -50,5 +53,6 @@ export function parseSettings(input: unknown): Partial<Settings> {
   if (railWidth !== undefined) out.railWidth = railWidth;
   if (typeof raw.uiZoom === 'number' && UI_ZOOMS.includes(raw.uiZoom)) out.uiZoom = raw.uiZoom;
   if (typeof raw.timings === 'boolean') out.timings = raw.timings;
+  if (typeof raw.liveMocks === 'boolean') out.liveMocks = raw.liveMocks;
   return out;
 }

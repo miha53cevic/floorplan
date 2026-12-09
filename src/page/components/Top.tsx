@@ -17,7 +17,7 @@ import {
 import { Brand } from '../../ui/Brand.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
-import { Menu, MenuItem, MenuSection, MenuSeparator } from '../../ui/Menu.tsx';
+import { Menu, MenuItem, MenuSection, MenuSeparator, MenuSwitch } from '../../ui/Menu.tsx';
 import { ThemeMenu, type ThemeOption } from '../../ui/ThemeMenu.tsx';
 import { TopBar, TopBarDivider } from '../../ui/TopBar.tsx';
 import { isClosed } from '../../shared/status.ts';
@@ -31,6 +31,7 @@ import {
   openPlan,
   pickTheme,
   setCommenting,
+  setLiveMocks,
   showKeys,
   stepChange,
   stepZoom,
@@ -118,6 +119,7 @@ function ZoomRow() {
 }
 
 function MoreMenu() {
+  const liveMocks = usePlanner((state) => state.settings.liveMocks);
   const ended = usePlanner((state) => state.view?.state.status === 'ended');
   const hasPlan = usePlanner((state) => state.view !== null);
   return (
@@ -130,6 +132,14 @@ function MoreMenu() {
       </MenuItem>
       <MenuSeparator />
       <ZoomRow />
+      <MenuSwitch
+        id='live-mocks'
+        checked={liveMocks}
+        tip="Plans the agent writes next mount the project's real components in their mocks (from the next /floorplan)"
+        onChange={setLiveMocks}
+      >
+        Live mocks
+      </MenuSwitch>
       <MenuSeparator />
       <MenuItem id='clear-data' danger icon={<Trash2 size={14} />} onSelect={() => void openClear()}>
         Clear saved data…
