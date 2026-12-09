@@ -345,7 +345,8 @@ export const FLASH_GAP = 16;
 
 const STYLE = `
 .${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }
-.${PREFIX}-changed { box-shadow: -4px 0 0 0 #e0b45c !important; }
+.${PREFIX}-changed:not(.app-mock) { box-shadow: inset 3px 0 0 #e0b45c !important; padding-left: 12px; }
+.app-mock.${PREFIX}-changed { box-shadow: -4px 0 0 0 #e0b45c !important; }
 .${PREFIX}-flash { animation: ${PREFIX}-flash 1.2s ease-out; }
 @keyframes ${PREFIX}-flash { 0%, 40% { outline: 3px solid #8fb3ff; outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
 .${PREFIX}-quote { position: absolute; z-index: 2147483647; height: 26px; padding: 0 10px; border-radius: 5px;
