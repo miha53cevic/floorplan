@@ -24,7 +24,7 @@ const STORAGE: Decision = {
   title: 'Where do plans live?',
   kind: 'choice',
   options: [
-    { value: 'lens', label: '.lens/plans/' },
+    { value: 'local', label: '.floorplan/' },
     { value: 'docs', label: 'docs/plans/' },
   ],
 };
@@ -76,15 +76,15 @@ describe('the shell, as lens lays it out', () => {
 
 describe('defaults are not answers', () => {
   test('a pre-picked option shows as the recommendation, not an answer, and sends nothing', async () => {
-    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'local', order: 'all' } });
     await click('#rail-tab-decisions');
     await until(() => $$('[data-part=decision]').length === 2, 'the decisions');
     const [storage] = $$('[data-part=decision]');
     expect(storage!.dataset.answered).toBe('false');
-    expect(storage!.querySelector('[data-value=lens]')!.textContent).toContain('recommended');
+    expect(storage!.querySelector('[data-value=local]')!.textContent).toContain('recommended');
     expect(text('#rail-tab-decisions')).toContain('2');
     expect((must('[data-part=send]') as HTMLButtonElement).disabled).toBe(true);
-    await until(() => state(planner).defaults.storage === 'lens', 'the defaults saved');
+    await until(() => state(planner).defaults.storage === 'local', 'the defaults saved');
     expect(state(planner).answers).toEqual({});
   });
 
@@ -107,7 +107,7 @@ describe('defaults are not answers', () => {
 describe('taking a choice back', () => {
   test('a picked option clicked again in the rail clears it; Use recommended and Clear', async () => {
     const order = () => must('[data-decision-id=order]');
-    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'local', order: 'all' } });
     await until(() => order().dataset.answered === 'true', 'the saved answer');
     await click(must('[data-decision-id=order] [data-value=all] input'));
     await until(() => order().dataset.answered === 'false', 'the answer cleared');
@@ -252,7 +252,7 @@ describe('the agent’s replies', () => {
     expect(lastReply()!.previousElementSibling!.getAttribute('data-part')).toBe('revision-divider');
 
     // the new revision's frame is ready (as the first test's), then marks what changed
-    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'lens', order: 'all' } });
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'local', order: 'all' } });
     await fromSdk({ type: 'changes', count: 2 });
     await until(() => $('[data-part=see-changes]'), 'see changes');
     expect(text('[data-part=see-changes]')).toBe('see 2 changes');

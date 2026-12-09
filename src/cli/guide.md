@@ -40,7 +40,7 @@ If `listen` is killed, run it again: nothing sent is lost.
   </html>
   ```
 
-  `planner.css` is lens's design system (in the planner it wears the user's theme) with
+  `planner.css` is the planner's design system (in the planner it wears the user's theme) with
   plain element styles: `main`, `section`, headings, `table`, `pre`, `code`, and the classes
   `.card`, `.grid` (responsive columns), `.eyebrow`, `.muted`, `.tag`, `.note` (`.good`,
   `.risk`, `.bad`). Use its variables (`--bg`, `--surface`, `--surface-2`, `--text`, `--muted`,
@@ -135,9 +135,9 @@ them, and no Send or Build button: the planner has both.
 ```html
 <fieldset data-decision="storage">
   <legend>Where do plans live?</legend>
-  <label><input type="radio" name="storage" value="lens" checked>
+  <label><input type="radio" name="storage" value="local" checked>
     <span>.floorplan/ <span class="recommended">recommended</span>
-    <small>Next to lens's data, already ignored by git.</small></span></label>
+    <small>Ignored by git, nothing to commit.</small></span></label>
   <label><input type="radio" name="storage" value="docs">
     <span>docs/plans/ <small>Committed with the code.</small></span></label>
 </fieldset>

@@ -26,7 +26,7 @@ let hiddenAt = 0;
 export function installTooltips() {
   if (tip) return;
   tip = document.createElement('div');
-  tip.id = 'lens-tooltip';
+  tip.id = 'floorplan-tooltip';
   tip.setAttribute('popover', 'manual');
   tip.setAttribute('role', 'tooltip');
   tip.dataset.part = 'tooltip';

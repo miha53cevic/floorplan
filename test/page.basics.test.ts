@@ -22,7 +22,7 @@ const STORAGE: Decision = {
   title: 'Where do plans live?',
   kind: 'choice',
   options: [
-    { value: 'lens', label: '.lens/plans/' },
+    { value: 'local', label: '.floorplan/' },
     { value: 'docs', label: 'docs/plans/' },
   ],
 };
@@ -55,7 +55,7 @@ describe('the planner page', () => {
   });
 
   test('lists the plan’s decisions once its SDK is ready', async () => {
-    await fromSdk({ type: 'ready', decisions: [STORAGE], answers: { storage: 'lens' } });
+    await fromSdk({ type: 'ready', decisions: [STORAGE], answers: { storage: 'local' } });
     await click('#rail-tab-decisions');
     await until(() => $$('[data-part=decision]').length === 1, 'the decision');
     expect(text('[data-part=decision]')).toContain('Where do plans live?');

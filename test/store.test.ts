@@ -29,7 +29,7 @@ const STORAGE: Decision = {
   title: 'Where do plans live?',
   kind: 'choice',
   options: [
-    { value: 'lens', label: '.lens/plans/' },
+    { value: 'local', label: '.floorplan/' },
     { value: 'docs', label: 'docs/plans/' },
   ],
 };
@@ -140,11 +140,11 @@ describe('sending', () => {
     setAnswers(root, 'sample', [STORAGE], { storage: 'docs' }, {});
     send(root, 'sample', 'feedback', '');
     expect(() => send(root, 'sample', 'feedback', '')).toThrow(/nothing new/);
-    setAnswers(root, 'sample', [STORAGE], { storage: 'lens' }, {});
+    setAnswers(root, 'sample', [STORAGE], { storage: 'local' }, {});
     const delivery = send(root, 'sample', 'feedback', '');
-    expect(delivery.answers).toEqual({ storage: 'lens' });
+    expect(delivery.answers).toEqual({ storage: 'local' });
     expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({
-      decided: [{ id: 'storage', answer: '.lens/plans/' }],
+      decided: [{ id: 'storage', answer: '.floorplan/' }],
     });
   });
 
@@ -159,7 +159,7 @@ describe('sending', () => {
         { id: 'note', answer: 'Line one\nLine two', free: true },
       ],
     });
-    setAnswers(root, 'sample', [STORAGE, NOTE], { storage: 'lens', note: 'Line one\nLine two' }, {});
+    setAnswers(root, 'sample', [STORAGE, NOTE], { storage: 'local', note: 'Line one\nLine two' }, {});
     send(root, 'sample', 'feedback', '');
     expect(readState(root, 'sample').conversation.at(-1)!).toMatchObject({ decided: [{ id: 'storage' }] });
   });
@@ -243,25 +243,25 @@ describe('what listen prints', () => {
 
   test('a default is the plan’s recommendation, never an answer', () => {
     const root = tempRoot();
-    setAnswers(root, 'sample', [STORAGE], {}, { storage: 'lens' });
+    setAnswers(root, 'sample', [STORAGE], {}, { storage: 'local' });
     // nothing the reader picked: a feedback with nothing else is empty
     expect(() => send(root, 'sample', 'feedback', '')).toThrow(PlannerError);
     const feedback = formatDelivery(send(root, 'sample', 'feedback', 'hm'), 'sample', 'x');
-    expect(feedback).toContain('- Where do plans live? (storage): not answered (the plan recommends: .lens/plans/)');
+    expect(feedback).toContain('- Where do plans live? (storage): not answered (the plan recommends: .floorplan/)');
     expect(readState(root, 'sample').conversation.at(-1)).toMatchObject({ message: 'hm', decided: [] });
     const build = formatDelivery(send(root, 'sample', 'build', ''), 'sample', 'x');
-    expect(build).toContain("not answered; build the plan's recommendation: .lens/plans/");
+    expect(build).toContain("not answered; build the plan's recommendation: .floorplan/");
   });
 
   test('a required decision holds only a build, until the reader answers it', () => {
     const root = tempRoot();
     const required: Decision = { ...STORAGE, required: true };
-    setAnswers(root, 'sample', [required], {}, { storage: 'lens' });
+    setAnswers(root, 'sample', [required], {}, { storage: 'local' });
     expect(() => send(root, 'sample', 'build', '')).toThrow('answer first: Where do plans live? (required)');
     // talking it through still goes, and says which one holds the build
     const feedback = formatDelivery(send(root, 'sample', 'feedback', 'why?'), 'sample', 'x');
     expect(feedback).toContain('- Where do plans live? (storage, required): not answered');
-    setAnswers(root, 'sample', [required], { storage: 'docs' }, { storage: 'lens' });
+    setAnswers(root, 'sample', [required], { storage: 'docs' }, { storage: 'local' });
     expect(send(root, 'sample', 'build', '').kind).toBe('build');
   });
 

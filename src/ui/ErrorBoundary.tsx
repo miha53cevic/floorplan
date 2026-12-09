@@ -18,7 +18,7 @@ export function CrashPanel({ error, what }: CrashPanelProps) {
       role='alert'
     >
       <TriangleAlert size={20} className='text-danger' />
-      <h1 className='m-0 text-lg font-semibold'>lens couldn't draw {what}</h1>
+      <h1 className='m-0 text-lg font-semibold'>floorplan couldn't draw {what}</h1>
       <p className='m-0 text-sm text-muted'>
         Reloading starts the page over. If it happens again, copy the error into a bug report.
       </p>

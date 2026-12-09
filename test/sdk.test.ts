@@ -39,7 +39,7 @@ describe('decisions', () => {
         title: 'Where do plans live?',
         kind: 'choice',
         options: [
-          { value: 'lens', label: '.lens/plans/', hint: 'Ignored by git.' },
+          { value: 'local', label: '.floorplan/', hint: 'Ignored by git.' },
           { value: 'docs', label: 'docs/plans/' },
         ],
       },
@@ -54,7 +54,7 @@ describe('decisions', () => {
       },
       { id: 'notes', title: 'Notes', kind: 'text', options: [] },
     ]);
-    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'lens', extras: ['a'] });
+    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'local', extras: ['a'] });
 
     sdk.applyAnswers(decisions, { storage: 'docs', extras: ['a', 'b'], notes: 'Keep it small.' });
     expect(sdk.readAnswers(decisions)).toEqual({ storage: 'docs', extras: ['a', 'b'], notes: 'Keep it small.' });
@@ -89,13 +89,13 @@ describe('recommendations', () => {
        <fieldset data-decision="notes"><legend>Notes</legend><textarea>Draft</textarea></fieldset>`,
     );
     const decisions = sdk.readDecisions();
-    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'lens', extras: ['a', 'b'], notes: 'Draft' });
+    expect(sdk.readAnswers(decisions)).toEqual({ storage: 'local', extras: ['a', 'b'], notes: 'Draft' });
     sdk.markRecommended(decisions);
     expect(sdk.readAnswers(decisions)).toEqual({ extras: [], notes: 'Draft' });
     const marked = [...document.querySelectorAll('[data-lp-recommended] input')].map(
       (input) => (input as HTMLInputElement).value,
     );
-    expect(marked).toEqual(['lens', 'a', 'b']);
+    expect(marked).toEqual(['local', 'a', 'b']);
   });
 
   test('an answer cleared in the rail empties the plan’s inputs only when asked to', () => {

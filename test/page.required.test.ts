@@ -20,7 +20,7 @@ const STORAGE: Decision = {
   kind: 'choice',
   required: true,
   options: [
-    { value: 'lens', label: '.lens/plans/' },
+    { value: 'local', label: '.floorplan/' },
     { value: 'docs', label: 'docs/plans/' },
   ],
 };
@@ -30,7 +30,7 @@ beforeAll(async () => {
   planner = await startPlanner();
   await openPage(planner, '?plan=sample');
   await until(() => $('[data-part=frame]'), 'the frame');
-  await fromSdk({ type: 'ready', decisions: [STORAGE], answers: { storage: 'lens' } });
+  await fromSdk({ type: 'ready', decisions: [STORAGE], answers: { storage: 'local' } });
 });
 afterAll(() => stopPlanner(planner));
 
