@@ -3,10 +3,11 @@
 // from its pin or its row (Enter saves). Esc or × goes back to the message, which was kept as typed. The
 // queued comments' list lives in the same card, above the text, while the comments chip has it unfolded.
 import { ArrowUp, ChevronDown, ChevronUp, MessageSquare, Pencil, SquareCheck, Trash2, X } from 'lucide-react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
 import { cn } from '../../../ui/cn.ts';
+import { morphHeight, popIn, riseIn } from '../../../ui/motion.ts';
 import { tipAttrs } from '../../../ui/Tip.tsx';
 import { changedAnswers } from '../../../shared/answers.ts';
 import { plural } from '../../../shared/text.ts';
@@ -59,6 +60,7 @@ const Chip = ({
 }) => (
   <button
     type='button'
+    ref={popIn}
     data-part={part}
     aria-expanded={expanded}
     className={cn(
@@ -69,6 +71,13 @@ const Chip = ({
   >
     {children}
   </button>
+);
+
+/** A chip's count: a new number pops in */
+const Count = ({ n, children }: { n: number; children: ReactNode }) => (
+  <span key={n} ref={popIn} className='inline-block'>
+    {children}
+  </span>
 );
 
 /** The mode's chip: what the box is for, × back to the message. */
@@ -107,7 +116,7 @@ function EditMode() {
   const at = queue.findIndex((comment) => comment.id === editing.id);
   const comment = queue[at];
   return (
-    <div className={PAD}>
+    <div ref={riseIn} className={PAD}>
       <ModeChip onBack={cancelEdit}>
         <Pencil size={11} className='mr-1 inline' />
         Editing comment {at + 1} · “{comment?.target.label}”
@@ -146,7 +155,7 @@ function PickMode() {
   const pick = usePlanner((state) => state.pick)!;
   const next = usePlanner((state) => (state.view?.state.queue.length ?? 0) + 1);
   return (
-    <div className={PAD}>
+    <div ref={riseIn} className={PAD}>
       <ModeChip onBack={cancelPick}>
         <MessageSquare size={11} className='mr-1 inline' />
         New comment {next} · “{pick.target.label}”
@@ -194,7 +203,7 @@ function MessageMode() {
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
   const something = usePlanner(hasFeedback);
   return (
-    <div className={PAD}>
+    <div ref={riseIn} className={PAD}>
       <TextArea
         name='message'
         rows={2}
@@ -211,13 +220,13 @@ function MessageMode() {
           {answers > 0 && (
             <Chip part='chip-decisions' className='text-add' onClick={() => showDrawer('decisions')}>
               <SquareCheck size={12} />
-              {plural(answers, sentBefore ? 'changed decision' : 'decision')}
+              <Count n={answers}>{plural(answers, sentBefore ? 'changed decision' : 'decision')}</Count>
             </Chip>
           )}
           {comments > 0 && (
             <Chip part='chip-comments' className='text-accent' expanded={listed} onClick={() => setTrayOpen(!listed)}>
               <MessageSquare size={12} />
-              {plural(comments, 'comment')}
+              <Count n={comments}>{plural(comments, 'comment')}</Count>
               {listed ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
             </Chip>
           )}
@@ -240,8 +249,21 @@ function MessageMode() {
 
 export function Composer() {
   const mode = usePlanner((state) => (state.editing ? 'edit' : state.pick ? 'comment' : 'message'));
+  const listed = usePlanner((state) => (state.trayOpen ? (state.view?.state.queue.length ?? 0) : 0));
+  // a new mode or the list folding glides the card to its new height; typing doesn't
+  const card = useRef<HTMLDivElement>(null);
+  const last = useRef<{ shape: string; height: number } | null>(null);
+  const shape = `${mode} ${listed}`;
+  useLayoutEffect(() => {
+    const element = card.current;
+    if (!element) return;
+    const was = last.current;
+    last.current = { shape, height: element.offsetHeight };
+    if (was && was.shape !== shape) morphHeight(element, was.height);
+  });
   return (
     <div
+      ref={card}
       data-part='composer'
       data-mode={mode}
       className={cn(

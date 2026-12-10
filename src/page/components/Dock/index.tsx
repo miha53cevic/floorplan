@@ -3,6 +3,7 @@
 // of it: one line says so and how to reopen it, under the pill while the agent builds it.
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
 import { cn } from '../../../ui/cn.ts';
+import { riseIn } from '../../../ui/motion.ts';
 import { closed } from '../../actions.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
@@ -54,6 +55,7 @@ export function Dock() {
             {peeking ? <ReplyPeek /> : <AgentPill />}
             {agent === 'working' && (
               <div
+                ref={riseIn}
                 data-part='agent-busy'
                 className='self-center rounded-full bg-raised px-3 py-1 text-xs text-muted shadow-1'
               >

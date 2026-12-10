@@ -1,6 +1,6 @@
 // Everything that changes the page's state or talks to the server.
 import { flushSync } from 'react-dom';
-import { crossFade, flip, places, slideIn, slideOut, stay } from '../ui/motion.ts';
+import { crossFade, flip, launch, places, slideIn, slideOut, stay } from '../ui/motion.ts';
 import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
 import { DEFAULT_SETTINGS, clampDrawerWidth, steppedZoom, type Settings } from '../shared/settings.ts';
@@ -472,12 +472,18 @@ export async function send(kind: SendKind): Promise<void> {
   if (!view || busy) return;
   if (kind === 'feedback' && !hasFeedback(getState())) return;
   update({ busy: true, confirm: null });
+  // the message lifts out of the box as it goes, and is back (emptied, or as typed if it failed) once through
+  const back = launch(
+    document.querySelector('[data-part="composer"] textarea[name="message"]'),
+    document.querySelector('[data-part="send"] svg'),
+  );
   const sent = await guard(async () => {
     await api('POST', `${planPath(view.name)}/send`, { kind, message });
     update({ message: '', pick: null });
     await refresh();
   });
   update({ busy: false });
+  back();
   // what was sent, and the agent's answer to it, are in Chat: an open drawer turns to it
   if (sent && kind !== 'end' && getState().settings.railOpen) showDrawer('chat');
 }

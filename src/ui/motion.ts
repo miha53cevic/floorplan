@@ -57,6 +57,80 @@ export function riseIn(element: Element | null): void {
   );
 }
 
+/** A ref callback: what just mounted pops into place (a chip, a count that changed). */
+export function popIn(element: Element | null): void {
+  animate(
+    element,
+    [
+      { opacity: 0, scale: '0.85' },
+      { opacity: 1, scale: '1' },
+    ],
+    MOTION.enter,
+  );
+}
+
+/** A box whose content just changed glides from the height it had (`from`) to the one it has now. */
+export function morphHeight(element: Element | null, from: number): void {
+  if (!(element instanceof HTMLElement)) return;
+  const to = element.offsetHeight;
+  if (Math.abs(to - from) < 2) return;
+  animate(element, [{ height: from + 'px' }, { height: to + 'px' }], MOTION.move);
+}
+
+/** A ref callback for a card that arrives over others (the agent's reply): it rises, and its dot pings once. */
+export function arriveIn(element: Element | null): void {
+  animate(
+    element,
+    [
+      { opacity: 0, translate: '0 12px', scale: '0.98' },
+      { opacity: 1, translate: '0 0', scale: '1' },
+    ],
+    MOTION.move,
+  );
+  if (!(element instanceof HTMLElement)) return;
+  animate(
+    element.querySelector('[data-part~="ping"]'),
+    [
+      { boxShadow: '0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent)' },
+      { boxShadow: '0 0 0 6px color-mix(in oklab, var(--accent) 0%, transparent)' },
+    ],
+    700,
+    MOTION.easeOut,
+    120,
+  );
+}
+
+/**
+ * A send leaving the box: its text lifts out (and stays hidden), the arrow flies up and comes back.
+ * Returns what puts the text back once the send is through, emptied or not.
+ */
+export function launch(text: Element | null, arrow: Element | null): () => void {
+  if (!(text instanceof HTMLElement) || typeof text.animate !== 'function' || !motionAllowed()) return () => {};
+  const lift = text.animate(
+    [
+      { opacity: 1, translate: '0 0' },
+      { opacity: 0, translate: '0 -8px' },
+    ],
+    { duration: 160, easing: MOTION.easeIn, fill: 'forwards' },
+  );
+  // cancelled when the send is through: its `finished` rejects, which is expected
+  lift.finished.catch(() => {});
+  animate(
+    arrow,
+    [
+      { translate: '0 0', opacity: 1 },
+      { translate: '0 -16px', opacity: 0, offset: 0.4 },
+      { translate: '0 12px', opacity: 0, offset: 0.41 },
+      { translate: '0 0', opacity: 1 },
+    ],
+    420,
+  );
+  return () => {
+    lift.cancel();
+    animate(text, [{ opacity: 0 }, { opacity: 1 }], MOTION.enter);
+  };
+}
+
 /** Fades in where it stands (a plan that takes another's place); null when nothing plays. */
 export function fadeIn(element: Element | null): Animation | null {
   return animate(element, [{ opacity: 0 }, { opacity: 1 }], MOTION.move);
@@ -207,4 +281,16 @@ export function slideOut(element: Element | null, edge: 'left' | 'right', then: 
   if (!(element instanceof HTMLElement) || !element.offsetWidth) return then();
   const margin = edge === 'left' ? 'marginLeft' : 'marginRight';
   leave(element, [{ [margin]: '0px' }, { [margin]: -element.offsetWidth + 'px' }], then);
+}
+
+/** A card that arrived over others (`arriveIn`) sinks back where it came from, then `then` takes it away. */
+export function sinkOut(element: Element | null, then: () => void): void {
+  leave(
+    element,
+    [
+      { opacity: 1, translate: '0 0', scale: '1' },
+      { opacity: 0, translate: '0 10px', scale: '0.97' },
+    ],
+    then,
+  );
 }

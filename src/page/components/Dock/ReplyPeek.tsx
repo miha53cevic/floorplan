@@ -3,7 +3,7 @@
 import { X } from 'lucide-react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
-import { riseIn } from '../../../ui/motion.ts';
+import { arriveIn, popIn, riseIn, sinkOut } from '../../../ui/motion.ts';
 import { dismissPeek, showDrawer, stepChange } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
 
@@ -14,6 +14,9 @@ const plain = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** The card leaves the way it came, then `then` runs (the chat opens, or it's dismissed) */
+const leave = (then: () => void) => sinkOut(document.querySelector('[data-part="reply-peek"]'), then);
+
 export function ReplyPeek() {
   const unseen = usePlanner((state) => state.unseenReplies);
   const last = usePlanner((state) => state.view?.state.conversation.findLast((entry) => entry.from === 'agent'));
@@ -21,17 +24,23 @@ export function ReplyPeek() {
   if (!unseen || !last || last.from !== 'agent') return null;
   return (
     <div
-      ref={riseIn}
+      ref={arriveIn}
       data-part='reply-peek'
       role='status'
       className='flex items-start gap-3 rounded-lg border border-selected-ring bg-raised p-3 shadow-3'
     >
-      <span className='mt-1 dot [--dot:var(--accent)]' />
+      <span data-part='ping' className='mt-1 dot [--dot:var(--accent)]' />
       <span className='flex min-w-0 flex-1 flex-col gap-1'>
         <span className='text-2xs font-semibold tracking-caps text-accent uppercase'>
-          Agent replied{unseen > 1 ? ` · ${unseen} new` : ''}
+          Agent replied
+          {unseen > 1 && (
+            <span key={unseen} ref={popIn} className='inline-block'>
+              &nbsp;· {unseen} new
+            </span>
+          )}
         </span>
-        <span data-part='reply-peek-text' className='line-clamp-2 text-md'>
+        {/* a newer reply's text rises in over the last one's */}
+        <span key={last.at} ref={riseIn} data-part='reply-peek-text' className='line-clamp-2 text-md'>
           {plain(last.text)}
         </span>
         <span className='flex gap-2 pt-1'>
@@ -40,12 +49,12 @@ export function ReplyPeek() {
               <span className='dot [--dot:var(--risk)]' /> Show what changed
             </Button>
           )}
-          <Button size='xs' variant='ghost' data-part='peek-open' onClick={() => showDrawer('chat')}>
+          <Button size='xs' variant='ghost' data-part='peek-open' onClick={() => leave(() => showDrawer('chat'))}>
             Open chat
           </Button>
         </span>
       </span>
-      <IconButton size='sm' label='Dismiss' data-part='peek-dismiss' onClick={dismissPeek}>
+      <IconButton size='sm' label='Dismiss' data-part='peek-dismiss' onClick={() => leave(dismissPeek)}>
         <X size={14} />
       </IconButton>
     </div>
