@@ -15,6 +15,8 @@
     color: var(--text);
     font: var(--text-base) / 1.55 var(--font-sans);
     padding: var(--space-8) var(--space-4);
+    /* .wide and .full are sized from 100vw, which a classic scrollbar is part of: its few pixels never scroll */
+    overflow-x: clip;
   }
   main {
     max-width: 960px;
@@ -113,6 +115,23 @@
     gap: var(--space-3);
     min-width: 0;
     align-content: start;
+  }
+  /*
+   * Out of the 960px column, centred on it: .wide up to 1280px, .full the window; both less the page's side
+   * padding. The negative margins spill it evenly both sides, in a grid or a block, so it belongs at the
+   * section level: nested in something off-centre, it spills unevenly.
+   */
+  .wide,
+  .full {
+    width: var(--breakout);
+    max-width: none;
+    margin-inline: calc(50% - var(--breakout) / 2);
+  }
+  .wide {
+    --breakout: min(1280px, calc(100vw - 2 * var(--space-4)));
+  }
+  .full {
+    --breakout: calc(100vw - 2 * var(--space-4));
   }
   .grid {
     display: grid;

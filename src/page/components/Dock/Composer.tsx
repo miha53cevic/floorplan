@@ -132,15 +132,7 @@ function EditMode() {
       />
       <span className='flex items-center gap-2'>
         <Hint>Enter saves · Esc cancels</Hint>
-        <Button
-          size='xs'
-          variant='ghost'
-          data-part='delete-comment'
-          onClick={() => {
-            void removeComment(editing.id);
-            cancelEdit();
-          }}
-        >
+        <Button size='xs' variant='ghost' data-part='delete-comment' onClick={() => void removeComment(editing.id)}>
           <Trash2 size={12} /> Delete
         </Button>
         <Button size='xs' variant='primary' data-part='save-comment' onClick={() => void saveEdit()}>

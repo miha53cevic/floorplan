@@ -448,6 +448,8 @@ export async function removeComment(id: string): Promise<void> {
   if (!view) return;
   await guard(async () => {
     await api('DELETE', `${planPath(view.name)}/comments/${enc(id)}`);
+    // the comment being edited goes with its edit, however it was removed; the message stays as typed
+    if (getState().editing?.id === id) cancelEdit();
     const before = places(trayRows(), trayKey);
     await refresh();
     // drawn now, so the rest close the gap from where they stood and the removed one drops away

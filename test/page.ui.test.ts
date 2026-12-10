@@ -180,6 +180,19 @@ describe('comments and the message box', () => {
     await until(() => state(planner).queue.length === 1, 'the comment taken out');
   });
 
+  test('a comment taken out by its row’s × while it’s edited takes its edit along; the message stays', async () => {
+    await call('/comments', 'POST', { target: { selector: '#goal', label: 'Goal', quote: null }, text: 'Gone soon' });
+    await until(() => $$('[data-part=queued-comment]').length === 2, 'the second comment');
+    await type('[name=message]', 'Kept');
+    await click($$('[data-part=queued-comment] [data-part=edit-comment]')[1]!);
+    expect(must('[data-part=composer]').dataset.mode).toBe('edit');
+    await click($$('[data-part=queued-comment] [data-part=remove-comment]')[1]!);
+    await until(() => state(planner).queue.length === 1, 'the comment taken out');
+    await until(() => must('[data-part=composer]').dataset.mode === 'message', 'the edit gone with it');
+    expect((must('[name=message]') as HTMLTextAreaElement).value).toBe('Kept');
+    await type('[name=message]', '');
+  });
+
   test('Enter sends feedback and shows Chat; with nobody listening it says so', async () => {
     expect(must('[data-part=send]').dataset.tip).toContain('Enter');
     await type('[name=message]', 'Close.');

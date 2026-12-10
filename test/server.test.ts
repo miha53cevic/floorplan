@@ -62,6 +62,9 @@ describe('serving', () => {
     const css = await (await fetch(`${url}/plan/planner.css`)).text();
     expect(css).toContain('--surface');
     expect(css).toContain('prefers-color-scheme: light');
+    // wide content's way out of the column
+    expect(css).toContain('.wide');
+    expect(css).toContain('.full');
     writeFileSync(join(root, '.floorplan/planner.css'), 'body{}');
     expect(await (await fetch(`${url}/plan/planner.css`)).text()).toBe('body{}');
   });
