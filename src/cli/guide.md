@@ -123,8 +123,9 @@ script redraw it from the picked option, and from the recommended one while noth
 
 Try first, pick after: a visual option is a `<label>`, so any click on its mock picks it. Mocks
 inside options stay static. To let the user try the options, put one interactive preview above the
-question with a switch between them (switching picks nothing); the options below are the static
-ones the user picks from.
+question with a switch between them (switching picks nothing). The preview is the picture, so the
+options right below it are text, not figures: each one's name and what it costs, named as the
+switch names it, so the user can tell which option they just tried.
 
 ## Decisions
 
@@ -160,10 +161,10 @@ them, and no Send or Build button: the planner has both.
 
 ### Visual options
 
-When the options are things to look at (logos, layouts, mocks), the visual is the option: put
-each inside its `<label>` as a `<figure>`, so the user clicks the one they want. `planner.css`
-lays such a label out as a card with a ring when picked; the option's name is the label's text
-outside the figure.
+When the options are things to look at (logos, layouts, mocks) and no preview above shows them,
+the visual is the option: put each inside its `<label>` as a `<figure>`, so the user clicks the one
+they want. `planner.css` lays such a label out as a card with a ring when picked; the option's name
+is the label's text outside the figure.
 
 Size the layout by the mock's width in the app: side by side (`.grid`) when it's about 360px or
 less (a sidebar, a row, a control, a logo); one option per row when it's wider (a screen, a bar
