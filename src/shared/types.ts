@@ -130,12 +130,10 @@ export type FromSdk =
   | { type: 'key'; key: string; mod: boolean }
   /** how long one of the SDK's steps took, for the timings (page/timings.ts posts it) */
   | { type: 'timing'; name: string; ms: number; detail?: string }
-  /** a pin's Edit: the queued comment opens in the page's composer */
-  | { type: 'comment-edit'; id: string }
-  /** a pin's Delete: the queued comment goes */
-  | { type: 'comment-delete'; id: string };
+  /** a pin clicked: its queued comment opens in the page's composer */
+  | { type: 'comment-edit'; id: string };
 
-/** A queued comment as its pin shows it in the plan: numbered as in the page's tray */
+/** A queued comment as its pin shows it in the plan: numbered as in the composer's list */
 export type Pin = { id: string; n: number; selector: string; label: string; text: string };
 
 export type ToSdk =

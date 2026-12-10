@@ -1,7 +1,8 @@
 // All typing is here. Three modes, a chip on top saying which: the message (no chip: chips for what goes
 // with it), a new comment on what was picked in the plan (Enter adds it), or a queued comment being edited
-// from its pin or the tray (Enter saves). Esc or × goes back to the message, which was kept as typed.
-import { ArrowUp, MessageSquare, Pencil, SquareCheck, Trash2, X } from 'lucide-react';
+// from its pin or its row (Enter saves). Esc or × goes back to the message, which was kept as typed. The
+// queued comments' list lives in the same card, above the text, while the comments chip has it unfolded.
+import { ArrowUp, ChevronDown, ChevronUp, MessageSquare, Pencil, SquareCheck, Trash2, X } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
@@ -24,9 +25,13 @@ import {
   hasFeedback,
 } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
+import { CommentList } from './CommentTray.tsx';
 
+/** The card: the list (when unfolded) and the mode's own part share its border and shadow */
 const BOX =
-  'flex flex-col gap-2 rounded-lg border bg-surface py-2 pr-2 pl-3 shadow-3 [transition:border-color_var(--motion)]';
+  'flex flex-col overflow-hidden rounded-lg border bg-surface shadow-3 [transition:border-color_var(--motion)]';
+/** A mode's part of the card */
+const PAD = 'flex flex-col gap-2 py-2 pr-2 pl-3';
 
 /** As lens's Ask composer: Enter does the box's job, Shift+Enter is a new line, Esc lets go. */
 const keys = (enter: () => void, escape?: () => void) => (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -42,18 +47,22 @@ const Chip = ({
   part,
   className,
   onClick,
+  expanded,
   children,
 }: {
   part: string;
   className: string;
   onClick: () => void;
+  /** A chip that folds something: whether it's unfolded */
+  expanded?: boolean;
   children: ReactNode;
 }) => (
   <button
     type='button'
     data-part={part}
+    aria-expanded={expanded}
     className={cn(
-      'inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 text-xs leading-[1.6] motion-colors hover:bg-hover-bg',
+      'inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 text-xs leading-[1.6] motion-colors hover:bg-hover-bg aria-expanded:bg-selected-bg',
       className,
     )}
     onClick={onClick}
@@ -98,7 +107,7 @@ function EditMode() {
   const at = queue.findIndex((comment) => comment.id === editing.id);
   const comment = queue[at];
   return (
-    <div data-part='composer' data-mode='edit' className={cn(BOX, 'border-field-focus')}>
+    <div className={PAD}>
       <ModeChip onBack={cancelEdit}>
         <Pencil size={11} className='mr-1 inline' />
         Editing comment {at + 1} · “{comment?.target.label}”
@@ -137,7 +146,7 @@ function PickMode() {
   const pick = usePlanner((state) => state.pick)!;
   const next = usePlanner((state) => (state.view?.state.queue.length ?? 0) + 1);
   return (
-    <div data-part='composer' data-mode='comment' className={cn(BOX, 'border-field-focus')}>
+    <div className={PAD}>
       <ModeChip onBack={cancelPick}>
         <MessageSquare size={11} className='mr-1 inline' />
         New comment {next} · “{pick.target.label}”
@@ -177,6 +186,7 @@ function MessageMode() {
   const message = usePlanner((state) => state.message);
   const busy = usePlanner((state) => state.busy);
   const comments = usePlanner((state) => state.view?.state.queue.length ?? 0);
+  const listed = usePlanner((state) => state.trayOpen);
   // only what changed since the last send counts: the rest went already (and goes again, unchanged)
   const answers = usePlanner(
     (state) => changedAnswers(state.decisions, state.answers, state.view?.state.sentAnswers ?? {}).length,
@@ -184,11 +194,7 @@ function MessageMode() {
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
   const something = usePlanner(hasFeedback);
   return (
-    <div
-      data-part='composer'
-      data-mode='message'
-      className={cn(BOX, 'border-line-strong focus-within:border-field-focus')}
-    >
+    <div className={PAD}>
       <TextArea
         name='message'
         rows={2}
@@ -209,9 +215,10 @@ function MessageMode() {
             </Chip>
           )}
           {comments > 0 && (
-            <Chip part='chip-comments' className='text-accent' onClick={() => setTrayOpen(true)}>
+            <Chip part='chip-comments' className='text-accent' expanded={listed} onClick={() => setTrayOpen(!listed)}>
               <MessageSquare size={12} />
               {plural(comments, 'comment')}
+              {listed ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
             </Chip>
           )}
         </div>
@@ -232,9 +239,18 @@ function MessageMode() {
 }
 
 export function Composer() {
-  const editing = usePlanner((state) => state.editing !== null);
-  const picking = usePlanner((state) => state.pick !== null);
-  if (editing) return <EditMode />;
-  if (picking) return <PickMode />;
-  return <MessageMode />;
+  const mode = usePlanner((state) => (state.editing ? 'edit' : state.pick ? 'comment' : 'message'));
+  return (
+    <div
+      data-part='composer'
+      data-mode={mode}
+      className={cn(
+        BOX,
+        mode === 'message' ? 'border-line-strong focus-within:border-field-focus' : 'border-field-focus',
+      )}
+    >
+      <CommentList />
+      {mode === 'edit' ? <EditMode /> : mode === 'comment' ? <PickMode /> : <MessageMode />}
+    </div>
+  );
 }

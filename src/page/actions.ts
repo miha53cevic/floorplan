@@ -264,9 +264,11 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
     update({ pick: { target: message.target, text: '' } });
     focusComposer('pick-text');
   } else if (message.type === 'comment-edit' && !readOnly) {
+    // a pin clicked: its comment in the composer, its row shown; an edit in progress is kept first, as a pick does
+    const editing = getState().editing;
+    if (editing && editing.id !== message.id) await saveEdit();
     startEdit(message.id);
-  } else if (message.type === 'comment-delete' && !readOnly) {
-    await removeComment(message.id);
+    setTrayOpen(true);
   } else if (message.type === 'scroll') {
     scrolled.set(view.name, message.y);
   } else if (message.type === 'timing') {
@@ -348,7 +350,7 @@ export async function setAnswer(id: string, answer: Answer | undefined): Promise
   await saveAnswers();
 }
 
-/** A queued comment, from its pin or the tray, opens in the composer to edit; a new one being written is dropped. */
+/** A queued comment, from its pin or its row in the composer's list, opens in the composer to edit; a new one being written is dropped. */
 export function startEdit(id: string): void {
   const comment = getState().view?.state.queue.find((queued) => queued.id === id);
   if (!comment) return;
@@ -438,11 +440,8 @@ export async function addComment(): Promise<void> {
 }
 
 /** The tray's comments and the composer under them: what moves when a comment leaves. */
-const trayRows = (): HTMLElement[] => [
-  ...document.querySelectorAll<HTMLElement>('[data-part="queued-comment"], [data-part="composer"]'),
-];
-const trayKey = (element: HTMLElement): string | undefined =>
-  element.dataset.part === 'composer' ? 'composer' : element.dataset.commentId;
+const trayRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-part="queued-comment"]')];
+const trayKey = (element: HTMLElement): string | undefined => element.dataset.commentId;
 
 export async function removeComment(id: string): Promise<void> {
   const { view } = getState();

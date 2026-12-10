@@ -151,7 +151,7 @@ describe('comments and the message box', () => {
     await type('[name=message]', '');
   });
 
-  test('a pin’s Edit opens its comment in the composer; Enter saves, Delete takes it out', async () => {
+  test('a pin clicked opens its comment in the composer, its row shown; Enter saves, Delete takes it out', async () => {
     const id = state(planner).queue[0]!.id;
     await fromSdk({ type: 'comment-edit', id });
     expect(must('[data-part=composer]').dataset.mode).toBe('edit');
@@ -160,18 +160,23 @@ describe('comments and the message box', () => {
     await type('[name=edit-text]', 'Why so?');
     await key('[name=edit-text]', 'Enter');
     await until(() => state(planner).queue[0]?.text === 'Why so?', 'the edit saved');
-    // the tray's row opens it the same way; Esc lets go without saving
-    await click(await until(() => $('[data-part=tray-toggle]')));
-    await click('[data-part=queued-comment] [data-part=edit-comment]');
+    // the pin unfolded the list; its row opens it the same way; Esc lets go without saving
+    await click(await until(() => $('[data-part=queued-comment] [data-part=edit-comment]')));
+    expect(must('[data-part=queued-comment]').dataset.editing).toBe('true');
     expect(must('[data-part=composer]').dataset.mode).toBe('edit');
     await type('[name=edit-text]', 'Not this.');
     await key('[name=edit-text]', 'Escape');
     expect(must('[data-part=composer]').dataset.mode).toBe('message');
     expect(state(planner).queue[0]?.text).toBe('Why so?');
-    // a pin's Delete
+    // another pin clicked mid-edit keeps that edit; Delete in the composer takes the comment out
     await call('/comments', 'POST', { target: { selector: '#goal', label: 'Goal', quote: null }, text: 'Drop me' });
     await until(() => $$('[data-part=queued-comment]').length === 2, 'the second comment');
-    await fromSdk({ type: 'comment-delete', id: state(planner).queue[1]!.id });
+    await fromSdk({ type: 'comment-edit', id });
+    await type('[name=edit-text]', 'Why, so?');
+    await fromSdk({ type: 'comment-edit', id: state(planner).queue[1]!.id });
+    await until(() => state(planner).queue[0]?.text === 'Why, so?', 'the first edit kept');
+    await until(() => text('[data-part=composer-mode]').includes('Editing comment 2'), 'the second in the composer');
+    await click('[data-part=delete-comment]');
     await until(() => state(planner).queue.length === 1, 'the comment taken out');
   });
 
@@ -195,7 +200,7 @@ describe('comments and the message box', () => {
       'Where do plans live?docs/plans/',
       'In what order?All at once',
     ]);
-    expect(text('[data-part=sent-comment]')).toBe('On “Goal”Why so?');
+    expect(text('[data-part=sent-comment]')).toBe('On “Goal”Why, so?');
     expect(sent.textContent!.indexOf('Close.')).toBeLessThan(sent.textContent!.indexOf('2 decisions'));
   });
 });
@@ -401,7 +406,7 @@ describe('the drawer and the theme, saved per machine', () => {
     await until(() => !drawer(), 'the drawer closed');
     await until(() => settings().railOpen === false, 'the setting saved');
     // what's queued shows without it
-    expect(await until(() => $('[data-part=tray-toggle]')?.textContent)).toContain('1 comment');
+    expect(await until(() => $('[data-part=chip-comments]')?.textContent)).toContain('1 comment');
     await click('#drawer-chat');
     await until(() => drawer()?.dataset.tab === 'chat', 'the drawer open on Chat');
     await until(() => settings().railOpen === true, 'saved open');

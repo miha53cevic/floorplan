@@ -316,16 +316,6 @@ let pinLayer: HTMLElement | null = null;
 /** The reader's theme, as the page last sent it: the pins wear it on any plan, planner.css or not */
 let pinTheme: ThemeSwatch | null = null;
 
-/** lucide's pencil and trash-2, as the planner's own buttons draw them */
-const svg = (body: string) =>
-  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-const PENCIL = svg(
-  '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
-);
-const TRASH = svg(
-  '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
-);
-
 /** The theme's colours on the pins' layer, as the variables their styles read */
 function paintPins(): void {
   if (!pinLayer || !pinTheme) return;
@@ -335,8 +325,6 @@ function paintPins(): void {
   pinLayer.style.setProperty('--lp-fg', pinTheme.fg);
 }
 let pinsShown: Pin[] = [];
-/** The pin a click holds open, until a click elsewhere or Esc */
-let pinHeld: HTMLElement | null = null;
 
 function pinElement(selector: string): Element | null {
   try {
@@ -347,17 +335,7 @@ function pinElement(selector: string): Element | null {
 }
 
 function setPinOpen(pin: HTMLElement, open: boolean): void {
-  if (!open && pin === pinHeld) return;
   pin.classList.toggle(`${PREFIX}-open`, open);
-  pin.querySelector('button')?.setAttribute('aria-expanded', String(open));
-}
-
-function closeHeldPin(): boolean {
-  const held = pinHeld;
-  if (!held) return false;
-  pinHeld = null;
-  setPinOpen(held, false);
-  return true;
 }
 
 /** An element of the SDK's own UI; a button is never a submit. */
@@ -370,42 +348,22 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 }
 
 /**
- * A pin: its number, and a card that opens beside it (hover after OPEN_MS, focus, or a click that holds
- * it) with where it's on, its text, Edit (the page's composer takes it) and Delete. The badge never moves
- * or resizes: the card is its own layer and only fades and scales, so nothing shifts under the pointer.
+ * A pin: its number, and a card beside it that hover (after OPEN_MS) or focus opens, read-only: where it's
+ * on and what it says. A click opens the comment in the page's composer, as its row there does; Delete is
+ * there too. The badge never moves or resizes, and the card takes no pointer, so nothing under the pointer
+ * shifts or catches a click.
  */
 function makePin(pin: Pin): HTMLElement {
   const box = el('div', `${PREFIX}-ui ${PREFIX}-pin`);
   box.dataset.pin = pin.id;
   const badge = el('button', `${PREFIX}-pin-badge`, String(pin.n));
-  badge.setAttribute('aria-label', `Comment ${pin.n}: ${pin.text}`);
-  badge.setAttribute('aria-expanded', 'false');
+  badge.setAttribute('aria-label', `Comment ${pin.n}: ${pin.text}. Edit it in the message box`);
   const card = el('div', `${PREFIX}-pin-card`);
-  card.setAttribute('role', 'dialog');
-  const head = el('div', `${PREFIX}-pin-head`);
-  const where = el('span', '', `On “${pin.label}”`);
-  const action = (label: string, icon: string, then: () => void): HTMLButtonElement => {
-    const button = el('button', `${PREFIX}-pin-act`);
-    button.title = label;
-    button.setAttribute('aria-label', label);
-    // a constant of ours, never the plan's or the reader's text
-    button.innerHTML = icon;
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      then();
-    });
-    return button;
-  };
-  head.append(
-    where,
-    action('Edit in the message box', PENCIL, () => {
-      closeHeldPin();
-      setPinOpen(box, false);
-      post({ type: 'comment-edit', id: pin.id });
-    }),
-    action('Delete', TRASH, () => post({ type: 'comment-delete', id: pin.id })),
+  card.setAttribute('aria-hidden', 'true');
+  card.append(
+    el('div', `${PREFIX}-pin-head`, `On “${pin.label}” · click to edit`),
+    el('div', `${PREFIX}-pin-text`, pin.text),
   );
-  card.append(head, el('div', `${PREFIX}-pin-text`, pin.text));
   box.append(badge, card);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -413,18 +371,15 @@ function makePin(pin: Pin): HTMLElement {
     clearTimeout(timer);
     timer = setTimeout(() => setPinOpen(box, open), ms);
   };
-  box.addEventListener('mouseenter', () => later(true, OPEN_MS));
-  box.addEventListener('mouseleave', () => later(false, CLOSE_MS));
+  badge.addEventListener('mouseenter', () => later(true, OPEN_MS));
+  badge.addEventListener('mouseleave', () => later(false, CLOSE_MS));
   badge.addEventListener('focus', () => setPinOpen(box, true));
-  box.addEventListener('focusout', (event) => {
-    if (!box.contains(event.relatedTarget as Node | null)) setPinOpen(box, false);
-  });
+  badge.addEventListener('blur', () => setPinOpen(box, false));
   badge.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (pinHeld === box) return void closeHeldPin();
-    closeHeldPin();
-    pinHeld = box;
-    setPinOpen(box, true);
+    clearTimeout(timer);
+    setPinOpen(box, false);
+    post({ type: 'comment-edit', id: pin.id });
   });
   return box;
 }
@@ -460,8 +415,6 @@ export function drawPins(pins: Pin[], editing: string | null): void {
   const open = new Set(
     [...(pinLayer?.querySelectorAll<HTMLElement>(`.${PREFIX}-pin.${PREFIX}-open`) ?? [])].map((box) => box.dataset.pin),
   );
-  const held = pinHeld?.dataset.pin;
-  pinHeld = null;
   pinLayer?.remove();
   pinLayer = null;
   if (!pinsShown.length) return;
@@ -470,7 +423,6 @@ export function drawPins(pins: Pin[], editing: string | null): void {
     const box = makePin(pin);
     box.classList.toggle(`${PREFIX}-editing`, pin.id === editing);
     // a redraw (a pin's text edited, another added) keeps what was open
-    if (pin.id === held) pinHeld = box;
     if (open.has(pin.id) && pin.id !== editing) box.classList.add(`${PREFIX}-open`);
     pinLayer.append(box);
   }
@@ -487,8 +439,6 @@ export function drawPins(pins: Pin[], editing: string | null): void {
  */
 function onKey(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.altKey || event.isComposing) return;
-  // a held pin's card closes first; the page's Esc waits for the next one
-  if (event.key === 'Escape' && closeHeldPin()) return event.preventDefault();
   const mod = event.metaKey || event.ctrlKey;
   if (mod) {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -540,24 +490,17 @@ html { padding-bottom: ${DOCK_ROOM}px !important; }
   font: 700 10px/1 ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 3px -1px #0006; }
 .${PREFIX}-pin-badge:focus-visible, .${PREFIX}-pin.${PREFIX}-open .${PREFIX}-pin-badge, .${PREFIX}-pin.${PREFIX}-editing .${PREFIX}-pin-badge {
   outline: 2px solid color-mix(in oklab, var(--lp-accent, #8fb3ff) 60%, transparent); outline-offset: 1px; }
-.${PREFIX}-pin-card { position: absolute; top: 0; right: calc(100% + 8px); width: 260px; box-sizing: border-box; padding: 8px;
-  display: flex; flex-direction: column; gap: 8px; border-radius: 6px;
+.${PREFIX}-pin-card { position: absolute; top: 0; right: calc(100% + 8px); width: 240px; box-sizing: border-box; padding: 4px 8px 6px;
+  display: flex; flex-direction: column; gap: 2px; border-radius: 6px;
   border: 1px solid color-mix(in oklab, var(--lp-fg, #d5ced9) 22%, transparent);
   background: var(--lp-raised); color: var(--lp-fg, #d5ced9); font: 13px/1.5 ui-sans-serif, system-ui, sans-serif;
   text-align: left; box-shadow: 0 12px 32px -12px #000a; opacity: 0; scale: 0.96; transform-origin: top right; pointer-events: none;
   transition: opacity 110ms ease-in, scale 110ms ease-in; }
 .${PREFIX}-pin.${PREFIX}-right .${PREFIX}-pin-card { right: auto; left: calc(100% + 8px); transform-origin: top left; }
-.${PREFIX}-pin.${PREFIX}-open .${PREFIX}-pin-card { opacity: 1; scale: 1; pointer-events: auto;
+.${PREFIX}-pin.${PREFIX}-open .${PREFIX}-pin-card { opacity: 1; scale: 1;
   transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.${PREFIX}-pin-head { display: flex; align-items: center; gap: 4px; }
-.${PREFIX}-pin-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px;
+.${PREFIX}-pin-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px;
   color: color-mix(in oklab, var(--lp-fg, #d5ced9) 65%, transparent); }
-.${PREFIX}-pin-act { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px;
-  cursor: pointer; color: color-mix(in oklab, var(--lp-fg, #d5ced9) 65%, transparent); }
-.${PREFIX}-pin-act svg { display: block; }
-.${PREFIX}-pin-act:hover, .${PREFIX}-pin-act:focus-visible { color: var(--lp-fg, #d5ced9);
-  background: color-mix(in oklab, var(--lp-fg, #d5ced9) 10%, transparent); }
-.${PREFIX}-pin-act:focus-visible { outline: 2px solid var(--lp-accent, #8fb3ff); outline-offset: -2px; }
 .${PREFIX}-pin-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .${PREFIX}-pin-card { transition: none !important; } }
 .${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }
@@ -684,10 +627,6 @@ function start(): void {
   document.addEventListener('click', onClick, true);
   document.addEventListener('mouseup', onSelectionEnd);
   document.addEventListener('keydown', onKey);
-  // a held pin's card lets go on a click anywhere else
-  document.addEventListener('pointerdown', (event) => {
-    if (pinHeld && !(event.target instanceof Node && pinHeld.contains(event.target))) closeHeldPin();
-  });
   // the pins follow their blocks as the plan's layout changes (the window, a mock mounting, a font)
   window.addEventListener('resize', placePins);
   new ResizeObserver(placePins).observe(document.body);

@@ -1,5 +1,5 @@
-// The dock, floating at the bottom of the pane over the plan: the agent's state (or a reply's peek), the
-// comments queued for the next send, and the composer, where everything is typed. A closed plan has none
+// The dock, floating at the bottom of the pane over the plan: the agent's state (or a reply's peek), and
+// the composer, where everything is typed and the comments queued for the next send are listed. A closed plan has none
 // of it: one line says so and how to reopen it, under the pill while the agent builds it.
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
 import { cn } from '../../../ui/cn.ts';
@@ -7,7 +7,6 @@ import { closed } from '../../actions.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 import { AgentPill } from './AgentPill.tsx';
-import { CommentTray } from './CommentTray.tsx';
 import { Composer } from './Composer.tsx';
 import { ReplyPeek } from './ReplyPeek.tsx';
 
@@ -61,7 +60,6 @@ export function Dock() {
                 The agent is on your last message. What you send now waits in line.
               </div>
             )}
-            <CommentTray />
             <Composer />
           </>
         )}

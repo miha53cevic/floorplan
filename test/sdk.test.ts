@@ -248,35 +248,30 @@ describe('the queued comments’ pins', () => {
     expect(pins[0]!.querySelector('.__lp-pin-text')!.textContent).toBe('Comment a');
   });
 
-  test('a click holds a card open; its Edit and Delete go to the page', async () => {
+  test('focus shows the card, read-only; a click opens the comment in the page’s composer', async () => {
     window.addEventListener('message', listen);
     const box = document.querySelector<HTMLElement>('.__lp-pin')!;
-    box.querySelector<HTMLButtonElement>('.__lp-pin-badge')!.click();
+    const badge = box.querySelector<HTMLButtonElement>('.__lp-pin-badge')!;
+    badge.dispatchEvent(new FocusEvent('focus'));
     expect(box.classList.contains('__lp-open')).toBe(true);
-    const [edit, remove] = box.querySelectorAll<HTMLButtonElement>('.__lp-pin-act');
-    edit!.click();
+    expect(box.querySelector('.__lp-pin-head')!.textContent).toBe('On “Goal” · click to edit');
+    expect(box.querySelector('.__lp-pin-card button')).toBeNull();
+    badge.click();
     expect(box.classList.contains('__lp-open')).toBe(false);
-    remove!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     window.removeEventListener('message', listen);
     // (earlier tests' marks post too: only the pins' messages count here)
     expect(posted.filter((message) => String((message as { type: string }).type).startsWith('comment-'))).toEqual([
       { type: 'comment-edit', id: 'a' },
-      { type: 'comment-delete', id: 'a' },
     ]);
   });
 
-  test('the pins wear the reader’s theme, on any plan; the card’s actions are labelled icons', () => {
+  test('the pins wear the reader’s theme, on any plan', () => {
     sdk.paintTheme({ fg: '#24292e', bg: '#ffffff', accent: '#6f42c1' } as Parameters<typeof sdk.paintTheme>[0]);
     sdk.drawPins([pin('a', 1)], null);
     const layer = document.querySelector<HTMLElement>('.__lp-pins')!;
     expect(layer.style.getPropertyValue('--lp-accent')).toBe('#6f42c1');
     expect(layer.style.getPropertyValue('--lp-on-accent')).toBe('#ffffff');
-    expect([...layer.querySelectorAll('.__lp-pin-act')].map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Edit in the message box',
-      'Delete',
-    ]);
-    expect(layer.querySelector('.__lp-pin-act svg')).not.toBeNull();
   });
 
   test('no comments, no pins', () => {

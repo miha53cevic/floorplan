@@ -71,7 +71,7 @@ describe('the planner page', () => {
     await until(() => state(planner).answers.storage === 'docs', 'the answer saved');
   });
 
-  test('a pick turns the composer into the comment; it is queued in the tray and can be taken out', async () => {
+  test('a pick turns the composer into the comment; it is listed in the composer and can be taken out', async () => {
     await fromSdk({ type: 'pick', target: { selector: '#goal > p', label: 'Goal › Make it faster.', quote: null } });
     expect(must('[data-part=composer]').dataset.mode).toBe('comment');
     expect(text('[data-part=composer-mode]')).toContain('Goal › Make it faster.');
@@ -79,18 +79,19 @@ describe('the planner page', () => {
     await click('[data-part=add-comment]');
     await until(() => state(planner).queue.length === 1, 'the queued comment');
     expect(state(planner).queue.map((comment) => comment.text)).toEqual(['By how much?']);
-    // back to the message; the tray says one comment goes, folded until opened
+    // back to the message; its comments chip counts it, the list folded until the chip unfolds it
     await until(() => must('[data-part=composer]').dataset.mode === 'message', 'the message box');
-    expect(await until(() => $('[data-part=tray-toggle]')?.textContent)).toContain(
-      '1 comment goes with your next send',
-    );
+    expect(await until(() => $('[data-part=chip-comments]')?.textContent)).toBe('1 comment');
     expect($('[data-part=queued-comment]')).toBeNull();
-    await click('[data-part=tray-toggle]');
+    await click('[data-part=chip-comments]');
+    expect(must('[data-part=chip-comments]').getAttribute('aria-expanded')).toBe('true');
+    // the list is in the composer's card, not a card of its own
+    expect(must('[data-part=composer] [data-part=tray]')).not.toBeNull();
 
     await click(must('[data-part=queued-comment] [data-part=remove-comment]'));
     await until(() => state(planner).queue.length === 0, 'the comment taken out');
-    // nothing queued: no tray
-    await until(() => !$('[data-part=tray]'), 'the tray gone');
+    // nothing queued: no list, no chip
+    await until(() => !$('[data-part=tray]') && !$('[data-part=chip-comments]'), 'the list gone');
   });
 
   test('Send feedback sends the message and shows it in the conversation', async () => {
