@@ -118,6 +118,8 @@ export type Stamp = {
 /** Messages between the page and the SDK in the plan's frame (postMessage, both ways). */
 export type FromSdk =
   | { type: 'ready'; decisions: Decision[]; answers: Answers }
+  /** `init` is applied and painted (theme, picks, marks, scroll): the page may show this frame now */
+  | { type: 'painted' }
   /** `changed`: the decisions the reader just changed; the others in `answers` may be the plan's defaults */
   | { type: 'answers'; answers: Answers; changed: string[] }
   | { type: 'pick'; target: Target }

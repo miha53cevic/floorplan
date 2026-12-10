@@ -115,7 +115,11 @@ export async function watchStamp(): Promise<void> {
   }
 }
 
+/** Counts the page's answer saves, so a refresh that began before one doesn't put the older answers back */
+let answerSaves = 0;
+
 export async function refresh(again = true): Promise<void> {
+  const saves = answerSaves;
   const plans = await api<PlanSummary[]>('GET', '/api/plans');
   let { name } = getState();
   if (!name || !plans.some((plan) => plan.name === name)) {
@@ -134,7 +138,8 @@ export async function refresh(again = true): Promise<void> {
     loaded: true,
     name: view ? name : null,
     view,
-    answers: view?.state.answers ?? {},
+    // a pick made while this was on its way is newer than what it brought back
+    answers: samePlan && answerSaves !== saves ? before.answers : (view?.state.answers ?? {}),
     ...(samePlan && before.decisions.length > 0
       ? {}
       : { decisions: view?.state.decisions ?? [], defaults: view?.state.defaults ?? {} }),
@@ -193,6 +198,23 @@ export const currentTheme = () => themeNamed(getState().settings.theme);
 export const fromPlan = (event: MessageEvent): boolean =>
   getState().view !== null && event.source === frame()?.contentWindow;
 
+/** The previous revision's file and the plan's file as it is now, which is what the frame shows (sdk.ts markChanged) */
+async function changeTexts(
+  name: string,
+  revision: number,
+): Promise<{ previous: string | null; current: string | null }> {
+  if (revision <= 1) return { previous: null, current: null };
+  const text = async (url: string) => {
+    const response = await fetch(url);
+    return response.ok ? await response.text() : null;
+  };
+  const [previous, current] = await Promise.all([
+    text(`${planPath(name)}/revisions/${revision - 1}`),
+    text(`/plan/${encodeURIComponent(name)}.html`),
+  ]);
+  return { previous, current };
+}
+
 export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void> {
   const { view } = getState();
   if (!view || !fromPlan(event)) return;
@@ -202,27 +224,9 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
     const ids = new Set(message.decisions.map((decision) => decision.id));
     // the reader's own answers, for the decisions the plan still has; its pre-picks are only defaults
     const answers = Object.fromEntries(Object.entries(view.state.answers).filter(([id]) => ids.has(id)));
-    update({
-      decisions: message.decisions,
-      defaults: message.answers,
-      answers,
-      changes: null,
-      frameReady: frame()?.dataset.key ?? null,
-    });
-    timeFrameReady(frame()?.dataset.key ?? '', `${view.name} rev ${view.state.revision}`);
-    // changes are read file to file (sdk.ts markChanged): the previous revision's, and the plan's
-    // file as it is now, which is what the frame shows
-    const text = async (url: string) => {
-      const response = await fetch(url);
-      return response.ok ? await response.text() : null;
-    };
-    const [previous, current] =
-      view.state.revision > 1
-        ? await Promise.all([
-            text(`${planPath(view.name)}/revisions/${view.state.revision - 1}`),
-            text(`/plan/${encodeURIComponent(view.name)}.html`),
-          ])
-        : [null, null];
+    update({ decisions: message.decisions, defaults: message.answers, answers, changes: null });
+    // the frame stays unseen until it has applied these and painted (PlanFrame)
+    const { previous, current } = await changeTexts(view.name, view.state.revision);
     toSdk({
       type: 'init',
       // the reader's own: the plan shows its pre-picks as recommendations (sdk.ts markRecommended)
@@ -235,6 +239,11 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
       theme: currentTheme(),
     });
     if (!readOnly) await saveAnswers();
+  } else if (message.type === 'painted') {
+    // set up and drawn: PlanFrame shows it now, never before
+    const key = frame()?.dataset.key ?? null;
+    update({ frameReady: key });
+    timeFrameReady(key ?? '', `${view.name} rev ${view.state.revision}`);
   } else if (message.type === 'answers' && !readOnly) {
     const answers: Answers = { ...getState().answers };
     for (const id of message.changed) {
@@ -277,6 +286,7 @@ export function stepChange(by: -1 | 0 | 1): void {
 async function saveAnswers(): Promise<void> {
   const { view, decisions, answers, defaults } = getState();
   if (!view) return;
+  answerSaves += 1;
   await guard(() => api('POST', `${planPath(view.name)}/answers`, { decisions, answers, defaults }));
 }
 

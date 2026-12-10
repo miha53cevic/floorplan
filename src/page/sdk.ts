@@ -425,14 +425,27 @@ function start(): void {
     if (event.source !== window.parent) return;
     const message = event.data;
     if (message.type === 'init') {
-      readOnly = message.readOnly;
-      commenting = message.commenting;
-      paintTheme(message.theme);
-      markRecommended(decisions);
-      applyAnswers(decisions, message.answers);
-      notePicked();
-      if (message.previous && message.current) markChanged(message.previous, message.current);
-      if (message.scrollY) window.scrollTo(0, message.scrollY);
+      try {
+        readOnly = message.readOnly;
+        commenting = message.commenting;
+        paintTheme(message.theme);
+        markRecommended(decisions);
+        applyAnswers(decisions, message.answers);
+        notePicked();
+        if (message.previous && message.current) markChanged(message.previous, message.current);
+        if (message.scrollY) window.scrollTo(0, message.scrollY);
+      } finally {
+        // the page shows this frame only now, so the reader never sees it half set up (PlanFrame); after
+        // the next frame, or a moment, should a browser hold back frames of a frame it isn't showing
+        let said = false;
+        const painted = () => {
+          if (said) return;
+          said = true;
+          post({ type: 'painted' });
+        };
+        requestAnimationFrame(painted);
+        setTimeout(painted, 50);
+      }
     } else if (message.type === 'commenting') {
       commenting = message.on;
       if (!commenting) setHovered(null);

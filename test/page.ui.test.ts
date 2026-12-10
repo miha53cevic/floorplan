@@ -410,17 +410,28 @@ describe('the plan menu', () => {
   test('lists the other plans, finished ones under Done, and opens one', async () => {
     writeFileSync(join(planner.root, '.floorplan/other.html'), '<html><body><main>other</main></body></html>');
     await until(() => $('#plan-other'), 'the other plan');
+    // the plan on screen has painted: it's what stays behind while the other one loads
+    await fromSdk({ type: 'painted' });
     expect(must('[role=group][aria-label=Plans]').textContent).toContain('other');
     await click('#plan-other');
     await until(() => $('[data-part=frame]')?.getAttribute('src') === '/plan/other.html?rev=1', 'the other plan');
-    // no flicker: the old plan stays, dimmed, until the new one is ready, and the rail never goes
+    // no flicker: the old plan stays, as it was, until the new one has painted, and the rail never goes
     expect($('[data-part=empty]')).toBeNull();
     expect($('[data-part=rail]')).not.toBeNull();
-    expect($('[data-part=frame-behind]')?.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?rev=\d+$/);
-    expect($('[data-part=loading]')).not.toBeNull();
+    const behind = must('[data-part=frame-behind]');
+    expect(behind.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?rev=\d+$/);
+    // a quick swap shows nothing in between: no dim, no loading line
+    expect(behind.className).not.toContain('opacity-45');
+    expect($('[data-part=loading]')).toBeNull();
     await fromSdk({ type: 'ready', decisions: [], answers: {} });
+    expect(must('[data-part=frame]').className).toContain('opacity-0');
+    // a slow one (past 250 ms) dims the old plan and shows the line
+    await until(() => $('[data-part=loading]'), 'the loading line once slow');
+    expect(must('[data-part=frame-behind]').className).toContain('opacity-45');
+    await fromSdk({ type: 'painted' });
     await until(() => !$('[data-part=frame-behind]'), 'the old plan gone');
     expect($('[data-part=loading]')).toBeNull();
+    expect(must('[data-part=frame]').className).not.toContain('opacity-0');
     expect(location.search).toBe('?plan=other');
     expect(document.title).toBe('other · floorplan');
   });

@@ -44,14 +44,18 @@ describe('the planner page', () => {
     expect(must('[data-part=status]').dataset.agent).toBe('none');
   });
 
-  test('the first plan shows as a skeleton until its SDK is ready, then the frame takes its place', async () => {
+  test('the first plan shows as a skeleton until its SDK has painted, then the frame takes its place', async () => {
     // nothing behind it: the plan's shape stands in, not a loading line over an empty pane
     expect($('[data-part=plan-skeleton]')).not.toBeNull();
     expect($('[data-part=loading]')).toBeNull();
-    expect(must('[data-part=frame]').className).toContain('invisible');
+    expect(must('[data-part=frame]').className).toContain('opacity-0');
+    // ready is not enough: the frame hasn't had init yet (theme, picks, marks, scroll)
     await fromSdk({ type: 'ready', decisions: [], answers: {} });
+    expect($('[data-part=plan-skeleton]')).not.toBeNull();
+    expect(must('[data-part=frame]').className).toContain('opacity-0');
+    await fromSdk({ type: 'painted' });
     await until(() => !$('[data-part=plan-skeleton]'), 'the skeleton gone');
-    expect(must('[data-part=frame]').className).not.toContain('invisible');
+    expect(must('[data-part=frame]').className).not.toContain('opacity-0');
   });
 
   test('lists the plan’s decisions once its SDK is ready', async () => {

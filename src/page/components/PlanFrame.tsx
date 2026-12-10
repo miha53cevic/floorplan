@@ -7,8 +7,10 @@ import { usePlanner } from '../store.ts';
 import { frameStart } from '../timings.ts';
 import { PlanSkeleton } from './PlannerSkeleton.tsx';
 
-/** How long a new frame may take to say ready before it's shown anyway (a plan whose page broke) */
+/** How long a new frame may take to say painted before it's shown anyway (a plan whose page broke) */
 const READY_WITHIN_MS = 5000;
+/** A new frame not painted by then is slow (a plan pulling CDN scripts): the old one dims and the loading line shows */
+const SLOW_AFTER_MS = 250;
 
 // scripts run and the plan's own popups open; no same origin, so it can't reach the page or the API
 const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
@@ -46,7 +48,8 @@ type Frame = { key: string; src: string; title: string };
 
 /**
  * The open plan in a sandboxed frame. A new revision, or another plan, is a new frame (its `key`):
- * it loads hidden behind the one shown, dimmed, until its SDK says ready, then takes its place. With
+ * it loads unseen over the one shown until its SDK has applied init and painted, then takes its place
+ * whole. Past SLOW_AFTER_MS the old one dims and the loading line runs. With
  * nothing to show behind it (the first plan this tab shows) a plan's skeleton stands in.
  */
 export function PlanFrame() {
@@ -57,6 +60,7 @@ export function PlanFrame() {
   // the last frame that was ready, kept on screen while the next one loads
   const last = useRef<Frame | null>(null);
   const [late, setLate] = useState<string | null>(null);
+  const [slow, setSlow] = useState<string | null>(null);
   // another plan took the last one's place: the old frame stays under the new one while it fades in
   const fading = useRef<{ from: Frame; to: string } | null>(null);
   const current = useRef<HTMLIFrameElement>(null);
@@ -70,8 +74,8 @@ export function PlanFrame() {
   }, [key]);
   useEffect(() => {
     if (!key || frameReady === key) return;
-    const timer = setTimeout(() => setLate(key), READY_WITHIN_MS);
-    return () => clearTimeout(timer);
+    const timers = [setTimeout(() => setSlow(key), SLOW_AFTER_MS), setTimeout(() => setLate(key), READY_WITHIN_MS)];
+    return () => timers.forEach(clearTimeout);
   }, [key, frameReady]);
   const isReady = Boolean(key) && (frameReady === key || late === key);
   useLayoutEffect(() => {
@@ -123,6 +127,8 @@ export function PlanFrame() {
   }
   const outgoing = ready && fading.current?.to === key ? fading.current.from : null;
   const behind = !ready && last.current && last.current.key !== key ? last.current : outgoing;
+  // a quick swap shows nothing in between; only a slow one dims the old frame and shows the line
+  const waiting = !ready && slow === key;
   const frames = [...(behind ? [{ ...behind, current: false }] : []), { key, src, title: view.name, current: true }];
   return (
     <div className='relative min-h-0 min-w-0'>
@@ -139,12 +145,12 @@ export function PlanFrame() {
           tabIndex={frame.current ? undefined : -1}
           className={
             frame.current
-              ? `${FRAME} ${ready ? '' : 'invisible'}`
-              : `${FRAME} pointer-events-none opacity-45 [transition:opacity_var(--motion)]`
+              ? `${FRAME} ${ready ? '' : 'pointer-events-none opacity-0'}`
+              : `${FRAME} pointer-events-none ${waiting ? 'opacity-45' : ''} [transition:opacity_var(--motion)]`
           }
         />
       ))}
-      {!ready && (behind ? <LoadingLine /> : <PlanSkeleton />)}
+      {!ready && (behind ? waiting && <LoadingLine /> : <PlanSkeleton />)}
     </div>
   );
 }
