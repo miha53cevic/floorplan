@@ -1,10 +1,12 @@
-// The page's settings, per machine (~/.floorplan/settings.json): the theme, and the rail's state
-// and width. Pure: the page bundles this file for the limits and defaults.
+// The page's settings, per machine (~/.floorplan/settings.json): the theme, and the drawer's state
+// and width (`railOpen`/`railWidth`: the names from when it was a rail, kept so saved files still read). Pure: the page bundles this file for the limits and defaults.
 import { DEFAULT_THEME, isThemeName } from './theme.ts';
 
 export type Settings = {
   theme: string;
+  /** The drawer (Chat or Decisions) is open */
   railOpen: boolean;
+  /** The drawer's width */
   railWidth: number;
   /** The page's size in percent, one of UI_ZOOMS: the whole page zoomed, the plan too */
   uiZoom: number;
@@ -14,7 +16,7 @@ export type Settings = {
   liveMocks: boolean;
 };
 
-// lens's Ask rail's limits
+// the drawer's limits (lens's Ask rail's)
 export const RAIL_WIDTH = { min: 280, max: 720 };
 
 /** lens's UI size steps, in percent: the browser's own (lens's cli-app/zoom.ts) */
@@ -22,7 +24,8 @@ export const UI_ZOOMS = [80, 90, 100, 110, 125, 150];
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: DEFAULT_THEME,
-  railOpen: true,
+  // the plan full width until the reader opens the drawer
+  railOpen: false,
   railWidth: 340,
   uiZoom: 100,
   timings: true,

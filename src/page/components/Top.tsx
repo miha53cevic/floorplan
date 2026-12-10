@@ -1,4 +1,4 @@
-// The top bar, laid out as lens's viewer header: the name, then the rail's and the page's controls
+// The top bar, laid out as lens's viewer header: the name, then the drawer's pair, Comment and Build it
 // on the right, ending in the theme and the ⋯ menu.
 import {
   Check,
@@ -6,10 +6,10 @@ import {
   ChevronUp,
   Copy,
   Ellipsis,
+  Hammer,
   Keyboard,
   Minus,
   MousePointerClick,
-  PanelRight,
   Plus,
   Power,
   Trash2,
@@ -35,9 +35,9 @@ import {
   showKeys,
   stepChange,
   stepZoom,
-  toggleRail,
 } from '../actions.ts';
 import { usePlanner } from '../store.ts';
+import { PanelToggle } from './PanelToggle.tsx';
 
 const THEME_OPTIONS: ThemeOption[] = THEMES.map(({ name, bg, accent }) => ({ name, bg, accent }));
 const done = (plan: PlanSummary): boolean => isClosed(plan.status);
@@ -181,8 +181,9 @@ function Changes() {
 export function Top() {
   const view = usePlanner((state) => state.view);
   const commenting = usePlanner((state) => state.commenting);
-  const settings = usePlanner((state) => state.settings);
-  const queued = view?.state.queue.length ?? 0;
+  const theme = usePlanner((state) => state.settings.theme);
+  const busy = usePlanner((state) => state.busy);
+  const open = view !== null && !isClosed(view.state.status);
   return (
     <TopBar>
       <Brand />
@@ -194,6 +195,7 @@ export function Top() {
       )}
       <Changes />
       <span className='flex-1' />
+      {view && <PanelToggle />}
       {/* a mode, so it says so in words; highlighted only while on, and not in the accent */}
       <Button
         size='sm'
@@ -207,27 +209,14 @@ export function Top() {
       >
         <MousePointerClick size={14} /> Comment
       </Button>
-      {/* open is the rail's usual state: its button is never highlighted */}
-      <IconButton
-        label={settings.railOpen ? 'Hide the rail' : 'Show the rail'}
-        data-part='rail-toggle'
-        shortcut={'\\'}
-        data-open={settings.railOpen || undefined}
-        onClick={toggleRail}
-      >
-        <PanelRight size={16} />
-        {/* a closed rail still says what's waiting in it, so nothing unsent is out of sight */}
-        {!settings.railOpen && queued > 0 && (
-          <span
-            data-part='rail-badge'
-            className='absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-2xs font-bold text-accent-fg'
-          >
-            {queued}
-          </span>
-        )}
-      </IconButton>
+      {/* the loop's last step, so the one button in the accent; it asks first (ConfirmDialog) */}
+      {open && (
+        <Button size='sm' variant='primary' data-part='build' disabled={busy} onClick={() => askConfirm('build')}>
+          <Hammer size={13} /> Build it…
+        </Button>
+      )}
       <TopBarDivider />
-      <ThemeMenu theme={settings.theme} themes={THEME_OPTIONS} onPick={pickTheme} />
+      <ThemeMenu theme={theme} themes={THEME_OPTIONS} onPick={pickTheme} />
       <MoreMenu />
     </TopBar>
   );

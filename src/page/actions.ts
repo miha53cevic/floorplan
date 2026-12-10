@@ -132,7 +132,10 @@ export async function refresh(again = true): Promise<void> {
   const before = getState();
   const samePlan = Boolean(view && before.view && view.name === before.view.name);
   // a new reply from the agent: marked where the reader isn't looking
-  const replied = samePlan && agentReplies(view) > agentReplies(before.view);
+  const replies = samePlan ? agentReplies(view) - agentReplies(before.view) : 0;
+  const replied = replies > 0;
+  // the dock's peek counts the replies the chat didn't show as they came
+  const chatShown = before.settings.railOpen && before.railTab === 'chat';
   update({
     plans,
     loaded: true,
@@ -143,7 +146,8 @@ export async function refresh(again = true): Promise<void> {
     ...(samePlan && before.decisions.length > 0
       ? {}
       : { decisions: view?.state.decisions ?? [], defaults: view?.state.defaults ?? {} }),
-    ...(replied && before.railTab !== 'chat' ? { chatUnseen: true } : {}),
+    ...(replied && !chatShown ? { unseenReplies: before.unseenReplies + replies } : {}),
+    ...(samePlan ? {} : { unseenReplies: 0 }),
     ...(replied && document.visibilityState === 'hidden' ? { tabUnseen: true } : {}),
   }); // the first answer: the page is on screen with what it shows
   if (!before.loaded) timeLoad(view ? `${view.name} rev ${view.state.revision}` : 'no plan');
@@ -151,7 +155,7 @@ export async function refresh(again = true): Promise<void> {
 
 /**
  * Switches to another plan. What's shown stays until the new plan arrives (refresh swaps it whole),
- * and its frame until the new one is ready (PlanFrame): no empty pane, no rail that comes and goes.
+ * and its frame until the new one is ready (PlanFrame): no empty pane, no drawer that comes and goes.
  */
 export function openPlan(name: string): void {
   if (getState().name === name) return;
@@ -238,6 +242,7 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
       current,
       theme: currentTheme(),
     });
+    pinsToSdk();
     if (!readOnly) await saveAnswers();
   } else if (message.type === 'painted') {
     // set up and drawn: PlanFrame shows it now, never before
@@ -254,10 +259,14 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
     update({ answers });
     await saveAnswers();
   } else if (message.type === 'pick' && !readOnly) {
+    // an edit under way is saved first, so nothing typed is lost; then the composer takes the new comment
+    if (getState().editing) await saveEdit();
     update({ pick: { target: message.target, text: '' } });
-    showRailTab('chat');
-    if (!getState().settings.railOpen) toggleRail();
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[name=pick-text]')?.focus());
+    focusComposer('pick-text');
+  } else if (message.type === 'comment-edit' && !readOnly) {
+    startEdit(message.id);
+  } else if (message.type === 'comment-delete' && !readOnly) {
+    await removeComment(message.id);
   } else if (message.type === 'scroll') {
     scrolled.set(view.name, message.y);
   } else if (message.type === 'timing') {
@@ -290,6 +299,31 @@ async function saveAnswers(): Promise<void> {
   await guard(() => api('POST', `${planPath(view.name)}/answers`, { decisions, answers, defaults }));
 }
 
+/** The queued comments, as the plan's pins (sdk.ts drawPins): sent whenever they or the one being edited change. */
+export function pinsToSdk(): void {
+  const { view, editing } = getState();
+  const queue = view && !closed(view) ? view.state.queue : [];
+  const pins = queue.flatMap((comment, at) =>
+    comment.target.selector
+      ? [
+          {
+            id: comment.id,
+            n: at + 1,
+            selector: comment.target.selector,
+            label: comment.target.label,
+            text: comment.text,
+          },
+        ]
+      : [],
+  );
+  toSdk({ type: 'comments', pins, editing: editing?.id ?? null });
+}
+
+/** Focuses the composer's box once React has drawn it in its new mode. */
+function focusComposer(name: 'message' | 'pick-text' | 'edit-text'): void {
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(`[name=${name}]`)?.focus());
+}
+
 export function reveal(selector: string | null): void {
   if (selector) toSdk({ type: 'reveal', selector });
 }
@@ -302,7 +336,7 @@ export function setCommenting(on: boolean): void {
 /** A built or ended plan takes nothing more until `floorplan open` reopens it. */
 export const closed = (view: PlanView | null): boolean => isClosed(view?.state.status);
 
-/** An answer picked in the rail: saved, and the plan's inputs follow. */
+/** An answer picked in the drawer: saved, and the plan's inputs follow. */
 export async function setAnswer(id: string, answer: Answer | undefined): Promise<void> {
   const { view } = getState();
   if (!view || closed(view)) return;
@@ -314,9 +348,12 @@ export async function setAnswer(id: string, answer: Answer | undefined): Promise
   await saveAnswers();
 }
 
+/** A queued comment, from its pin or the tray, opens in the composer to edit; a new one being written is dropped. */
 export function startEdit(id: string): void {
   const comment = getState().view?.state.queue.find((queued) => queued.id === id);
-  if (comment) update({ editing: { id, text: comment.text } });
+  if (!comment) return;
+  update({ editing: { id, text: comment.text }, pick: null });
+  focusComposer('edit-text');
 }
 
 export const setEditText = (text: string): void => {
@@ -337,9 +374,48 @@ export async function saveEdit(): Promise<void> {
   });
 }
 
-export function showRailTab(railTab: RailTab): void {
-  update(railTab === 'chat' ? { railTab, chatUnseen: false } : { railTab });
+// ---- the drawer: Chat or Decisions, over the plan ----
+
+const drawer = (): HTMLElement | null => document.getElementById('drawer');
+
+/** Opens the drawer on a side (or switches to it); the chat shown, its replies are seen. */
+export function showDrawer(side: RailTab): void {
+  const opening = !getState().settings.railOpen;
+  update(side === 'chat' ? { railTab: side, unseenReplies: 0 } : { railTab: side });
+  if (!opening) return;
+  void saveSettings({ railOpen: true });
+  // after React has drawn it
+  requestAnimationFrame(() => slideIn(drawer(), 'right'));
 }
+
+/** Closes the drawer, sliding it out. */
+export function closeDrawer(): void {
+  if (!getState().settings.railOpen) return;
+  const element = drawer();
+  // pressed again while it slides out: it stays
+  if (stay(element)) return;
+  slideOut(element, 'right', () => void saveSettings({ railOpen: false }));
+}
+
+/** 1 and 2, and the top bar's pair: a side opens the drawer on it, or closes it when it's the one shown. */
+export function toggleDrawer(side: RailTab): void {
+  const { settings, railTab } = getState();
+  if (settings.railOpen && railTab === side) closeDrawer();
+  else showDrawer(side);
+}
+
+/** [ and ], and the edge's keys: the drawer narrower or wider, within its limits, saved. */
+export function setDrawerWidth(width: number): void {
+  const railWidth = Math.round(Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, width)));
+  if (railWidth !== getState().settings.railWidth) void saveSettings({ railWidth });
+}
+
+export const resizeDrawer = (by: number): void => setDrawerWidth(getState().settings.railWidth + by);
+
+/** The peek's ×: the replies stay in the chat, the notice goes. */
+export const dismissPeek = (): void => update({ unseenReplies: 0 });
+
+export const setTrayOpen = (trayOpen: boolean): void => update({ trayOpen });
 
 // ---- comments and sends ----
 
@@ -404,8 +480,8 @@ export async function send(kind: SendKind): Promise<void> {
     await refresh();
   });
   update({ busy: false });
-  // what was sent, and the agent's answer to it, are in Chat
-  if (sent && kind !== 'end') showRailTab('chat');
+  // what was sent, and the agent's answer to it, are in Chat: an open drawer turns to it
+  if (sent && kind !== 'end' && getState().settings.railOpen) showDrawer('chat');
 }
 
 export const askConfirm = (confirm: 'build' | 'end' | null): void => update({ confirm });
@@ -413,8 +489,7 @@ export const askConfirm = (confirm: 'build' | 'end' | null): void => update({ co
 /** The Build it dialog's Answer: to the decision, in the Decisions tab and in the plan. */
 export function answerDecision(id: string): void {
   askConfirm(null);
-  showRailTab('decisions');
-  if (!getState().settings.railOpen) toggleRail();
+  showDrawer('decisions');
   reveal(`[data-decision="${CSS.escape(id)}"]`);
   requestAnimationFrame(() =>
     document.querySelector(`[data-decision-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }),
@@ -426,7 +501,7 @@ export async function copyPlanPath(): Promise<void> {
   if (view) await guard(() => navigator.clipboard.writeText(view.file));
 }
 
-// ---- settings: the theme and the rail ----
+// ---- settings: the theme and the drawer ----
 
 export async function saveSettings(change: Partial<Settings>): Promise<void> {
   update((state) => ({ settings: { ...state.settings, ...change } }));
@@ -442,18 +517,7 @@ export function pickTheme(theme: Settings['theme']): void {
   void saveSettings({ theme });
 }
 
-/** Opens or closes the rail, sliding it as lens's Ask rail does. */
-export function toggleRail(): void {
-  const element = document.getElementById('rail');
-  // pressed again while it slides out: it stays
-  if (stay(element)) return;
-  if (getState().settings.railOpen) return slideOut(element, 'right', () => void saveSettings({ railOpen: false }));
-  void saveSettings({ railOpen: true });
-  // after React has drawn it
-  requestAnimationFrame(() => slideIn(document.getElementById('rail'), 'right'));
-}
-
-/** The rail's width for the pointer: measured on screen, set in CSS px (they differ once the page is zoomed). */
+/** The drawer's width for the pointer: measured on screen, set in CSS px (they differ once the page is zoomed). */
 export const railWidthAt = (event: PointerEvent, panel: HTMLElement): number =>
   Math.round(
     Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, cssPx(panel.getBoundingClientRect().right - event.clientX))),
@@ -472,17 +536,10 @@ export function setLiveMocks(liveMocks: boolean): void {
 
 // ---- the keys' actions (keys.ts) ----
 
-/** Chat ↔ Decisions; a hidden rail opens on the other one. */
-export function toggleRailTab(): void {
-  const { railTab, settings } = getState();
-  showRailTab(railTab === 'chat' ? 'decisions' : 'chat');
-  if (!settings.railOpen) toggleRail();
-}
-
-/** To the message box, opening the rail for it. */
+/** To the composer, in whatever it's writing now. */
 export function focusMessage(): void {
-  if (!getState().settings.railOpen) toggleRail();
-  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[name=message]')?.focus());
+  const { pick, editing } = getState();
+  focusComposer(editing ? 'edit-text' : pick ? 'pick-text' : 'message');
 }
 
 export const showKeys = (keysOpen: boolean): void => update({ keysOpen });
@@ -515,8 +572,9 @@ export async function clearData(picks: Record<string, ClearScope>): Promise<void
   if (cleared && now !== name) history.replaceState(history.state, '', now ? `?plan=${enc(now)}` : location.pathname);
 }
 
-/** ⌘↵: a comment being written goes in first, then everything is sent. */
+/** ⌘↵: a comment being written goes in first, an edit is saved, then everything is sent. */
 export async function sendNow(): Promise<void> {
+  if (getState().editing) await saveEdit();
   if (getState().pick?.text.trim()) await addComment();
   await send('feedback');
 }

@@ -14,7 +14,7 @@ const SLOW_AFTER_MS = 250;
 
 // scripts run and the plan's own popups open; no same origin, so it can't reach the page or the API
 const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
-// while the rail's edge is dragged the frame lets the pointer through, or it would swallow the drag
+// while the drawer's edge is dragged the frame lets the pointer through, or it would swallow the drag
 const FRAME = 'absolute inset-0 size-full border-0 bg-bg [body:has([data-dragging])_&]:pointer-events-none';
 
 /** After End plan, as lens's Ended page: what happened, what was kept, how to come back. */

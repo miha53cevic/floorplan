@@ -2,16 +2,21 @@
 // frame and passed up by the SDK.
 import { PAGE_KEYS } from '../shared/keys.ts';
 import {
+  cancelEdit,
   cancelPick,
+  closeDrawer,
   focusMessage,
+  resizeDrawer,
   sendNow,
   setCommenting,
   showKeys,
   stepChange,
-  toggleRail,
-  toggleRailTab,
+  toggleDrawer,
 } from './actions.ts';
 import { getState } from './store.ts';
+
+/** [ and ] move the drawer's edge this far */
+const DRAWER_STEP = 40;
 
 /** Does what a key does. `mod`: with ⌘ or Ctrl. */
 export function runKey(key: string, mod: boolean): void {
@@ -21,13 +26,18 @@ export function runKey(key: string, mod: boolean): void {
     return;
   }
   if (key === 'Escape') {
+    // what's being written lets go first; then the drawer closes
     if (state.pick) cancelPick();
+    else if (state.editing) cancelEdit();
+    else if (state.settings.railOpen && !state.confirm && !state.keysOpen) closeDrawer();
     return;
   }
   // an open dialog takes its own keys
   if (state.confirm || state.keysOpen) return;
-  if (key === '\\') toggleRail();
-  else if (key === 'd') toggleRailTab();
+  if (key === '1') toggleDrawer('chat');
+  else if (key === '2') toggleDrawer('decisions');
+  else if (key === '[') resizeDrawer(-DRAWER_STEP);
+  else if (key === ']') resizeDrawer(DRAWER_STEP);
   else if (key === 'c') setCommenting(!state.commenting);
   else if (key === 'n') stepChange(1);
   else if (key === 'N') stepChange(-1);
@@ -51,7 +61,7 @@ export function onKeyDown(event: KeyboardEvent): void {
   if (document.querySelector('dialog[open]')) return; // Esc closes it natively
   const typing = typingIn(event.target);
   if (event.key === 'Escape') {
-    // the comment boxes take their own Esc (Rail/Drafts.tsx); the message box lets go of the keys
+    // the comment boxes take their own Esc (Composer.tsx); the message box lets go of the keys
     if (typing && (event.target as HTMLElement).getAttribute('name') === 'message') {
       (event.target as HTMLElement).blur();
     } else if (!typing) runKey('Escape', false);

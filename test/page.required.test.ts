@@ -35,8 +35,8 @@ beforeAll(async () => {
 afterAll(() => stopPlanner(planner));
 
 describe('a required decision', () => {
-  test('is tagged in the Decisions tab, with how many are left', async () => {
-    await click('#rail-tab-decisions');
+  test('is tagged in the Decisions drawer, with how many are left', async () => {
+    await click('#drawer-decisions');
     await until(() => $('[data-decision-id=storage] [data-part=required]'), 'the tag');
     expect(text('[data-part=required-left]')).toBe('· 1 required left');
     // the server keeps it
@@ -44,7 +44,8 @@ describe('a required decision', () => {
   });
 
   test('holds Build it: the dialog lists it, and Answer goes to it', async () => {
-    await click('#rail-tab-chat');
+    // the drawer closed: Answer opens it on the decision
+    await click('#drawer-decisions');
     await click('[data-part=build]');
     await until(() => $('[data-part=confirm-required]'), 'the list');
     expect(text('[data-part=confirm-required]')).toContain('Where do plans live?');
@@ -53,7 +54,7 @@ describe('a required decision', () => {
     expect($('[data-part=confirm-open]')).toBeNull();
     await click('[data-part=confirm-answer]');
     await until(() => !$('[data-part=confirm][data-kind]'), 'the confirm closed');
-    await until(() => $('[data-decision-id=storage]'), 'the Decisions tab');
+    await until(() => $('[data-decision-id=storage]'), 'the Decisions drawer');
     expect(state(planner).outbox).toEqual([]);
   });
 

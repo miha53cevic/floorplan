@@ -1,5 +1,5 @@
 // The planner on its way, in its own shape, as lens's ReviewSkeleton: what is known is real (the mark,
-// the name in the URL, whether the rail is open and how wide), the rest placeholders in the boxes the
+// the name in the URL), the rest placeholders in the boxes the
 // page will fill, so little moves when it does. Only where nothing is on screen yet (ui/Skeleton).
 import { Brand } from '../../ui/Brand.tsx';
 import { Skeleton } from '../../ui/Skeleton.tsx';
@@ -13,7 +13,7 @@ const Icon = () => (
   </span>
 );
 
-/** Top's shape: the mark, the plan's name (when the URL has it), rev, then Comment, the rail's button, the theme and ⋯. */
+/** Top's shape: the mark, the plan's name (when the URL has it), rev, then the drawer's pair, Comment, Build it, the theme and ⋯. */
 export function TopSkeleton({ name }: { name: string | null }) {
   return (
     <TopBar>
@@ -21,8 +21,9 @@ export function TopSkeleton({ name }: { name: string | null }) {
       {name ? <span className='truncate px-2 text-md font-semibold'>{name}</span> : <Skeleton size='sm' width='14ch' />}
       <Skeleton className='text-sm' width='4ch' />
       <span className='flex-1' />
+      <Skeleton size='sm' width='62px' />
       <Skeleton size='sm' width='104px' />
-      <Icon />
+      <Skeleton size='sm' width='88px' />
       <TopBarDivider />
       <Icon />
       <Icon />
@@ -67,31 +68,5 @@ export function PlanSkeleton() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The rail's shape, at its width: the tabs, a turn of the chat, the message box and Build it. */
-export function RailSkeleton({ width }: { width: number }) {
-  return (
-    <aside id='rail' data-part='rail-skeleton' style={{ width }} className='flex flex-none flex-col bg-bg'>
-      <div className='flex-none px-3 py-3'>
-        <Skeleton size='md' round />
-      </div>
-      <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-3 text-md'>
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='text-xs' width='9ch' />
-          <Skeleton width='92%' />
-          <Skeleton width='60%' />
-        </div>
-      </div>
-      <div className='flex flex-none flex-col gap-2 border-t border-line p-3'>
-        <Skeleton size='lg' className='h-[72px] rounded-lg' />
-        <div className='flex items-center gap-2'>
-          <Skeleton className='text-xs' width='14ch' />
-          <span className='flex-1' />
-          <Skeleton size='sm' width='88px' />
-        </div>
-      </div>
-    </aside>
   );
 }

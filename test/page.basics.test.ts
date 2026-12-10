@@ -41,7 +41,7 @@ describe('the planner page', () => {
     expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
     expect(text('#plan-menu')).toContain('sample');
     expect(document.title).toBe('sample · floorplan');
-    expect(must('[data-part=status]').dataset.agent).toBe('none');
+    expect(must('[data-part=dock]').dataset.agent).toBe('none');
   });
 
   test('the first plan shows as a skeleton until its SDK has painted, then the frame takes its place', async () => {
@@ -60,32 +60,37 @@ describe('the planner page', () => {
 
   test('lists the plan’s decisions once its SDK is ready', async () => {
     await fromSdk({ type: 'ready', decisions: [STORAGE], answers: { storage: 'local' } });
-    await click('#rail-tab-decisions');
+    await click('#drawer-decisions');
     await until(() => $$('[data-part=decision]').length === 1, 'the decision');
     expect(text('[data-part=decision]')).toContain('Where do plans live?');
   });
 
-  test('an answer picked in the plan shows in the rail and is saved', async () => {
+  test('an answer picked in the plan shows in the drawer and is saved', async () => {
     await fromSdk({ type: 'answers', answers: { storage: 'docs' }, changed: ['storage'] });
     await until(() => text('[data-part=decision]').includes('docs/plans/'), 'the answer');
     await until(() => state(planner).answers.storage === 'docs', 'the answer saved');
   });
 
-  test('a pick opens the comment box; a comment is queued and can be removed', async () => {
+  test('a pick turns the composer into the comment; it is queued in the tray and can be taken out', async () => {
     await fromSdk({ type: 'pick', target: { selector: '#goal > p', label: 'Goal › Make it faster.', quote: null } });
-    expect(text('[data-part=composer]')).toContain('Goal › Make it faster.');
+    expect(must('[data-part=composer]').dataset.mode).toBe('comment');
+    expect(text('[data-part=composer-mode]')).toContain('Goal › Make it faster.');
     await type('[name=pick-text]', 'By how much?');
     await click('[data-part=add-comment]');
-    await until(() => $$('[data-part=queued-comment]').length === 1, 'the queued comment');
+    await until(() => state(planner).queue.length === 1, 'the queued comment');
     expect(state(planner).queue.map((comment) => comment.text)).toEqual(['By how much?']);
+    // back to the message; the tray says one comment goes, folded until opened
+    await until(() => must('[data-part=composer]').dataset.mode === 'message', 'the message box');
+    expect(await until(() => $('[data-part=tray-toggle]')?.textContent)).toContain(
+      '1 comment goes with your next send',
+    );
+    expect($('[data-part=queued-comment]')).toBeNull();
+    await click('[data-part=tray-toggle]');
 
     await click(must('[data-part=queued-comment] [data-part=remove-comment]'));
-    await until(() => $$('[data-part=queued-comment]').length === 0, 'the comment removed');
-    expect(state(planner).queue).toEqual([]);
-    // the removed one drops away as a ghost: a copy, never counted as a draft
-    const ghosts = must('[data-part=comment-ghosts]');
-    expect(ghosts.getAttribute('aria-hidden')).toBe('true');
-    expect(ghosts.querySelector('[data-part]')).toBeNull();
+    await until(() => state(planner).queue.length === 0, 'the comment taken out');
+    // nothing queued: no tray
+    await until(() => !$('[data-part=tray]'), 'the tray gone');
   });
 
   test('Send feedback sends the message and shows it in the conversation', async () => {
@@ -93,7 +98,8 @@ describe('the planner page', () => {
     await click('[data-part=send]');
     await until(() => state(planner).outbox.length === 1, 'the send');
     expect(state(planner).outbox[0]).toMatchObject({ kind: 'feedback', message: 'Looks close.' });
-    // after a send, the rail shows the chat
+    // what was sent is in the chat
+    await click('#drawer-chat');
     await until(() => $$('[data-part=user-send]').length === 1, 'the conversation');
     expect((must('[name=message]') as HTMLTextAreaElement).value).toBe('');
   });

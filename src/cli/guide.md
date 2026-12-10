@@ -156,7 +156,7 @@ them, and no Send or Build button: the planner has both.
   waits until the user answers it (sends don't). Use it only for those; the rest keep a recommendation.
 - When a decision is made, fold it into the plan and remove the question.
 - No catch-all "Anything else?" text decision: the planner's message box is for that.
-- The user can answer in the plan or in the planner's Decisions tab; both show the same answer.
+- The user can answer in the plan or in the planner's Decisions drawer; both show the same answer.
 
 ### Visual options
 
@@ -187,4 +187,4 @@ about.
 ## Replies
 
 Keep a reply to a sentence or two: what you changed, or what you need. The user reads it in the
-planner's rail.
+planner, where it peeks over the message box.

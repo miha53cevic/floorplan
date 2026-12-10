@@ -17,6 +17,7 @@ import {
   fromPlan,
   onFrameMessage,
   onVisible,
+  pinsToSdk,
   setPageBuild,
   toSdk,
   watchStamp,
@@ -60,6 +61,8 @@ usePlanner.subscribe((state, previous) => {
   // the server wrote the size on the page too, so this changes nothing at start
   if (state.settings.uiZoom !== previous.settings.uiZoom) applyZoom(document.documentElement, state.settings.uiZoom);
   if (state.view?.name !== previous.view?.name || state.tabUnseen !== previous.tabUnseen) title();
+  // the plan's pins: the queued comments, and the one open in the composer
+  if (state.view?.state.queue !== previous.view?.state.queue || state.editing?.id !== previous.editing?.id) pinsToSdk();
 });
 
 window.addEventListener('message', (event: MessageEvent<FromSdk>) => {

@@ -3,19 +3,21 @@
 // ? dialog lists them. A new key goes here and in page/keys.ts.
 
 /** The single keys the page takes when no text field has focus */
-export const PAGE_KEYS = ['\\', 'd', 'c', 'n', 'N', 'm', '?'];
+export const PAGE_KEYS = ['1', '2', '[', ']', 'c', 'n', 'N', 'm', '?'];
 
 export type KeyHelp = { action: string; keys: string[]; hint?: string };
 
 /** The ? dialog's rows */
 export const KEY_HELP: KeyHelp[] = [
-  { action: 'Show or hide the rail', keys: ['\\'] },
-  { action: 'Chat ↔ Decisions', keys: ['d'], hint: 'opens the rail if it is hidden' },
+  { action: 'Chat', keys: ['1'], hint: 'again closes it' },
+  { action: 'Decisions', keys: ['2'], hint: 'again closes it' },
+  { action: 'Close the drawer', keys: ['Esc'], hint: 'when no comment is being written' },
+  { action: 'Drawer narrower / wider', keys: ['[', ']'] },
   { action: 'Comment on or off', keys: ['c'] },
   { action: 'Next change', keys: ['n'], hint: 'since the last revision' },
   { action: 'Previous change', keys: ['⇧N'] },
   { action: 'Write to the agent', keys: ['m'] },
   { action: 'Send', keys: ['⌘↵', 'Ctrl ↵'], hint: 'from anywhere, a comment being written included' },
-  { action: 'Leave a box, drop a new comment', keys: ['Esc'] },
+  { action: 'Leave a box, drop a new comment or an edit', keys: ['Esc'] },
   { action: 'These keys', keys: ['?'] },
 ];

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { fireEvent } from '@testing-library/dom';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Decision } from '../src/shared/types.ts';
@@ -46,7 +47,8 @@ const call = (path: string, method = 'POST', body?: unknown) =>
     headers: { 'x-planner': '1', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-const agent = () => must('[data-part=status]').dataset.agent;
+const agent = () => must('[data-part=dock]').dataset.agent;
+const drawer = () => $('[data-part=drawer]');
 
 beforeAll(async () => {
   planner = await startPlanner();
@@ -56,9 +58,12 @@ beforeAll(async () => {
 afterAll(() => stopPlanner(planner));
 
 describe('the shell, as lens lays it out', () => {
-  test('no sidebar; the rail opens on Chat; the page arrives in lens’s default theme', () => {
+  test('no sidebar; the plan full width, the drawer closed, the dock over it; lens’s default theme', () => {
     expect($('[data-part=nav]')).toBeNull();
-    expect(must('[data-part=rail]').dataset.tab).toBe('chat');
+    expect(drawer()).toBeNull();
+    expect($('[data-part=dock] [data-part=composer]')).not.toBeNull();
+    // no status bar: the agent's state is the dock's pill
+    expect(must('[data-part=status]').dataset.agent).toBe('none');
     expect(document.documentElement.dataset.appearance).toBe('dark');
     expect(document.documentElement.style.getPropertyValue('--code-bg')).toBe('#23262E');
     expect(existsSync(join(planner.home, 'settings.json'))).toBe(false);
@@ -77,12 +82,13 @@ describe('the shell, as lens lays it out', () => {
 describe('defaults are not answers', () => {
   test('a pre-picked option shows as the recommendation, not an answer, and sends nothing', async () => {
     await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'local', order: 'all' } });
-    await click('#rail-tab-decisions');
+    await click('#drawer-decisions');
     await until(() => $$('[data-part=decision]').length === 2, 'the decisions');
     const [storage] = $$('[data-part=decision]');
     expect(storage!.dataset.answered).toBe('false');
     expect(storage!.querySelector('[data-value=local]')!.textContent).toContain('recommended');
-    expect(text('#rail-tab-decisions')).toContain('2');
+    // the pair's Decisions side says how many are open
+    expect(text('[data-part=decisions-open]')).toBe('2');
     expect((must('[data-part=send]') as HTMLButtonElement).disabled).toBe(true);
     await until(() => state(planner).defaults.storage === 'local', 'the defaults saved');
     expect(state(planner).answers).toEqual({});
@@ -95,9 +101,9 @@ describe('defaults are not answers', () => {
     expect($$('[data-part=decision]')[1]!.dataset.answered).toBe('false');
   });
 
-  test('a pick in the rail is saved and goes to the plan', async () => {
+  test('a pick in the drawer is saved and goes to the plan', async () => {
     await click(must('[data-decision-id=order] input'));
-    await until(() => state(planner).answers.order !== undefined, 'the rail answer');
+    await until(() => state(planner).answers.order !== undefined, 'the drawer answer');
     expect($$('[data-part=decision]').every((row) => row.dataset.answered === 'true')).toBe(true);
     expect(text('[data-part=chip-decisions]')).toBe('2 decisions');
     expect((must('[data-part=send]') as HTMLButtonElement).disabled).toBe(false);
@@ -105,7 +111,7 @@ describe('defaults are not answers', () => {
 });
 
 describe('taking a choice back', () => {
-  test('a picked option clicked again in the rail clears it; Use recommended and Clear', async () => {
+  test('a picked option clicked again in the drawer clears it; Use recommended and Clear', async () => {
     const order = () => must('[data-decision-id=order]');
     await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'local', order: 'all' } });
     await until(() => order().dataset.answered === 'true', 'the saved answer');
@@ -128,14 +134,45 @@ describe('taking a choice back', () => {
 });
 
 describe('comments and the message box', () => {
-  test('a pick in the plan opens its box in Chat; Enter adds, Shift+Enter does not', async () => {
+  test('a pick turns the composer into the comment, the message kept; Enter adds, Shift+Enter does not', async () => {
+    await type('[name=message]', 'Half a thought');
     await fromSdk({ type: 'pick', target: { selector: '#goal', label: 'Goal', quote: null } });
-    expect(must('[data-part=rail]').dataset.tab).toBe('chat');
+    // the composer, not the drawer: it stays as it was
+    expect(must('[data-part=composer]').dataset.mode).toBe('comment');
+    expect(drawer()?.dataset.tab).toBe('decisions');
+    expect(text('[data-part=composer]')).toContain('Your message is kept');
     await type('[name=pick-text]', 'Why?');
     await key('[name=pick-text]', 'Enter', { shiftKey: true });
     expect(state(planner).queue).toEqual([]);
     await key('[name=pick-text]', 'Enter');
     await until(() => state(planner).queue.length === 1, 'the comment');
+    await until(() => must('[data-part=composer]').dataset.mode === 'message', 'the message back');
+    expect((must('[name=message]') as HTMLTextAreaElement).value).toBe('Half a thought');
+    await type('[name=message]', '');
+  });
+
+  test('a pin’s Edit opens its comment in the composer; Enter saves, Delete takes it out', async () => {
+    const id = state(planner).queue[0]!.id;
+    await fromSdk({ type: 'comment-edit', id });
+    expect(must('[data-part=composer]').dataset.mode).toBe('edit');
+    expect(text('[data-part=composer-mode]')).toContain('Editing comment 1');
+    expect((must('[name=edit-text]') as HTMLTextAreaElement).value).toBe('Why?');
+    await type('[name=edit-text]', 'Why so?');
+    await key('[name=edit-text]', 'Enter');
+    await until(() => state(planner).queue[0]?.text === 'Why so?', 'the edit saved');
+    // the tray's row opens it the same way; Esc lets go without saving
+    await click(await until(() => $('[data-part=tray-toggle]')));
+    await click('[data-part=queued-comment] [data-part=edit-comment]');
+    expect(must('[data-part=composer]').dataset.mode).toBe('edit');
+    await type('[name=edit-text]', 'Not this.');
+    await key('[name=edit-text]', 'Escape');
+    expect(must('[data-part=composer]').dataset.mode).toBe('message');
+    expect(state(planner).queue[0]?.text).toBe('Why so?');
+    // a pin's Delete
+    await call('/comments', 'POST', { target: { selector: '#goal', label: 'Goal', quote: null }, text: 'Drop me' });
+    await until(() => $$('[data-part=queued-comment]').length === 2, 'the second comment');
+    await fromSdk({ type: 'comment-delete', id: state(planner).queue[1]!.id });
+    await until(() => state(planner).queue.length === 1, 'the comment taken out');
   });
 
   test('Enter sends feedback and shows Chat; with nobody listening it says so', async () => {
@@ -146,7 +183,8 @@ describe('comments and the message box', () => {
     await key('[name=message]', 'Enter');
     await until(() => state(planner).outbox.length === 1, 'the send');
     expect(state(planner).outbox[0]).toMatchObject({ kind: 'feedback', message: 'Close.' });
-    await until(() => must('[data-part=rail]').dataset.tab === 'chat', 'the chat');
+    // the open drawer turns to the chat, where what was sent is
+    await until(() => drawer()?.dataset.tab === 'chat', 'the chat');
     await until(() => text('[data-part=agent]').includes('Sent, but no agent is listening'), 'the notice');
     expect(must('[data-part=agent]').dataset.state).toBe('none');
     // what it carried shows in the chat: the message first, then the decisions and the comments under their headers
@@ -157,7 +195,7 @@ describe('comments and the message box', () => {
       'Where do plans live?docs/plans/',
       'In what order?All at once',
     ]);
-    expect(text('[data-part=sent-comment]')).toBe('On “Goal”Why?');
+    expect(text('[data-part=sent-comment]')).toBe('On “Goal”Why so?');
     expect(sent.textContent!.indexOf('Close.')).toBeLessThan(sent.textContent!.indexOf('2 decisions'));
   });
 });
@@ -194,24 +232,44 @@ describe('what the agent is doing', () => {
     expect(must('[data-part=agent]').querySelectorAll('.skeleton')).toHaveLength(3);
   });
 
-  test('a reply ends the working state; on another tab it marks Chat, in a hidden tab the title', async () => {
-    await click('#rail-tab-decisions');
+  test('a reply ends the working state; with the chat not shown it peeks over the composer, in a hidden tab the title', async () => {
+    await click('#drawer-decisions');
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    expect((await call('/reply', 'POST', { text: 'Updated.' })).status).toBe(200);
-    await until(() => $('[data-part=chat-unseen]'), 'the Chat mark');
+    expect((await call('/reply', 'POST', { text: 'Updated **it**.' })).status).toBe(200);
+    await until(() => $('[data-part=reply-peek]'), 'the peek');
+    expect(text('[data-part=reply-peek-text]')).toBe('Updated it.');
     expect(document.title).toBe('● sample · floorplan');
     expect(agent()).toBe('none');
+    // the chat has no count of its own
+    expect(must('#drawer-chat').textContent).toBe('');
 
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     await until(() => document.title === 'sample · floorplan', 'the title cleared');
-    await click('#rail-tab-chat');
-    expect($('[data-part=chat-unseen]')).toBeNull();
-    expect(text('[data-part=agent-reply]')).toContain('Updated.');
+    await click('[data-part=peek-open]');
+    expect(drawer()?.dataset.tab).toBe('chat');
+    expect($('[data-part=reply-peek]')).toBeNull();
+    expect(text('[data-part=agent-reply]')).toContain('Updated');
+  });
+
+  test('a reply while the chat is shown doesn’t peek; dismissed, the peek goes', async () => {
+    expect((await call('/reply', 'POST', { text: 'Seen as it came.' })).status).toBe(200);
+    await until(() => text('[data-part=conversation]').includes('Seen as it came.'), 'the reply');
+    expect($('[data-part=reply-peek]')).toBeNull();
+    await click('#drawer-chat');
+    await until(() => !drawer(), 'the drawer closed');
+    expect((await call('/reply', 'POST', { text: 'One.' })).status).toBe(200);
+    expect((await call('/reply', 'POST', { text: 'Two.' })).status).toBe(200);
+    await until(() => text('[data-part=reply-peek]').includes('2 new'), 'two unseen');
+    expect(text('[data-part=reply-peek-text]')).toBe('Two.');
+    await click('[data-part=peek-dismiss]');
+    expect($('[data-part=reply-peek]')).toBeNull();
+    await click('#drawer-chat');
+    await until(() => drawer(), 'the drawer open');
   });
 
   test('the chat follows a new reply while at its end, and stays put when scrolled up', async () => {
-    const panel = must('[data-part=rail] [role=tabpanel]');
+    const panel = must('[data-part=drawer] [role=region]');
     // happy-dom lays nothing out: the chat is given a height to scroll
     Object.defineProperty(panel, 'scrollHeight', { value: 1000, configurable: true });
     Object.defineProperty(panel, 'clientHeight', { value: 100, configurable: true });
@@ -313,25 +371,46 @@ describe('Build it and End plan ask first', () => {
     expect(text('[data-part=ended]')).toContain('floorplan open sample');
     // a closed plan has no composer: one line, and how to reopen it
     expect($('[data-part=build]')).toBeNull();
-    expect(text('[data-part=rail-foot]')).toContain('floorplan open sample');
+    expect($('[data-part=composer]')).toBeNull();
+    expect(text('[data-part=dock-closed]')).toContain('floorplan open sample');
     await click('[data-part=show-ended]');
     await until(() => $('[data-part=frame]'), 'the plan again');
   });
 });
 
-describe('the rail and the theme, saved per machine', () => {
-  test('the rail closes and opens, and that is saved; closed, it shows the queued count', async () => {
+describe('the drawer and the theme, saved per machine', () => {
+  test('the pair opens the drawer on a side, switches, and closes it from the side shown; saved', async () => {
     writeFileSync(
       join(planner.root, '.floorplan/sample/state.json'),
-      JSON.stringify({ ...state(planner), status: 'open' }),
+      JSON.stringify({ ...state(planner), queue: [], status: 'open' }),
     );
     await call('/comments', 'POST', { target: { selector: '#goal', label: 'Goal', quote: null }, text: 'More?' });
-    await click('[data-part=rail-toggle]');
-    await until(() => !$('[data-part=rail]'), 'the rail closed');
+    await until(() => drawer(), 'the drawer open');
+    if (drawer()!.dataset.tab !== 'chat') await click('#drawer-chat');
+    expect(must('#drawer-chat').getAttribute('aria-pressed')).toBe('true');
+    await click('#drawer-decisions');
+    expect(drawer()?.dataset.tab).toBe('decisions');
+    await click('#drawer-decisions');
+    await until(() => !drawer(), 'the drawer closed');
     await until(() => settings().railOpen === false, 'the setting saved');
-    expect(await until(() => $('[data-part=rail-badge]')?.textContent)).toBe('1');
-    await click('[data-part=rail-toggle]');
-    await until(() => $('[data-part=rail]'), 'the rail open');
+    // what's queued shows without it
+    expect(await until(() => $('[data-part=tray-toggle]')?.textContent)).toContain('1 comment');
+    await click('#drawer-chat');
+    await until(() => drawer()?.dataset.tab === 'chat', 'the drawer open on Chat');
+    await until(() => settings().railOpen === true, 'saved open');
+  });
+
+  test('the drawer’s edge takes keys and a double-click, and the width is saved', async () => {
+    const edge = must('[data-part=resizer]');
+    expect(edge.getAttribute('role')).toBe('separator');
+    expect(edge.getAttribute('aria-valuenow')).toBe('340');
+    await key('[data-part=resizer]', 'ArrowLeft');
+    await until(() => settings().railWidth === 360, 'wider');
+    expect(drawer()!.style.width).toBe('360px');
+    await key('[data-part=resizer]', 'End');
+    await until(() => settings().railWidth === 280, 'the narrowest');
+    fireEvent.doubleClick(edge);
+    await until(() => settings().railWidth === 340, 'back to 340');
   });
 
   test('a theme pick paints the page and is saved', async () => {
@@ -349,31 +428,40 @@ describe('the rail and the theme, saved per machine', () => {
 });
 
 describe('keys, as lens has them', () => {
-  test('single keys switch the rail’s tab, comment mode and the rail; not while typing', async () => {
-    const tab = () => must('[data-part=rail]').dataset.tab;
-    const before = tab();
+  test('1 and 2 open, switch and close the drawer; Esc closes it; [ and ] resize it; not while typing', async () => {
+    const tab = () => drawer()?.dataset.tab;
+    expect(tab()).toBe('chat');
+    await key('body', '2');
+    expect(tab()).toBe('decisions');
+    await key('body', '2');
+    await until(() => !drawer(), 'closed by 2');
+    await key('body', '1');
+    expect(tab()).toBe('chat');
+    // a digit typed in the message box is only a digit
+    await key('[name=message]', '2');
+    expect(tab()).toBe('chat');
+    // \ and d are no longer the drawer's
     await key('body', 'd');
-    expect(tab()).not.toBe(before);
-    await key('body', 'd');
-    expect(tab()).toBe(before);
-    // a letter typed in the message box is only a letter
-    await key('[name=message]', 'd');
-    expect(tab()).toBe(before);
+    expect(tab()).toBe('chat');
     const commenting = must('[data-part=comment-toggle]').getAttribute('aria-pressed');
     await key('body', 'c');
     expect(must('[data-part=comment-toggle]').getAttribute('aria-pressed')).not.toBe(commenting);
     await key('body', 'c');
-    await key('body', '\\');
-    await until(() => !$('[data-part=rail]'), 'the rail closed');
-    await key('body', '\\');
-    await until(() => $('[data-part=rail]'), 'the rail open');
+    await key('body', ']');
+    await until(() => settings().railWidth === 380, 'wider by 40');
+    await key('body', '[');
+    await until(() => settings().railWidth === 340, 'back');
+    await key('body', 'Escape');
+    await until(() => !drawer(), 'closed by Esc');
+    await key('body', '1');
+    await until(() => drawer(), 'open again');
   });
 
   test('a key pressed in the plan comes up from its SDK; ? lists them all', async () => {
-    const before = must('[data-part=rail]').dataset.tab;
-    await fromSdk({ type: 'key', key: 'd', mod: false });
-    expect(must('[data-part=rail]').dataset.tab).not.toBe(before);
-    await fromSdk({ type: 'key', key: 'd', mod: false });
+    await fromSdk({ type: 'key', key: '2', mod: false });
+    expect(drawer()?.dataset.tab).toBe('decisions');
+    await fromSdk({ type: 'key', key: '1', mod: false });
+    expect(drawer()?.dataset.tab).toBe('chat');
     await key('body', '?');
     await until(() => $$('[data-part=key-row]').length > 5, 'the keys');
     await click('[data-part=keys-close]');
@@ -415,9 +503,9 @@ describe('the plan menu', () => {
     expect(must('[role=group][aria-label=Plans]').textContent).toContain('other');
     await click('#plan-other');
     await until(() => $('[data-part=frame]')?.getAttribute('src') === '/plan/other.html?rev=1', 'the other plan');
-    // no flicker: the old plan stays, as it was, until the new one has painted, and the rail never goes
+    // no flicker: the old plan stays, as it was, until the new one has painted, and the drawer never goes
     expect($('[data-part=empty]')).toBeNull();
-    expect($('[data-part=rail]')).not.toBeNull();
+    expect(drawer()).not.toBeNull();
     const behind = must('[data-part=frame-behind]');
     expect(behind.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?rev=\d+$/);
     // a quick swap shows nothing in between: no dim, no loading line

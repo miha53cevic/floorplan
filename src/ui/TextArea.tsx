@@ -4,7 +4,7 @@ import { cn } from './cn.ts';
 interface TextAreaProps extends ComponentProps<'textarea'> {
   /** The code's font */
   mono?: boolean;
-  /** No border or padding of its own: it sits in a box that has them (the rail's composer) */
+  /** No border or padding of its own: it sits in a box that has them (the dock's composer) */
   bare?: boolean;
 }
 

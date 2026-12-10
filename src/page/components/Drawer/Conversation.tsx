@@ -1,6 +1,7 @@
 // The chat, as a thread: your sends are bubbles on the right (the message, then the decisions and the
 // comments under their own headers), the agent's replies open prose on the left, a rule above the reply
-// that moved the plan to a new revision; then what the agent is doing now, and the comments not sent yet.
+// that moved the plan to a new revision; then what the agent is doing now. Comments not sent yet are the
+// dock's tray and the plan's pins, not here.
 import { Clock, Hammer, MessageSquare, Power, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
@@ -14,7 +15,6 @@ import { reveal, stepChange } from '../../actions.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { Markdown } from '../../markdown.tsx';
 import { usePlanner } from '../../store.ts';
-import { Drafts } from './Drafts.tsx';
 import { Receipt } from './Receipt.tsx';
 
 type UserEntry = Extract<ConversationEntry, { from: 'user' }>;
@@ -249,7 +249,6 @@ export function Conversation() {
       {queued.map((entry) => (
         <Sent key={entry.at} entry={entry} queued />
       ))}
-      <Drafts />
     </section>
   );
 }

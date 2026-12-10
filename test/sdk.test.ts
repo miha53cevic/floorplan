@@ -224,3 +224,50 @@ describe('visual options', () => {
     expect(calls).toEqual([{ preventScroll: true }]);
   });
 });
+
+describe('the queued comments’ pins', () => {
+  const pin = (id: string, n: number, selector = '#goal') => ({
+    id,
+    n,
+    selector,
+    label: 'Goal',
+    text: `Comment ${id}`,
+  });
+  const posted: unknown[] = [];
+  const listen = (event: MessageEvent) => void posted.push(event.data);
+
+  test('one per comment beside its block, numbered; the one being edited is ringed; none for a block not there', () => {
+    load(readFileSync(FIXTURE, 'utf8'));
+    sdk.drawPins([pin('a', 1), pin('b', 2), pin('c', 3, '#nowhere')], 'b');
+    const pins = [...document.querySelectorAll<HTMLElement>('.__lp-pin')];
+    expect(pins.map((box) => box.querySelector('button')!.textContent)).toEqual(['1', '2', '3']);
+    expect(pins.map((box) => box.classList.contains('__lp-editing'))).toEqual([false, true, false]);
+    expect(pins[2]!.hidden).toBe(true);
+    // folded: the cards are shut until asked for
+    expect(pins.some((box) => box.classList.contains('__lp-open'))).toBe(false);
+    expect(pins[0]!.querySelector('.__lp-pin-text')!.textContent).toBe('Comment a');
+  });
+
+  test('a click holds a card open; its Edit and Delete go to the page', async () => {
+    window.addEventListener('message', listen);
+    const box = document.querySelector<HTMLElement>('.__lp-pin')!;
+    box.querySelector<HTMLButtonElement>('.__lp-pin-badge')!.click();
+    expect(box.classList.contains('__lp-open')).toBe(true);
+    const [edit, remove] = box.querySelectorAll<HTMLButtonElement>('.__lp-pin-act');
+    edit!.click();
+    expect(box.classList.contains('__lp-open')).toBe(false);
+    remove!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    window.removeEventListener('message', listen);
+    // (earlier tests' marks post too: only the pins' messages count here)
+    expect(posted.filter((message) => String((message as { type: string }).type).startsWith('comment-'))).toEqual([
+      { type: 'comment-edit', id: 'a' },
+      { type: 'comment-delete', id: 'a' },
+    ]);
+  });
+
+  test('no comments, no pins', () => {
+    sdk.drawPins([], null);
+    expect(document.querySelector('.__lp-pins')).toBeNull();
+  });
+});

@@ -32,9 +32,12 @@ export type PageState = {
   confirm: 'build' | 'end' | null;
   /** The queued comment being rewritten, and its text so far */
   editing: { id: string; text: string } | null;
+  /** The drawer's side: shown when it's open (settings.railOpen), and the one it opens on */
   railTab: RailTab;
-  /** The agent replied while Chat wasn't the tab in front */
-  chatUnseen: boolean;
+  /** Agent replies that came while the chat wasn't open: the dock's peek shows the latest; 0 once seen or dismissed */
+  unseenReplies: number;
+  /** The dock's tray of queued comments is expanded (it starts folded) */
+  trayOpen: boolean;
   /** The agent replied while this browser tab wasn't in front: the tab's title is marked */
   tabUnseen: boolean;
   /**
@@ -69,7 +72,8 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   confirm: null,
   editing: null,
   railTab: 'chat',
-  chatUnseen: false,
+  unseenReplies: 0,
+  trayOpen: false,
   tabUnseen: false,
   changes: null,
   loaded: false,

@@ -129,7 +129,14 @@ export type FromSdk =
   /** a page key pressed while the plan had focus (keys.ts); `mod`: with ⌘ or Ctrl */
   | { type: 'key'; key: string; mod: boolean }
   /** how long one of the SDK's steps took, for the timings (page/timings.ts posts it) */
-  | { type: 'timing'; name: string; ms: number; detail?: string };
+  | { type: 'timing'; name: string; ms: number; detail?: string }
+  /** a pin's Edit: the queued comment opens in the page's composer */
+  | { type: 'comment-edit'; id: string }
+  /** a pin's Delete: the queued comment goes */
+  | { type: 'comment-delete'; id: string };
+
+/** A queued comment as its pin shows it in the plan: numbered as in the page's tray */
+export type Pin = { id: string; n: number; selector: string; label: string; text: string };
 
 export type ToSdk =
   | {
@@ -143,14 +150,16 @@ export type ToSdk =
       current: string | null;
       theme: ThemeSwatch;
     }
-  /** the reader answered in the rail: the plan's inputs follow */
+  /** the reader answered in the drawer: the plan's inputs follow */
   | { type: 'answers'; answers: Answers }
   /** the reader picked another theme, or the system switched light and dark */
   | { type: 'theme'; theme: ThemeSwatch }
   | { type: 'commenting'; on: boolean }
   | { type: 'reveal'; selector: string }
   /** the reader stepped to the `index`th changed block */
-  | { type: 'step'; index: number };
+  | { type: 'step'; index: number }
+  /** the queued comments, as pins beside their blocks; `editing`: the one open in the composer, ringed */
+  | { type: 'comments'; pins: Pin[]; editing: string | null };
 
 /** What a clear covers: the plan the tab shows, or every one there is (shared by `floorplan clear` and the page). */
 export type ClearScope = 'this' | 'all';

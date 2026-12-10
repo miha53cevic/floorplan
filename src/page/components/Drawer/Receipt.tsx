@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { Decided } from '../../../shared/types.ts';
 import { cn } from '../../../ui/cn.ts';
 
-/** Long enough that three lines of the rail may not hold it. */
+/** Long enough that three lines of the drawer may not hold it. */
 const LONG = 120;
 
 function Answer({ decided }: { decided: Decided }) {

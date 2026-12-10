@@ -1,4 +1,4 @@
-// How an answer reads, for the rail, the Build it dialog and `listen`. Pure: the page bundles it.
+// How an answer reads, for the drawer, the Build it dialog and `listen`. Pure: the page bundles it.
 import type { Answer, Answers, Decision } from './types.ts';
 
 /** An answer as its values: none, one, or a multi's several. */
