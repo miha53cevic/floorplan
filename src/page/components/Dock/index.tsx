@@ -1,6 +1,6 @@
 // The dock, floating at the bottom of the pane over the plan: the agent's state (or a reply's peek), the
 // comments queued for the next send, and the composer, where everything is typed. A closed plan has none
-// of it: one line says so and how to reopen it.
+// of it: one line says so and how to reopen it, under the pill while the agent builds it.
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
 import { cn } from '../../../ui/cn.ts';
 import { closed } from '../../actions.ts';
@@ -46,7 +46,10 @@ export function Dock() {
     >
       <div className={COLUMN}>
         {isClosed ? (
-          <Closed />
+          <>
+            {agent === 'working' && <AgentPill />}
+            <Closed />
+          </>
         ) : (
           <>
             {peeking ? <ReplyPeek /> : <AgentPill />}

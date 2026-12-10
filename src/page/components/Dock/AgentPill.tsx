@@ -1,7 +1,6 @@
 // The agent's state, over the composer where the reader acts: listening, working (and for how long),
-// or nobody there. A closed plan says built or ended.
+// or nobody there. On a closed plan the dock shows it only while the agent works (building it).
 import { cn } from '../../../ui/cn.ts';
-import { isClosed } from '../../../shared/status.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 
@@ -9,17 +8,14 @@ export function AgentPill() {
   const view = usePlanner((state) => state.view);
   const { agent, working } = useAgent();
   if (!view) return null;
-  const built = view.state.status === 'built';
   const [label, dot] =
     agent === 'working'
-      ? [`${built ? 'Agent building' : 'Agent working'} · ${working}`, 'var(--accent)']
-      : isClosed(view.state.status)
-        ? [built ? 'Built' : 'Ended', built ? 'var(--add)' : 'var(--faint)']
-        : agent === 'listening'
-          ? ['Agent listening', 'var(--add)']
-          : view.state.outbox.length > 0
-            ? ['Sent · no agent is listening', 'var(--risk)']
-            : ['No agent listening', 'var(--faint)'];
+      ? [`${view.state.status === 'built' ? 'Agent building' : 'Agent working'} · ${working}`, 'var(--accent)']
+      : agent === 'listening'
+        ? ['Agent listening', 'var(--add)']
+        : view.state.outbox.length > 0
+          ? ['Sent · no agent is listening', 'var(--risk)']
+          : ['No agent listening', 'var(--faint)'];
   return (
     <span
       data-part='status'

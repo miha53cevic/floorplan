@@ -359,6 +359,13 @@ describe('Build it and End plan ask first', () => {
     await click(await until(() => $('[data-part=confirm-ok]')));
     await until(() => state(planner).outbox.length === 1, 'the build');
     expect(state(planner).outbox[0]!.kind).toBe('build');
+    // the agent takes it: the closed plan's dock says it's building, over the Built line
+    expect((await call('/listen', 'GET')).status).toBe(200);
+    const pill = await until(() => $('[data-part=status][data-agent=working]'));
+    expect(pill.textContent).toContain('Agent building');
+    expect(text('[data-part=dock-closed]')).toContain('Built');
+    expect((await call('/reply', 'POST', { text: 'Built.' })).status).toBe(200);
+    await until(() => !$('[data-part=status]'), 'the pill gone once it replied');
   });
 
   test('End plan is in the ⋯ menu, confirms in red, and leaves the Ended view', async () => {
