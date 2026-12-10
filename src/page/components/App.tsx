@@ -22,7 +22,8 @@ export function App() {
   return (
     <div className='flex h-dvh flex-col' aria-busy={!loaded || undefined}>
       {loaded ? <Top /> : <TopSkeleton name={new URLSearchParams(location.search).get('plan')} />}
-      <div className='relative flex min-h-0 flex-1'>
+      {/* clip: the drawer slides in from past the right edge, which mustn't scroll the page sideways */}
+      <div className='relative flex min-h-0 flex-1 overflow-clip'>
         <main data-part='pane' className='grid min-w-0 flex-1 bg-surface'>
           <PlanFrame />
         </main>

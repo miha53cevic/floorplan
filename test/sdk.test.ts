@@ -266,6 +266,19 @@ describe('the queued comments’ pins', () => {
     ]);
   });
 
+  test('the pins wear the reader’s theme, on any plan; the card’s actions are labelled icons', () => {
+    sdk.paintTheme({ fg: '#24292e', bg: '#ffffff', accent: '#6f42c1' } as Parameters<typeof sdk.paintTheme>[0]);
+    sdk.drawPins([pin('a', 1)], null);
+    const layer = document.querySelector<HTMLElement>('.__lp-pins')!;
+    expect(layer.style.getPropertyValue('--lp-accent')).toBe('#6f42c1');
+    expect(layer.style.getPropertyValue('--lp-on-accent')).toBe('#ffffff');
+    expect([...layer.querySelectorAll('.__lp-pin-act')].map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Edit in the message box',
+      'Delete',
+    ]);
+    expect(layer.querySelector('.__lp-pin-act svg')).not.toBeNull();
+  });
+
   test('no comments, no pins', () => {
     sdk.drawPins([], null);
     expect(document.querySelector('.__lp-pins')).toBeNull();

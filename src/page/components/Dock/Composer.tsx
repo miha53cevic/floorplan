@@ -188,8 +188,19 @@ function MessageMode() {
       data-mode='message'
       className={cn(BOX, 'border-line-strong focus-within:border-field-focus')}
     >
-      {(answers > 0 || comments > 0) && (
-        <div data-part='send-chips' className='flex flex-wrap gap-2'>
+      <TextArea
+        name='message'
+        rows={2}
+        bare
+        placeholder='Message the agent · comments and answers go along'
+        value={message}
+        onChange={(event) => setMessage(event.target.value)}
+        // Enter sends, Shift+Enter is a new line. Enter never builds.
+        onKeyDown={keys(() => void send('feedback'))}
+      />
+      {/* the toolbar: what goes along, then Send; the text above takes the full width */}
+      <div className='flex items-center gap-2'>
+        <div data-part='send-chips' className='flex min-w-0 flex-1 flex-wrap gap-2'>
           {answers > 0 && (
             <Chip part='chip-decisions' className='text-add' onClick={() => showDrawer('decisions')}>
               <SquareCheck size={12} />
@@ -203,19 +214,6 @@ function MessageMode() {
             </Chip>
           )}
         </div>
-      )}
-      <div className='flex items-end gap-2'>
-        <TextArea
-          name='message'
-          rows={2}
-          bare
-          className='min-w-0 flex-1'
-          placeholder='Message the agent · comments and answers go along'
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          // Enter sends, Shift+Enter is a new line. Enter never builds.
-          onKeyDown={keys(() => void send('feedback'))}
-        />
         <button
           type='button'
           data-part='send'

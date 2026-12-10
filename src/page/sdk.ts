@@ -5,7 +5,7 @@
 import { asList } from '../shared/answers.ts';
 import { changedBlocks, collapse, type Block } from '../shared/blocks.ts';
 import { PAGE_KEYS } from '../shared/keys.ts';
-import { applyTheme } from '../shared/theme.ts';
+import { applyTheme, isLightColor, type ThemeSwatch } from '../shared/theme.ts';
 import type { Answers, Decision, FromSdk, Pin, Target, ToSdk } from '../shared/types.ts';
 
 const PREFIX = '__lp';
@@ -16,7 +16,9 @@ const RECOMMENDED = 'data-lp-recommended';
  * A plan on planner.css wears the reader's theme, as the planner does. One that brings its own
  * styles is left as it is: its colors are its own.
  */
-export function paintTheme(theme: Parameters<typeof applyTheme>[1]): void {
+export function paintTheme(theme: ThemeSwatch): void {
+  pinTheme = theme;
+  paintPins();
   if (document.querySelector('link[rel="stylesheet"][href$="planner.css"]'))
     applyTheme(document.documentElement, theme);
 }
@@ -311,6 +313,27 @@ const PIN = 20;
 const PIN_GAP = 6;
 
 let pinLayer: HTMLElement | null = null;
+/** The reader's theme, as the page last sent it: the pins wear it on any plan, planner.css or not */
+let pinTheme: ThemeSwatch | null = null;
+
+/** lucide's pencil and trash-2, as the planner's own buttons draw them */
+const svg = (body: string) =>
+  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const PENCIL = svg(
+  '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+);
+const TRASH = svg(
+  '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+);
+
+/** The theme's colours on the pins' layer, as the variables their styles read */
+function paintPins(): void {
+  if (!pinLayer || !pinTheme) return;
+  pinLayer.style.setProperty('--lp-accent', pinTheme.accent);
+  pinLayer.style.setProperty('--lp-on-accent', isLightColor(pinTheme.accent) ? '#1b1e24' : '#ffffff');
+  pinLayer.style.setProperty('--lp-bg', pinTheme.bg);
+  pinLayer.style.setProperty('--lp-fg', pinTheme.fg);
+}
 let pinsShown: Pin[] = [];
 let pinEditing: string | null = null;
 /** The pin a click holds open, until a click elsewhere or Esc */
@@ -360,11 +383,14 @@ function makePin(pin: Pin): HTMLElement {
   head.className = `${PREFIX}-pin-head`;
   const where = document.createElement('span');
   where.textContent = `On “${pin.label}”`;
-  const action = (label: string, then: () => void): HTMLButtonElement => {
+  const action = (label: string, icon: string, then: () => void): HTMLButtonElement => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `${PREFIX}-pin-act`;
-    button.textContent = label;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    // a constant of ours, never the plan's or the reader's text
+    button.innerHTML = icon;
     button.addEventListener('click', (event) => {
       event.stopPropagation();
       then();
@@ -373,12 +399,12 @@ function makePin(pin: Pin): HTMLElement {
   };
   head.append(
     where,
-    action('Edit', () => {
+    action('Edit in the message box', PENCIL, () => {
       closeHeldPin();
       setPinOpen(box, false);
       post({ type: 'comment-edit', id: pin.id });
     }),
-    action('Delete', () => post({ type: 'comment-delete', id: pin.id })),
+    action('Delete', TRASH, () => post({ type: 'comment-delete', id: pin.id })),
   );
   const text = document.createElement('div');
   text.className = `${PREFIX}-pin-text`;
@@ -454,6 +480,7 @@ export function drawPins(pins: Pin[], editing: string | null): void {
     if (open.has(pin.id) && pin.id !== pinEditing) box.classList.add(`${PREFIX}-open`);
     pinLayer.append(box);
   }
+  paintPins();
   document.body.append(pinLayer);
   placePins();
 }
@@ -513,23 +540,30 @@ const STYLE = `
 html { padding-bottom: ${DOCK_ROOM}px !important; }
 .${PREFIX}-pins { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483646; }
 .${PREFIX}-pin { position: absolute; width: ${PIN}px; height: ${PIN}px; }
+.${PREFIX}-pins { --lp-raised: color-mix(in oklab, var(--lp-bg, #23262e), var(--lp-fg, #d5ced9) 5%); }
 .${PREFIX}-pin-badge { all: unset; box-sizing: border-box; display: grid; place-items: center; width: ${PIN}px; height: ${PIN}px;
-  border-radius: 999px 999px 999px 0; background: #8fb3ff; color: #1b1e24; font: 700 10px/1 ui-sans-serif, system-ui, sans-serif;
-  cursor: pointer; box-shadow: 0 2px 6px -2px #0008; }
+  border-radius: 999px 999px 999px 0; background: var(--lp-accent, #8fb3ff); color: var(--lp-on-accent, #1b1e24);
+  font: 700 10px/1 ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 3px -1px #0006; }
 .${PREFIX}-pin-badge:focus-visible, .${PREFIX}-pin.${PREFIX}-open .${PREFIX}-pin-badge, .${PREFIX}-pin.${PREFIX}-editing .${PREFIX}-pin-badge {
-  outline: 2px solid #8fb3ff; outline-offset: 2px; }
-.${PREFIX}-pin-card { position: absolute; top: 0; right: calc(100% + 8px); width: 260px; box-sizing: border-box; padding: 8px 10px;
-  border-radius: 8px; border: 1px solid color-mix(in oklab, var(--code-fg, #1b1e24) 24%, transparent);
-  background: var(--code-bg, #fff); color: var(--code-fg, #1b1e24); font: 13px/1.45 ui-sans-serif, system-ui, sans-serif;
+  outline: 2px solid color-mix(in oklab, var(--lp-accent, #8fb3ff) 60%, transparent); outline-offset: 1px; }
+.${PREFIX}-pin-card { position: absolute; top: 0; right: calc(100% + 8px); width: 260px; box-sizing: border-box; padding: 8px;
+  display: flex; flex-direction: column; gap: 8px; border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--lp-fg, #d5ced9) 22%, transparent);
+  background: var(--lp-raised); color: var(--lp-fg, #d5ced9); font: 13px/1.5 ui-sans-serif, system-ui, sans-serif;
   text-align: left; box-shadow: 0 12px 32px -12px #000a; opacity: 0; scale: 0.96; transform-origin: top right; pointer-events: none;
   transition: opacity 110ms ease-in, scale 110ms ease-in; }
 .${PREFIX}-pin.${PREFIX}-right .${PREFIX}-pin-card { right: auto; left: calc(100% + 8px); transform-origin: top left; }
 .${PREFIX}-pin.${PREFIX}-open .${PREFIX}-pin-card { opacity: 1; scale: 1; pointer-events: auto;
   transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.${PREFIX}-pin-head { display: flex; align-items: center; gap: 2px; margin-bottom: 4px; font-size: 11px; }
-.${PREFIX}-pin-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.7; }
-.${PREFIX}-pin-act { all: unset; cursor: pointer; padding: 2px 6px; border-radius: 4px; font: 600 11px ui-sans-serif, system-ui, sans-serif; }
-.${PREFIX}-pin-act:hover, .${PREFIX}-pin-act:focus-visible { background: color-mix(in oklab, currentColor 14%, transparent); }
+.${PREFIX}-pin-head { display: flex; align-items: center; gap: 4px; }
+.${PREFIX}-pin-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px;
+  color: color-mix(in oklab, var(--lp-fg, #d5ced9) 65%, transparent); }
+.${PREFIX}-pin-act { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px;
+  cursor: pointer; color: color-mix(in oklab, var(--lp-fg, #d5ced9) 65%, transparent); }
+.${PREFIX}-pin-act svg { display: block; }
+.${PREFIX}-pin-act:hover, .${PREFIX}-pin-act:focus-visible { color: var(--lp-fg, #d5ced9);
+  background: color-mix(in oklab, var(--lp-fg, #d5ced9) 10%, transparent); }
+.${PREFIX}-pin-act:focus-visible { outline: 2px solid var(--lp-accent, #8fb3ff); outline-offset: -2px; }
 .${PREFIX}-pin-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .${PREFIX}-pin-card { transition: none !important; } }
 .${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }
