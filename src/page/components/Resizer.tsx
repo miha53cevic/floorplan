@@ -9,36 +9,25 @@ interface ResizerProps {
   label: string;
   /** The id of the panel the drag resizes; the panel is on the handle's right, so moving the edge left widens it */
   panelId: string;
-  hidden: boolean;
   /** The panel's width now, and its limits: for the separator's value and its keys */
   width: number;
   limits: { min: number; max: number };
   /** The width a double-click puts back */
   initial: number;
-  /** The panel's width for the pointer's position */
+  /** The panel's width for the pointer's position, within its limits */
   widthAt: (event: PointerEvent, panel: HTMLElement) => number;
-  /** The drag ended: the final width */
-  onResized: (width: number) => void;
-  /** A key or a double-click asked for a width (← → by KEY_STEP, Home/End the limits, double-click `initial`) */
-  onKeyResize: (width: number) => void;
+  /**
+   * A width asked for: the drag's end, a key (← → by KEY_STEP, Home/End the limits) or a double-click
+   * (`initial`). The handler keeps it within the limits and skips one that hasn't changed.
+   */
+  onResize: (width: number) => void;
 }
 
 /**
  * A drag handle on a panel's edge. The width is set on the panel as the pointer moves (no re-render per
  * move). It's a focusable separator too: the arrow keys, Home and End move it, a double-click resets it.
  */
-export function Resizer({
-  id,
-  label,
-  panelId,
-  hidden,
-  width,
-  limits,
-  initial,
-  widthAt,
-  onResized,
-  onKeyResize,
-}: ResizerProps) {
+export function Resizer({ id, label, panelId, width, limits, initial, widthAt, onResize }: ResizerProps) {
   const startDrag = (down: ReactPointerEvent<HTMLDivElement>) => {
     const panel = document.getElementById(panelId);
     if (!panel) return;
@@ -57,7 +46,7 @@ export function Resizer({
       handle.removeEventListener('pointerup', up);
       // a click without a drag set no width: there's nothing to keep
       const next = parseInt(panel.style.width, 10);
-      if (next && next !== width) onResized(next);
+      if (next) onResize(next);
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
@@ -71,7 +60,7 @@ export function Resizer({
     event.preventDefault();
     // the page's keys don't see it (keys.ts reads only what reaches the document unhandled)
     event.stopPropagation();
-    onKeyResize(Math.min(limits.max, Math.max(limits.min, to)));
+    onResize(to);
   };
 
   return (
@@ -87,10 +76,9 @@ export function Resizer({
       aria-valuenow={width}
       aria-valuemin={limits.min}
       aria-valuemax={limits.max}
-      style={hidden ? { display: 'none' } : undefined}
       onPointerDown={startDrag}
       onKeyDown={onKeyDown}
-      onDoubleClick={() => onKeyResize(initial)}
+      onDoubleClick={() => onResize(initial)}
     />
   );
 }

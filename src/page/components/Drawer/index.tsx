@@ -5,8 +5,8 @@ import { X } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { IconButton } from '../../../ui/IconButton.tsx';
 import { cn } from '../../../ui/cn.ts';
-import { RAIL_WIDTH, DEFAULT_SETTINGS } from '../../../shared/settings.ts';
-import { closeDrawer, railWidthAt, saveSettings, setDrawerWidth } from '../../actions.ts';
+import { DRAWER_WIDTH, DEFAULT_SETTINGS } from '../../../shared/settings.ts';
+import { closeDrawer, drawerWidthAt, setDrawerWidth } from '../../actions.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { useStickToBottom } from '../../hooks/useStickToBottom.ts';
 import { usePlanner } from '../../store.ts';
@@ -16,7 +16,7 @@ import { Decisions } from './Decisions.tsx';
 
 /** The chat follows the conversation: to its end when shown, on a send or a pick; with what's new while at the end. */
 function useChatScroll(panel: RefObject<HTMLDivElement | null>) {
-  const tab = usePlanner((state) => state.railTab);
+  const tab = usePlanner((state) => state.drawerTab);
   const name = usePlanner((state) => state.view?.name);
   const sends = usePlanner((state) => state.view?.state.conversation.filter((entry) => entry.from === 'user').length);
   const entries = usePlanner((state) => state.view?.state.conversation.length);
@@ -25,7 +25,7 @@ function useChatScroll(panel: RefObject<HTMLDivElement | null>) {
 }
 
 export function Drawer({ width }: { width: number }) {
-  const tab = usePlanner((state) => state.railTab);
+  const tab = usePlanner((state) => state.drawerTab);
   const panel = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   useChatScroll(panel);
@@ -42,13 +42,11 @@ export function Drawer({ width }: { width: number }) {
         id='drawer-resizer'
         label='Resize the drawer'
         panelId='drawer'
-        hidden={false}
         width={width}
-        limits={RAIL_WIDTH}
+        limits={DRAWER_WIDTH}
         initial={DEFAULT_SETTINGS.railWidth}
-        widthAt={railWidthAt}
-        onResized={(next) => void saveSettings({ railWidth: next })}
-        onKeyResize={setDrawerWidth}
+        widthAt={drawerWidthAt}
+        onResize={setDrawerWidth}
       />
       <div className='flex min-w-0 flex-1 flex-col'>
         <div

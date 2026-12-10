@@ -21,6 +21,7 @@ import {
   setPickText,
   setTrayOpen,
   showDrawer,
+  hasFeedback,
 } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
 
@@ -181,7 +182,7 @@ function MessageMode() {
     (state) => changedAnswers(state.decisions, state.answers, state.view?.state.sentAnswers ?? {}).length,
   );
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
-  const something = comments > 0 || answers > 0 || Boolean(message.trim());
+  const something = usePlanner(hasFeedback);
   return (
     <div
       data-part='composer'

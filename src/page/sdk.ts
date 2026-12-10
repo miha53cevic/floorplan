@@ -335,7 +335,6 @@ function paintPins(): void {
   pinLayer.style.setProperty('--lp-fg', pinTheme.fg);
 }
 let pinsShown: Pin[] = [];
-let pinEditing: string | null = null;
 /** The pin a click holds open, until a click elsewhere or Esc */
 let pinHeld: HTMLElement | null = null;
 
@@ -361,32 +360,32 @@ function closeHeldPin(): boolean {
   return true;
 }
 
+/** An element of the SDK's own UI; a button is never a submit. */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  if (element instanceof HTMLButtonElement) element.type = 'button';
+  return element;
+}
+
 /**
  * A pin: its number, and a card that opens beside it (hover after OPEN_MS, focus, or a click that holds
  * it) with where it's on, its text, Edit (the page's composer takes it) and Delete. The badge never moves
  * or resizes: the card is its own layer and only fades and scales, so nothing shifts under the pointer.
  */
 function makePin(pin: Pin): HTMLElement {
-  const box = document.createElement('div');
-  box.className = `${PREFIX}-ui ${PREFIX}-pin`;
+  const box = el('div', `${PREFIX}-ui ${PREFIX}-pin`);
   box.dataset.pin = pin.id;
-  const badge = document.createElement('button');
-  badge.type = 'button';
-  badge.className = `${PREFIX}-pin-badge`;
-  badge.textContent = String(pin.n);
+  const badge = el('button', `${PREFIX}-pin-badge`, String(pin.n));
   badge.setAttribute('aria-label', `Comment ${pin.n}: ${pin.text}`);
   badge.setAttribute('aria-expanded', 'false');
-  const card = document.createElement('div');
-  card.className = `${PREFIX}-pin-card`;
+  const card = el('div', `${PREFIX}-pin-card`);
   card.setAttribute('role', 'dialog');
-  const head = document.createElement('div');
-  head.className = `${PREFIX}-pin-head`;
-  const where = document.createElement('span');
-  where.textContent = `On “${pin.label}”`;
+  const head = el('div', `${PREFIX}-pin-head`);
+  const where = el('span', '', `On “${pin.label}”`);
   const action = (label: string, icon: string, then: () => void): HTMLButtonElement => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `${PREFIX}-pin-act`;
+    const button = el('button', `${PREFIX}-pin-act`);
     button.title = label;
     button.setAttribute('aria-label', label);
     // a constant of ours, never the plan's or the reader's text
@@ -406,10 +405,7 @@ function makePin(pin: Pin): HTMLElement {
     }),
     action('Delete', TRASH, () => post({ type: 'comment-delete', id: pin.id })),
   );
-  const text = document.createElement('div');
-  text.className = `${PREFIX}-pin-text`;
-  text.textContent = pin.text;
-  card.append(head, text);
+  card.append(head, el('div', `${PREFIX}-pin-text`, pin.text));
   box.append(badge, card);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -461,7 +457,6 @@ function placePins(): void {
 /** The page's queued comments, drawn as pins; the one being edited in the composer is ringed. */
 export function drawPins(pins: Pin[], editing: string | null): void {
   pinsShown = pins;
-  pinEditing = editing;
   const open = new Set(
     [...(pinLayer?.querySelectorAll<HTMLElement>(`.${PREFIX}-pin.${PREFIX}-open`) ?? [])].map((box) => box.dataset.pin),
   );
@@ -470,14 +465,13 @@ export function drawPins(pins: Pin[], editing: string | null): void {
   pinLayer?.remove();
   pinLayer = null;
   if (!pinsShown.length) return;
-  pinLayer = document.createElement('div');
-  pinLayer.className = `${PREFIX}-ui ${PREFIX}-pins`;
+  pinLayer = el('div', `${PREFIX}-ui ${PREFIX}-pins`);
   for (const pin of pinsShown) {
     const box = makePin(pin);
-    box.classList.toggle(`${PREFIX}-editing`, pin.id === pinEditing);
+    box.classList.toggle(`${PREFIX}-editing`, pin.id === editing);
     // a redraw (a pin's text edited, another added) keeps what was open
     if (pin.id === held) pinHeld = box;
-    if (open.has(pin.id) && pin.id !== pinEditing) box.classList.add(`${PREFIX}-open`);
+    if (open.has(pin.id) && pin.id !== editing) box.classList.add(`${PREFIX}-open`);
     pinLayer.append(box);
   }
   paintPins();

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { tipAttrs } from '../../ui/Tip.tsx';
 import { answerLabel } from '../../shared/answers.ts';
 import { toggleDrawer } from '../actions.ts';
-import { usePlanner, type RailTab } from '../store.ts';
+import { usePlanner, type DrawerTab } from '../store.ts';
 
 function Side({
   side,
@@ -14,12 +14,12 @@ function Side({
   shortcut,
   children,
 }: {
-  side: RailTab;
+  side: DrawerTab;
   label: string;
   shortcut: string;
   children: ReactNode;
 }) {
-  const shown = usePlanner((state) => state.settings.railOpen && state.railTab === side);
+  const shown = usePlanner((state) => state.settings.railOpen && state.drawerTab === side);
   return (
     <button
       type='button'

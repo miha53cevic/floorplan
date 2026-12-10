@@ -15,7 +15,7 @@ import { Top } from './Top.tsx';
  */
 export function App() {
   const drawerOpen = usePlanner((state) => state.settings.railOpen);
-  const railWidth = usePlanner((state) => state.settings.railWidth);
+  const drawerWidth = usePlanner((state) => state.settings.railWidth);
   const hasPlan = usePlanner((state) => state.view !== null);
   // the first ask for the plans hasn't come back: the planner's shape, the name the URL gives
   const loaded = usePlanner((state) => state.loaded);
@@ -29,7 +29,7 @@ export function App() {
         </main>
         <Banner />
         {loaded && <Dock />}
-        {loaded && hasPlan && drawerOpen && <Drawer width={railWidth} />}
+        {loaded && hasPlan && drawerOpen && <Drawer width={drawerWidth} />}
       </div>
       <ConfirmDialog />
       <KeysDialog />

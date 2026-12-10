@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../shared/settings.ts';
 import type { Answers, ClearKindInfo, Decision, PlanSummary, PlanView, Target } from '../shared/types.ts';
 
 export type Pick = { target: Target; text: string };
-export type RailTab = 'chat' | 'decisions';
+export type DrawerTab = 'chat' | 'decisions';
 
 export type PageState = {
   /** Every plan in the repository, for the plan menu */
@@ -33,7 +33,7 @@ export type PageState = {
   /** The queued comment being rewritten, and its text so far */
   editing: { id: string; text: string } | null;
   /** The drawer's side: shown when it's open (settings.railOpen), and the one it opens on */
-  railTab: RailTab;
+  drawerTab: DrawerTab;
   /** Agent replies that came while the chat wasn't open: the dock's peek shows the latest; 0 once seen or dismissed */
   unseenReplies: number;
   /** The dock's tray of queued comments is expanded (it starts folded) */
@@ -71,7 +71,7 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   settings,
   confirm: null,
   editing: null,
-  railTab: 'chat',
+  drawerTab: 'chat',
   unseenReplies: 0,
   trayOpen: false,
   tabUnseen: false,

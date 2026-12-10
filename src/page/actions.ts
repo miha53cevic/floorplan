@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { crossFade, flip, places, slideIn, slideOut, stay } from '../ui/motion.ts';
 import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
-import { DEFAULT_SETTINGS, RAIL_WIDTH, steppedZoom, type Settings } from '../shared/settings.ts';
+import { DEFAULT_SETTINGS, clampDrawerWidth, steppedZoom, type Settings } from '../shared/settings.ts';
 import { isClosed } from '../shared/status.ts';
 import { errorOf } from '../shared/text.ts';
 import { themeNamed } from '../shared/theme.ts';
@@ -20,7 +20,7 @@ import type {
   Stamp,
   ToSdk,
 } from '../shared/types.ts';
-import { getState, update, type RailTab } from './store.ts';
+import { getState, update, type DrawerTab, type PageState } from './store.ts';
 import { addTiming, frameReady as timeFrameReady, timeLoad } from './timings.ts';
 
 const enc = encodeURIComponent;
@@ -37,7 +37,7 @@ export async function api<T>(method: string, path: string, body?: unknown, signa
   return (await response.json()) as T;
 }
 
-/** Runs a change; its failure goes to the status bar instead of being lost. */
+/** Runs a change; its failure goes to the banner instead of being lost. */
 async function guard(work: () => Promise<unknown>): Promise<boolean> {
   try {
     await work();
@@ -135,7 +135,7 @@ export async function refresh(again = true): Promise<void> {
   const replies = samePlan ? agentReplies(view) - agentReplies(before.view) : 0;
   const replied = replies > 0;
   // the dock's peek counts the replies the chat didn't show as they came
-  const chatShown = before.settings.railOpen && before.railTab === 'chat';
+  const chatShown = before.settings.railOpen && before.drawerTab === 'chat';
   update({
     plans,
     loaded: true,
@@ -164,7 +164,7 @@ export function openPlan(name: string): void {
     pick: null,
     editing: null,
     message: '',
-    railTab: 'chat',
+    drawerTab: 'chat',
     changes: null,
   });
   history.replaceState(null, '', `?plan=${enc(name)}`);
@@ -379,9 +379,9 @@ export async function saveEdit(): Promise<void> {
 const drawer = (): HTMLElement | null => document.getElementById('drawer');
 
 /** Opens the drawer on a side (or switches to it); the chat shown, its replies are seen. */
-export function showDrawer(side: RailTab): void {
+export function showDrawer(side: DrawerTab): void {
   const opening = !getState().settings.railOpen;
-  update(side === 'chat' ? { railTab: side, unseenReplies: 0 } : { railTab: side });
+  update(side === 'chat' ? { drawerTab: side, unseenReplies: 0 } : { drawerTab: side });
   if (!opening) return;
   void saveSettings({ railOpen: true });
   // after React has drawn it
@@ -398,15 +398,15 @@ export function closeDrawer(): void {
 }
 
 /** 1 and 2, and the top bar's pair: a side opens the drawer on it, or closes it when it's the one shown. */
-export function toggleDrawer(side: RailTab): void {
-  const { settings, railTab } = getState();
-  if (settings.railOpen && railTab === side) closeDrawer();
+export function toggleDrawer(side: DrawerTab): void {
+  const { settings, drawerTab } = getState();
+  if (settings.railOpen && drawerTab === side) closeDrawer();
   else showDrawer(side);
 }
 
 /** [ and ], and the edge's keys: the drawer narrower or wider, within its limits, saved. */
 export function setDrawerWidth(width: number): void {
-  const railWidth = Math.round(Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, width)));
+  const railWidth = clampDrawerWidth(width);
   if (railWidth !== getState().settings.railWidth) void saveSettings({ railWidth });
 }
 
@@ -437,11 +437,11 @@ export async function addComment(): Promise<void> {
   });
 }
 
-/** The drafts and the composer under them: what moves when a draft leaves. */
-const draftRows = (): HTMLElement[] => [
+/** The tray's comments and the composer under them: what moves when a comment leaves. */
+const trayRows = (): HTMLElement[] => [
   ...document.querySelectorAll<HTMLElement>('[data-part="queued-comment"], [data-part="composer"]'),
 ];
-const draftKey = (element: HTMLElement): string | undefined =>
+const trayKey = (element: HTMLElement): string | undefined =>
   element.dataset.part === 'composer' ? 'composer' : element.dataset.commentId;
 
 export async function removeComment(id: string): Promise<void> {
@@ -449,19 +449,18 @@ export async function removeComment(id: string): Promise<void> {
   if (!view) return;
   await guard(async () => {
     await api('DELETE', `${planPath(view.name)}/comments/${enc(id)}`);
-    const before = places(draftRows(), draftKey);
+    const before = places(trayRows(), trayKey);
     await refresh();
     // drawn now, so the rest close the gap from where they stood and the removed one drops away
     flushSync(() => {});
-    flip(draftRows(), draftKey, before, document.querySelector<HTMLElement>('[data-part="comment-ghosts"]'));
+    flip(trayRows(), trayKey, before, document.querySelector<HTMLElement>('[data-part="comment-ghosts"]'));
   });
 }
 
 export const setMessage = (message: string): void => update({ message });
 
 /** What Send feedback would send: nothing when there's no comment, answer or message. */
-export function hasFeedback(): boolean {
-  const { view, message, decisions, answers } = getState();
+export function hasFeedback({ view, message, decisions, answers }: PageState): boolean {
   return (
     (view?.state.queue.length ?? 0) > 0 ||
     Boolean(message.trim()) ||
@@ -472,7 +471,7 @@ export function hasFeedback(): boolean {
 export async function send(kind: SendKind): Promise<void> {
   const { view, busy, message } = getState();
   if (!view || busy) return;
-  if (kind === 'feedback' && !hasFeedback()) return;
+  if (kind === 'feedback' && !hasFeedback(getState())) return;
   update({ busy: true, confirm: null });
   const sent = await guard(async () => {
     await api('POST', `${planPath(view.name)}/send`, { kind, message });
@@ -518,10 +517,8 @@ export function pickTheme(theme: Settings['theme']): void {
 }
 
 /** The drawer's width for the pointer: measured on screen, set in CSS px (they differ once the page is zoomed). */
-export const railWidthAt = (event: PointerEvent, panel: HTMLElement): number =>
-  Math.round(
-    Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, cssPx(panel.getBoundingClientRect().right - event.clientX))),
-  );
+export const drawerWidthAt = (event: PointerEvent, panel: HTMLElement): number =>
+  clampDrawerWidth(cssPx(panel.getBoundingClientRect().right - event.clientX));
 
 /** The page's size a step bigger (1) or smaller (-1), or back to 100% (0). */
 export function stepZoom(by: -1 | 0 | 1): void {

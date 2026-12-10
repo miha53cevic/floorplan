@@ -418,6 +418,19 @@ describe('the drawer and the theme, saved per machine', () => {
     await until(() => settings().railWidth === 280, 'the narrowest');
     fireEvent.doubleClick(edge);
     await until(() => settings().railWidth === 340, 'back to 340');
+    // a drag: the width follows the pointer within the limits, and its end is saved
+    const drag = (clientX: number) => {
+      edge.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 }));
+      edge.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX, pointerId: 1 }));
+      edge.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+    };
+    const right = drawer()!.getBoundingClientRect().right;
+    drag(right - 500);
+    await until(() => settings().railWidth === 500, 'dragged to 500');
+    drag(right - 5000);
+    await until(() => settings().railWidth === 720, 'the widest');
+    fireEvent.doubleClick(edge);
+    await until(() => settings().railWidth === 340, 'back to 340 again');
   });
 
   test('a theme pick paints the page and is saved', async () => {

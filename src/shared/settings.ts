@@ -17,7 +17,11 @@ export type Settings = {
 };
 
 // the drawer's limits (lens's Ask rail's)
-export const RAIL_WIDTH = { min: 280, max: 720 };
+export const DRAWER_WIDTH = { min: 280, max: 720 };
+
+/** A width within the drawer's limits, in whole px: the one place they're applied. */
+export const clampDrawerWidth = (width: number): number =>
+  Math.round(Math.min(DRAWER_WIDTH.max, Math.max(DRAWER_WIDTH.min, width)));
 
 /** lens's UI size steps, in percent: the browser's own (lens's cli-app/zoom.ts) */
 export const UI_ZOOMS = [80, 90, 100, 110, 125, 150];
@@ -39,9 +43,6 @@ export function steppedZoom(zoom: number, delta: number): number {
   return UI_ZOOMS[Math.max(0, Math.min(UI_ZOOMS.length - 1, at + delta))]!;
 }
 
-const within = (value: unknown, { min, max }: { min: number; max: number }): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.min(max, Math.max(min, value))) : undefined;
-
 /**
  * The fields of `input` that are valid settings, an out-of-range width clamped. Anything else is
  * dropped (a theme lens doesn't have, a field from an older planner), so a hand-edited file or a bad
@@ -52,8 +53,8 @@ export function parseSettings(input: unknown): Partial<Settings> {
   const out: Partial<Settings> = {};
   if (typeof raw.theme === 'string' && isThemeName(raw.theme)) out.theme = raw.theme;
   if (typeof raw.railOpen === 'boolean') out.railOpen = raw.railOpen;
-  const railWidth = within(raw.railWidth, RAIL_WIDTH);
-  if (railWidth !== undefined) out.railWidth = railWidth;
+  if (typeof raw.railWidth === 'number' && Number.isFinite(raw.railWidth))
+    out.railWidth = clampDrawerWidth(raw.railWidth);
   if (typeof raw.uiZoom === 'number' && UI_ZOOMS.includes(raw.uiZoom)) out.uiZoom = raw.uiZoom;
   if (typeof raw.timings === 'boolean') out.timings = raw.timings;
   if (typeof raw.liveMocks === 'boolean') out.liveMocks = raw.liveMocks;
