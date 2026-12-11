@@ -1,24 +1,14 @@
 // The top bar's way into the drawer: two joined icon buttons, Chat and Decisions. A click opens the drawer
 // on that side, or closes it when it's the side shown (as 1 and 2 do). Decisions carries how many are
-// open; Chat carries nothing: a new reply peeks over the composer instead.
+// open; Chat carries nothing: a new reply peeks over the composer instead. No tooltips: they got in the way (the
+// keys are in the ? dialog).
 import { MessagesSquare, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { tipAttrs } from '../../ui/Tip.tsx';
 import { answerLabel } from '../../shared/answers.ts';
 import { toggleDrawer } from '../actions.ts';
 import { usePlanner, type DrawerTab } from '../store.ts';
 
-function Side({
-  side,
-  label,
-  shortcut,
-  children,
-}: {
-  side: DrawerTab;
-  label: string;
-  shortcut: string;
-  children: ReactNode;
-}) {
+function Side({ side, label, children }: { side: DrawerTab; label: string; children: ReactNode }) {
   const shown = usePlanner((state) => state.settings.railOpen && state.drawerTab === side);
   return (
     <button
@@ -28,7 +18,6 @@ function Side({
       data-side={side}
       aria-label={label}
       aria-pressed={shown}
-      {...tipAttrs(label, { shortcut })}
       className='relative grid size-control place-items-center text-muted motion-colors first:rounded-l-md last:rounded-r-md hover:bg-hover-bg hover:text-text aria-pressed:bg-selected-bg aria-pressed:text-text'
       onClick={() => toggleDrawer(side)}
     >
@@ -48,11 +37,11 @@ export function PanelToggle() {
       aria-label='Drawer'
       className='inline-flex flex-none rounded-md border border-line'
     >
-      <Side side='chat' label='Chat' shortcut='1'>
+      <Side side='chat' label='Chat'>
         <MessagesSquare size={16} />
       </Side>
       <span className='w-px bg-line' />
-      <Side side='decisions' label={open ? `Decisions · ${open} open` : 'Decisions'} shortcut='2'>
+      <Side side='decisions' label={open ? `Decisions · ${open} open` : 'Decisions'}>
         <SquareCheck size={16} />
         {open > 0 && (
           <span

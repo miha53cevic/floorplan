@@ -267,6 +267,8 @@ describe('what the agent is doing', () => {
     expect(must('[data-part=agent]').dataset.state).toBe('working');
     // the placeholder is shaped like the reply on its way: the name row and three lines
     expect(text('[data-part=agent]')).toMatch(/agent· writing · \d+s/);
+    // the tab's seconds tick in place: it reads as plain text, no rolled-out digits in it
+    expect(text('[data-part=status]')).toMatch(/^Agent working · \d+s$/);
     expect(must('[data-part=agent]').querySelectorAll('.skeleton')).toHaveLength(3);
   });
 
@@ -308,6 +310,25 @@ describe('what the agent is doing', () => {
     await click('[data-part=peek-dismiss]');
     await until(() => !$('[data-part=reply-peek]'), 'the peek dismissed');
     expect($('[data-part=status]')).not.toBeNull();
+    await click('#drawer-chat');
+    await until(() => drawer(), 'the drawer open');
+  });
+
+  test('the peek shows the whole reply, its lines kept; a send folds it away', async () => {
+    await click('#drawer-chat');
+    await until(() => !drawer(), 'the drawer closed');
+    expect((await call('/reply', 'POST', { text: 'Line one.\nLine **two**.\nLine three.' })).status).toBe(200);
+    await until(() => $('[data-part=reply-peek]'), 'the peek');
+    expect(text('[data-part=reply-peek-text]')).toBe('Line one.\nLine two.\nLine three.');
+    await type('[name=message]', 'Thanks.');
+    await key('[name=message]', 'Enter');
+    await until(() => !$('[data-part=reply-peek]'), 'the peek folded by the send');
+    expect($('[data-part=status]')).not.toBeNull();
+    if (state(planner).outbox.length) expect((await call('/listen', 'GET')).status).toBe(200);
+    expect((await call('/reply', 'POST', { text: 'Noted.' })).status).toBe(200);
+    await until(() => $('[data-part=peek-dismiss]'), 'the next peek');
+    await click('[data-part=peek-dismiss]');
+    await until(() => !$('[data-part=reply-peek]'), 'dismissed');
     await click('#drawer-chat');
     await until(() => drawer(), 'the drawer open');
   });
@@ -522,6 +543,23 @@ describe('keys, as lens has them', () => {
     await until(() => !drawer(), 'closed by Esc');
     await key('body', '1');
     await until(() => drawer(), 'open again');
+  });
+
+  test('h, or a click on the agent’s tab, folds the composer away and back; m brings it back; it is saved', async () => {
+    const folded = () => $('[data-part=dock]')?.hasAttribute('data-folded') ?? false;
+    expect(folded()).toBe(false);
+    expect(must('[data-part=status]').getAttribute('aria-expanded')).toBe('true');
+    await key('body', 'h');
+    await until(folded, 'folded by h');
+    expect(must('[data-part=status]').getAttribute('aria-expanded')).toBe('false');
+    await until(() => settings().dockFolded === true, 'saved');
+    await click('[data-part=status]');
+    await until(() => !folded(), 'unfolded by the tab');
+    await key('body', 'h');
+    await until(folded, 'folded again');
+    await key('body', 'm');
+    await until(() => !folded(), 'unfolded by m');
+    await until(() => settings().dockFolded === false, 'saved unfolded');
   });
 
   test('a key pressed in the plan comes up from its SDK; ? lists them all', async () => {

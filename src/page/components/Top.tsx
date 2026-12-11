@@ -249,9 +249,8 @@ export function Top() {
       <Button
         size='sm'
         data-part='comment-toggle'
-        // how to comment, taught where the mode is turned on
+        // its key, taught where the mode is turned on: the tip is the key alone
         shortcut='c'
-        tip='Click any part of the plan, or select text, to comment on it'
         aria-pressed={commenting}
         className='aria-pressed:border-selected-ring aria-pressed:bg-selected-bg aria-pressed:text-text'
         onClick={() => setCommenting(!commenting)}

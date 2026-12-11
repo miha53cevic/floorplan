@@ -1,34 +1,25 @@
-// A reply the chat didn't show as it came peeks over the composer: its first lines, a way to the changes
+// A reply the chat didn't show as it came peeks over the composer: all of it, a way to the changes
 // and to the chat, and ×. It takes the agent's tab's place: it grows out of the tab, sits on the card's edge as the
 // tab does, wears the tab's mark (so it still says whether the agent listens), and folds back into the tab when it's
-// dismissed or the chat is opened. It stays until then; the chat has no count.
+// dismissed, the chat is opened, or a send answers it. It stays until then; the chat has no count.
 import { X } from 'lucide-react';
 import { useCallback, useRef } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
 import { Roll } from '../../../ui/Roll.tsx';
-import { flash, foldInto, growFrom, popIn, riseIn } from '../../../ui/motion.ts';
-import { dismissPeek, showDrawer, stepChange } from '../../actions.ts';
+import { flash, growFrom, popIn, riseIn } from '../../../ui/motion.ts';
+import { dismissPeek, foldPeek, showDrawer, stepChange, tabPlace } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
-import { AgentMark, tabPlace, useAgentKind } from './AgentTab.tsx';
+import { AgentMark, useAgentKind } from './AgentTab.tsx';
 
-/** Markdown's marks off, for a two-line preview */
+/** Markdown's marks off; its line breaks kept, runs of spaces folded */
 const plain = (text: string): string =>
   text
     .replace(/[*_`#>]+/g, '')
-    .replace(/\s+/g, ' ')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
-
-/** The card folds back into the tab, then `then` runs (the chat opens, or it's dismissed) */
-const leave = (then: () => void) => {
-  const card = document.querySelector('[data-part="reply-peek"]');
-  const box = tabPlace.box;
-  if (!box) return then();
-  foldInto(card, box, () => {
-    tabPlace.folded = true;
-    then();
-  });
-};
 
 export function ReplyPeek() {
   const unseen = usePlanner((state) => state.unseenReplies);
@@ -58,7 +49,7 @@ export function ReplyPeek() {
             )}
           </span>
           {/* a newer reply's text rises in over the last one's */}
-          <span key={last.at} ref={riseIn} data-part='reply-peek-text' className='line-clamp-2 text-md'>
+          <span key={last.at} ref={riseIn} data-part='reply-peek-text' className='text-md whitespace-pre-line'>
             {plain(last.text)}
           </span>
           <span className='flex gap-2 pt-1'>
@@ -67,12 +58,12 @@ export function ReplyPeek() {
                 <span className='dot [--dot:var(--risk)]' /> Show what changed · <Roll value={changes} />
               </Button>
             )}
-            <Button size='xs' variant='ghost' data-part='peek-open' onClick={() => leave(() => showDrawer('chat'))}>
+            <Button size='xs' variant='ghost' data-part='peek-open' onClick={() => foldPeek(() => showDrawer('chat'))}>
               Open chat
             </Button>
           </span>
         </span>
-        <IconButton size='sm' label='Dismiss' data-part='peek-dismiss' onClick={() => leave(dismissPeek)}>
+        <IconButton size='sm' label='Dismiss' data-part='peek-dismiss' onClick={() => foldPeek(dismissPeek)}>
           <X size={14} />
         </IconButton>
       </span>

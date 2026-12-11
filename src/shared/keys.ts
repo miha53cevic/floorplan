@@ -3,7 +3,7 @@
 // ? dialog lists them. A new key goes here and in page/keys.ts.
 
 /** The single keys the page takes when no text field has focus */
-export const PAGE_KEYS = ['1', '2', '[', ']', 'c', 'n', 'N', 'm', '?'];
+export const PAGE_KEYS = ['1', '2', '[', ']', 'c', 'n', 'N', 'm', 'h', '?'];
 
 export type KeyHelp = { action: string; keys: string[]; hint?: string };
 
@@ -17,6 +17,7 @@ export const KEY_HELP: KeyHelp[] = [
   { action: 'Next change', keys: ['n'], hint: 'since the last revision' },
   { action: 'Previous change', keys: ['⇧N'] },
   { action: 'Write to the agent', keys: ['m'] },
+  { action: 'Fold the composer away, or back', keys: ['h'] },
   { action: 'Send', keys: ['⌘↵', 'Ctrl ↵'], hint: 'from anywhere, a comment being written included' },
   { action: 'Leave a box, drop a new comment or an edit', keys: ['Esc'] },
   { action: 'These keys', keys: ['?'] },

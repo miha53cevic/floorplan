@@ -16,6 +16,8 @@ export type Settings = {
   liveMocks: boolean;
   /** Once a day the binary asks GitHub whether a newer release is out, and the ⋯ menu says so (cli/updateCheck.ts) */
   updateCheck: boolean;
+  /** The composer is folded into the agent's tab, out of the plan's way (h, or a click on the tab) */
+  dockFolded: boolean;
 };
 
 // the drawer's limits (lens's Ask rail's)
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timings: true,
   liveMocks: false,
   updateCheck: true,
+  dockFolded: false,
 };
 
 /** The zoom a step away, staying within the steps; the default for a zoom that isn't one. */
@@ -62,5 +65,6 @@ export function parseSettings(input: unknown): Partial<Settings> {
   if (typeof raw.timings === 'boolean') out.timings = raw.timings;
   if (typeof raw.liveMocks === 'boolean') out.liveMocks = raw.liveMocks;
   if (typeof raw.updateCheck === 'boolean') out.updateCheck = raw.updateCheck;
+  if (typeof raw.dockFolded === 'boolean') out.dockFolded = raw.dockFolded;
   return out;
 }

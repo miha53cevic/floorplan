@@ -123,6 +123,27 @@ export function rollLabel(label: Element | null, was: string, direction: 'up' | 
 }
 
 /**
+ * One character of a ticking number that now reads something else (Ticker): it slides up inside its own
+ * clip, what it read (`was`) going out the top as its `::after` (base.css `[data-was]`), the new one coming
+ * in from below. No fade and no blur, so a counter that ticks every second never blinks.
+ */
+export function rollChar(cell: Element | null, was: string): void {
+  if (!(cell instanceof HTMLElement) || !motionAllowed() || typeof cell.animate !== 'function') return;
+  const options = { duration: MOTION.move + 40, easing: MOTION.easeOut };
+  if (was) {
+    cell.dataset.was = was;
+    cell.animate(
+      [
+        { opacity: 1, translate: '0 0' },
+        { opacity: 1, translate: '0 -100%' },
+      ],
+      { ...options, pseudoElement: '::after' },
+    );
+  }
+  cell.firstElementChild?.animate([{ translate: '0 100%' }, { translate: '0 0' }], options);
+}
+
+/**
  * A send leaving the box: its text lifts out (and stays hidden), the arrow flies up and comes back.
  * Returns what puts the text back once the send is through, emptied or not.
  */
@@ -155,11 +176,13 @@ export function launch(text: Element | null, arrow: Element | null): () => void 
 
 /**
  * What a send carries (the message, the chips) flies into `target` (the agent's tab), shrinking: copies of
- * them, over the page, while the real ones stay where they are. The target squashes as they land.
+ * them, over the page, while the real ones stay where they are. The target squashes as they land. It may be
+ * a box on screen instead (where the tab will stand, while the reply card folds back into it).
  */
-export function flyInto(elements: Iterable<Element | null>, target: Element | null): void {
-  if (!(target instanceof HTMLElement) || !motionAllowed()) return;
-  const to = target.getBoundingClientRect();
+export function flyInto(elements: Iterable<Element | null>, target: Element | DOMRect | null): void {
+  if (!target || !motionAllowed()) return;
+  if (target instanceof Element && !(target instanceof HTMLElement)) return;
+  const to = target instanceof HTMLElement ? target.getBoundingClientRect() : target;
   let at = 0;
   for (const element of elements) {
     if (!(element instanceof HTMLElement)) continue;
@@ -208,7 +231,8 @@ export function flyInto(elements: Iterable<Element | null>, target: Element | nu
     else void flight.finished.then(gone, gone);
     at++;
   }
-  if (at) animate(target, [{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '1' }], 260, MOTION.easeOut, 380);
+  if (at && target instanceof HTMLElement)
+    animate(target, [{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '1' }], 260, MOTION.easeOut, 380);
 }
 
 /** The clip that shows only `box`'s part of `element` (both measured on screen) */

@@ -6,6 +6,7 @@ import {
   cancelPick,
   closeDrawer,
   focusMessage,
+  toggleDock,
   resizeDrawer,
   sendNow,
   setCommenting,
@@ -42,6 +43,7 @@ export function runKey(key: string, mod: boolean): void {
   else if (key === 'n') stepChange(1);
   else if (key === 'N') stepChange(-1);
   else if (key === 'm') focusMessage();
+  else if (key === 'h') toggleDock();
   else if (key === '?') showKeys(true);
 }
 

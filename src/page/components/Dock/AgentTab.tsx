@@ -2,10 +2,14 @@
 // how long), or nobody there. A new state morphs in: the tab glides to its new width, the words roll, the mark changes
 // shape; the card's border has a light running round it while the agent works (Composer). A send flies into the tab
 // (flyInto), and a reply grows out of it (ReplyPeek takes its place) and folds back into it. On a closed plan the
-// tab shows only while the agent works (building it).
+// tab shows only while the agent works (building it). On an open plan the tab is also the dock's handle: a click
+// (or h) folds the composer into it, and the dock drops to the window's bottom edge (index.tsx, base.css).
+import { ChevronDown } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { cn } from '../../../ui/cn.ts';
 import { morphWidth, riseIn, rollLabel } from '../../../ui/motion.ts';
+import { Ticker } from '../../../ui/Ticker.tsx';
+import { tabPlace, toggleDock } from '../../actions.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 
@@ -32,24 +36,16 @@ export const AgentMark = ({ kind, dot, className }: { kind: string; dot: string;
   </span>
 );
 
-/**
- * Where the tab last stood, on screen: what a reply grows out of and folds back into. And whether the tab
- * that mounts next is a reply folding back (it's in place already, so it doesn't rise in).
- */
-export const tabPlace: { box: { left: number; width: number; height: number } | null; folded: boolean } = {
-  box: null,
-  folded: false,
-};
-
 export function AgentTab({ closed = false }: { closed?: boolean }) {
   const status = usePlanner((state) => state.view?.state.status);
+  const folded = usePlanner((state) => state.settings.dockFolded);
   const { agent, kind, dot, working } = useAgentKind();
-  const tab = useRef<HTMLSpanElement | null>(null);
+  const tab = useRef<HTMLElement | null>(null);
   const label = useRef<HTMLSpanElement>(null);
   /** What the tab said last, and how wide it was: what the next state morphs from */
   const last = useRef<{ kind: string; width: number; text: string } | null>(null);
   // stable, so it runs when the tab mounts and not on every render (a new callback is called again)
-  const mount = useCallback((element: HTMLSpanElement | null) => {
+  const mount = useCallback((element: HTMLElement | null) => {
     tab.current = element;
     if (!element) return;
     if (tabPlace.folded) tabPlace.folded = false;
@@ -79,17 +75,13 @@ export function AgentTab({ closed = false }: { closed?: boolean }) {
         : kind === 'sent'
           ? 'Sent · no agent is listening'
           : 'No agent listening';
-  return (
-    <span
-      ref={mount}
-      data-part='status'
-      data-agent={agent}
-      className={cn(
-        'agent-tab ml-4 inline-flex h-control-xs flex-none items-center gap-2 self-start overflow-hidden pr-3 pl-2 text-xs whitespace-nowrap',
-        closed ? 'bg-raised' : 'bg-surface',
-        agent === 'working' ? 'text-text' : 'text-muted',
-      )}
-    >
+  const className = cn(
+    'agent-tab ml-4 inline-flex h-control-xs flex-none items-center gap-2 self-start overflow-hidden pl-2 text-xs whitespace-nowrap',
+    closed ? 'bg-raised pr-3' : 'bg-surface pr-2',
+    agent === 'working' ? 'text-text' : 'text-muted',
+  );
+  const content = (
+    <>
       <AgentMark kind={kind} dot={dot} />
       {/* the stage the old words roll out over */}
       <span className='relative inline-block'>
@@ -98,14 +90,34 @@ export function AgentTab({ closed = false }: { closed?: boolean }) {
           {agent === 'working' && (
             <>
               {' · '}
-              {/* each new second nudges up */}
-              <span key={working} ref={riseIn} className='inline-block tabular-nums'>
-                {working}
-              </span>
+              {/* only the digits that changed roll */}
+              <Ticker text={working} />
             </>
           )}
         </span>
       </span>
-    </span>
+    </>
+  );
+  // a closed plan has no composer to fold: there the tab is only a status
+  if (closed)
+    return (
+      <span ref={mount} data-part='status' data-agent={agent} className={className}>
+        {content}
+      </span>
+    );
+  return (
+    <button
+      ref={mount}
+      type='button'
+      data-part='status'
+      data-agent={agent}
+      aria-expanded={!folded}
+      aria-label={folded ? 'Show the composer' : 'Fold the composer away'}
+      className={cn(className, 'cursor-pointer')}
+      onClick={toggleDock}
+    >
+      {content}
+      <ChevronDown size={12} className='agent-tab-chevron' aria-hidden />
+    </button>
   );
 }

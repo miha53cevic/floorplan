@@ -1,6 +1,6 @@
 // Everything that changes the page's state or talks to the server.
 import { flushSync } from 'react-dom';
-import { crossFade, flip, flyInto, launch, places, slideIn, slideOut, stay } from '../ui/motion.ts';
+import { crossFade, flip, flyInto, foldInto, launch, places, slideIn, slideOut, stay } from '../ui/motion.ts';
 import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
 import { DEFAULT_SETTINGS, clampDrawerWidth, steppedZoom, type Settings } from '../shared/settings.ts';
@@ -331,6 +331,7 @@ export function pinsToSdk(): void {
 
 /** Focuses the composer's box once React has drawn it in its new mode. */
 function focusComposer(name: 'message' | 'pick-text' | 'edit-text'): void {
+  unfoldDock();
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(`[name=${name}]`)?.focus());
 }
 
@@ -339,6 +340,7 @@ export function reveal(selector: string | null): void {
 }
 
 export function setCommenting(on: boolean): void {
+  if (on) unfoldDock();
   update({ commenting: on });
   toSdk({ type: 'commenting', on });
 }
@@ -422,8 +424,38 @@ export function setDrawerWidth(width: number): void {
 
 export const resizeDrawer = (by: number): void => setDrawerWidth(getState().settings.railWidth + by);
 
+/** h, and a click on the agent's tab: the composer folds into the tab, out of the plan's way, or back. Saved. */
+export function toggleDock(): void {
+  void saveSettings({ dockFolded: !getState().settings.dockFolded });
+}
+
+/** What needs the composer (writing to the agent, commenting) brings it back. */
+function unfoldDock(): void {
+  if (getState().settings.dockFolded) void saveSettings({ dockFolded: false });
+}
+
 /** The peek's ×: the replies stay in the chat, the notice goes. */
 export const dismissPeek = (): void => update({ unseenReplies: 0 });
+
+/**
+ * Where the agent's tab last stood, on screen: what a reply grows out of and folds back into. And whether the
+ * tab that mounts next is a reply folding back (it's in place already, so it doesn't rise in).
+ */
+export const tabPlace: { box: { left: number; width: number; height: number } | null; folded: boolean } = {
+  box: null,
+  folded: false,
+};
+
+/** The reply card folds back into the agent's tab, then `then` runs (the chat opens, it's dismissed, a send goes). */
+export function foldPeek(then: () => void = dismissPeek): void {
+  const card = document.querySelector('[data-part="reply-peek"]');
+  const box = tabPlace.box;
+  if (!card || !box) return then();
+  foldInto(card, box, () => {
+    tabPlace.folded = true;
+    then();
+  });
+}
 
 export const setTrayOpen = (trayOpen: boolean): void => update({ trayOpen });
 
@@ -482,6 +514,11 @@ export async function send(kind: SendKind): Promise<void> {
   if (!view || busy) return;
   if (kind === 'feedback' && !hasFeedback(getState())) return;
   update({ busy: true, confirm: null });
+  // a reply showing is answered by this: its card folds back into the tab, and the send flies to where the tab
+  // stands under it (on the card's bottom edge)
+  const peek = document.querySelector('[data-part="reply-peek"]')?.getBoundingClientRect();
+  const tab = peek && tabPlace.box;
+  if (getState().unseenReplies > 0) foldPeek();
   // what goes with it (the message, the chips) flies into the agent's tab; the message stays hidden in the box,
   // and is back (emptied, or as typed if it failed) once through
   flyInto(
@@ -489,7 +526,9 @@ export async function send(kind: SendKind): Promise<void> {
       document.querySelector('[data-part="composer"] textarea[name="message"]'),
       ...document.querySelectorAll('[data-part="send-chips"] > *'),
     ],
-    document.querySelector('[data-part="status"]'),
+    peek && tab
+      ? new DOMRect(tab.left, peek.bottom - tab.height, tab.width, tab.height)
+      : document.querySelector('[data-part="status"]'),
   );
   const back = launch(
     document.querySelector('[data-part="composer"] textarea[name="message"]'),
