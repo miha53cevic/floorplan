@@ -1,5 +1,5 @@
-// The dock, floating at the bottom of the pane over the plan: a reply's peek, the agent's state as a tab on the
-// composer, and the composer, where everything is typed and the comments queued for the next send are listed. A
+// The dock, floating at the bottom of the pane over the plan: the agent's state as a tab on the composer (or a
+// reply's peek in its place), and the composer, where everything is typed and the comments queued for the next send are listed. A
 // closed plan has none of it: one line says so and how to reopen it, with the tab on it while the agent builds it.
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
 import { cn } from '../../../ui/cn.ts';
@@ -52,8 +52,8 @@ export function Dock() {
           </>
         ) : (
           <>
-            {peeking && <ReplyPeek />}
-            <AgentTab />
+            {/* a reply takes the tab's place: it grows out of it, and folds back into it */}
+            {peeking ? <ReplyPeek /> : <AgentTab />}
             <Composer />
           </>
         )}

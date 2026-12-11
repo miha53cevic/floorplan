@@ -272,7 +272,7 @@ describe('what the agent is doing', () => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     await until(() => iconHref() === faviconHref, 'the badge cleared');
-    // the card sinks back first, then the chat opens
+    // the card folds back into the tab first, then the chat opens
     await click('[data-part=peek-open]');
     await until(() => !$('[data-part=reply-peek]'), 'the peek gone');
     expect(drawer()?.dataset.tab).toBe('chat');
@@ -289,8 +289,12 @@ describe('what the agent is doing', () => {
     expect((await call('/reply', 'POST', { text: 'Two.' })).status).toBe(200);
     await until(() => text('[data-part=reply-peek]').includes('2 new'), 'two unseen');
     expect(text('[data-part=reply-peek-text]')).toBe('Two.');
+    // the peek takes the tab's place, and wears its mark
+    expect($('[data-part=status]')).toBeNull();
+    expect($('[data-part=reply-peek] .agent-mark')).not.toBeNull();
     await click('[data-part=peek-dismiss]');
     await until(() => !$('[data-part=reply-peek]'), 'the peek dismissed');
+    expect($('[data-part=status]')).not.toBeNull();
     await click('#drawer-chat');
     await until(() => drawer(), 'the drawer open');
   });

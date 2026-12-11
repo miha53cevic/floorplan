@@ -92,67 +92,33 @@ export function morphWidth(element: Element | null, from: number): void {
 const widths = new WeakMap<Element, Animation>();
 
 /**
- * A label that now says something else rolls: what it said (`was`, its old HTML) lifts out blurred over
- * it, and the new words rise in. Its parent is the stage: positioned, so the old words can stand over it.
+ * A label that now says something else rolls: what it said (`was`) lifts out blurred over it, and the new
+ * words rise in; `down` the other way (a number that shrank). The old words are its parent's `::after`
+ * (base.css `[data-was]`), never text in the page, so what the label reads stays only what it says now.
  */
-export function rollLabel(label: Element | null, was: string): void {
-  if (!(label instanceof HTMLElement) || !was || !label.parentElement || !motionAllowed()) return;
-  const ghost = document.createElement('span');
-  ghost.innerHTML = was;
-  ghost.inert = true;
-  ghost.setAttribute('aria-hidden', 'true');
-  Object.assign(ghost.style, {
-    position: 'absolute',
-    left: '0',
-    top: '0',
-    whiteSpace: 'nowrap',
-    pointerEvents: 'none',
-  });
-  label.parentElement.appendChild(ghost);
-  const out = animate(
-    ghost,
+export function rollLabel(label: Element | null, was: string, direction: 'up' | 'down' = 'up'): void {
+  const stage = label?.parentElement;
+  if (!(label instanceof HTMLElement) || !stage || !was || !motionAllowed() || typeof stage.animate !== 'function')
+    return;
+  const away = direction === 'up' ? '-70%' : '70%';
+  const from = direction === 'up' ? '70%' : '-70%';
+  stage.dataset.was = was;
+  stage.animate(
     [
       { opacity: 1, translate: '0 0', filter: 'blur(0)' },
-      { opacity: 0, translate: '0 -70%', filter: 'blur(4px)' },
+      { opacity: 0, translate: `0 ${away}`, filter: 'blur(4px)' },
     ],
-    220,
-    MOTION.easeIn,
+    { duration: 220, easing: MOTION.easeIn, pseudoElement: '::after' },
   );
-  const gone = () => ghost.remove();
-  if (!out) gone();
-  else void out.finished.then(gone, gone);
   animate(
     label,
     [
-      { opacity: 0, translate: '0 70%', filter: 'blur(4px)' },
+      { opacity: 0, translate: `0 ${from}`, filter: 'blur(4px)' },
       { opacity: 1, translate: '0 0', filter: 'blur(0)' },
     ],
     320,
     MOTION.easeOut,
     60,
-  );
-}
-
-/** A ref callback for a card that arrives over others (the agent's reply): it rises, and its dot pings once. */
-export function arriveIn(element: Element | null): void {
-  animate(
-    element,
-    [
-      { opacity: 0, translate: '0 12px', scale: '0.98' },
-      { opacity: 1, translate: '0 0', scale: '1' },
-    ],
-    MOTION.move,
-  );
-  if (!(element instanceof HTMLElement)) return;
-  animate(
-    element.querySelector('[data-part~="ping"]'),
-    [
-      { boxShadow: '0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent)' },
-      { boxShadow: '0 0 0 6px color-mix(in oklab, var(--accent) 0%, transparent)' },
-    ],
-    700,
-    MOTION.easeOut,
-    120,
   );
 }
 
@@ -185,6 +151,123 @@ export function launch(text: Element | null, arrow: Element | null): () => void 
     lift.cancel();
     animate(text, [{ opacity: 0 }, { opacity: 1 }], MOTION.enter);
   };
+}
+
+/**
+ * What a send carries (the message, the chips) flies into `target` (the agent's tab), shrinking: copies of
+ * them, over the page, while the real ones stay where they are. The target squashes as they land.
+ */
+export function flyInto(elements: Iterable<Element | null>, target: Element | null): void {
+  if (!(target instanceof HTMLElement) || !motionAllowed()) return;
+  const to = target.getBoundingClientRect();
+  let at = 0;
+  for (const element of elements) {
+    if (!(element instanceof HTMLElement)) continue;
+    const rect = element.getBoundingClientRect();
+    if (!rect.width) continue;
+    const ghost = document.createElement('div');
+    if (element instanceof HTMLTextAreaElement) {
+      if (!element.value.trim()) continue;
+      ghost.textContent = element.value;
+      const style = getComputedStyle(element);
+      Object.assign(ghost.style, { font: style.font, color: style.color, whiteSpace: 'pre-wrap', overflow: 'hidden' });
+    } else ghost.appendChild(element.cloneNode(true));
+    for (const copy of [ghost, ...ghost.querySelectorAll('[id], [data-part]')]) {
+      copy.removeAttribute('id');
+      copy.removeAttribute('data-part');
+    }
+    ghost.inert = true;
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      zIndex: '1000',
+      display: 'flex',
+      left: cssPx(rect.left) + 'px',
+      top: cssPx(rect.top) + 'px',
+      width: cssPx(rect.width) + 'px',
+      height: cssPx(rect.height) + 'px',
+      margin: '0',
+      pointerEvents: 'none',
+      transformOrigin: '0 50%',
+    });
+    document.body.appendChild(ghost);
+    const dx = cssPx(to.left + 24 - rect.left);
+    const dy = cssPx(to.top + to.height / 2 - (rect.top + rect.height / 2));
+    const flight = animate(
+      ghost,
+      [
+        { translate: '0 0', scale: '1', opacity: 1, filter: 'blur(0)' },
+        { translate: `${dx}px ${dy}px`, scale: '0.15', opacity: 0, filter: 'blur(2px)' },
+      ],
+      420,
+      'cubic-bezier(0.5, 0, 0.2, 1)',
+      at * 50,
+    );
+    const gone = () => ghost.remove();
+    if (!flight) gone();
+    else void flight.finished.then(gone, gone);
+    at++;
+  }
+  if (at) animate(target, [{ scale: '1' }, { scale: '1.08 0.92' }, { scale: '1' }], 260, MOTION.easeOut, 380);
+}
+
+/** The clip that shows only `box`'s part of `element` (both measured on screen) */
+const clipTo = (element: DOMRect, box: DOMRect): string =>
+  `inset(${cssPx(box.top - element.top)}px ${cssPx(element.right - box.right)}px ${cssPx(element.bottom - box.bottom)}px ${cssPx(box.left - element.left)}px round 8px 8px 0 0)`;
+/** Unclipped, with the tab's corners (--radius-md: a var() isn't read inside a keyframe's clip-path everywhere) */
+const UNCLIPPED = 'inset(0 0 0 0 round 8px 8px 0 0)';
+
+/**
+ * A ref-time grow: `element` opens out of `from` (the box of what it takes the place of, on screen, as
+ * wide and as high as it was, standing on the same bottom edge), and what's inside it (`inner`) fades
+ * in once there's room.
+ */
+export function growFrom(
+  element: Element | null,
+  inner: Element | null,
+  from: { left: number; width: number; height: number },
+): void {
+  if (!(element instanceof HTMLElement)) return;
+  const box = element.getBoundingClientRect();
+  const start = new DOMRect(from.left, box.bottom - from.height, from.width, from.height);
+  animate(element, [{ clipPath: clipTo(box, start) }, { clipPath: UNCLIPPED }], 520, MOTION.spring);
+  animate(
+    inner,
+    [
+      { opacity: 0, translate: '0 8px', filter: 'blur(3px)' },
+      { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+    ],
+    320,
+    MOTION.easeOut,
+    160,
+  );
+}
+
+/** `growFrom` played back: `element` folds into `to`'s box on its bottom edge, then `then` takes it away. */
+export function foldInto(
+  element: Element | null,
+  to: { left: number; width: number; height: number },
+  then: () => void,
+): void {
+  if (!(element instanceof HTMLElement)) return then();
+  const box = element.getBoundingClientRect();
+  const end = new DOMRect(to.left, box.bottom - to.height, to.width, to.height);
+  leave(element, [{ clipPath: UNCLIPPED }, { clipPath: clipTo(box, end) }], then, 300);
+}
+
+/** A card's border flashes once in the accent (the composer, as a reply lands on it), over its own shadow. */
+export function flash(element: Element | null): void {
+  if (!(element instanceof HTMLElement)) return;
+  const shadow = getComputedStyle(element).boxShadow;
+  const own = shadow && shadow !== 'none' ? shadow + ', ' : '';
+  animate(
+    element,
+    [
+      { boxShadow: own + '0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent)' },
+      { boxShadow: own + '0 0 0 8px color-mix(in oklab, var(--accent) 0%, transparent)' },
+    ],
+    700,
+  );
 }
 
 /** Fades in where it stands (a plan that takes another's place); null when nothing plays. */
@@ -300,10 +383,10 @@ const leaving = new WeakMap<Element, Exit>();
  * Plays `keyframes` out on `element`, then runs `then`. Called again while it plays, `then` runs at
  * once (a second press doesn't wait).
  */
-function leave(element: Element | null, keyframes: Keyframe[], then: () => void): void {
+function leave(element: Element | null, keyframes: Keyframe[], then: () => void, duration: number = MOTION.exit): void {
   const running = element && leaving.get(element);
   if (running) return finish(element, running);
-  const animation = animate(element, keyframes, MOTION.exit, MOTION.easeIn);
+  const animation = animate(element, keyframes, duration, MOTION.easeIn);
   if (!element || !animation) return then();
   const exit = { animation, then };
   leaving.set(element, exit);
@@ -337,16 +420,4 @@ export function slideOut(element: Element | null, edge: 'left' | 'right', then: 
   if (!(element instanceof HTMLElement) || !element.offsetWidth) return then();
   const margin = edge === 'left' ? 'marginLeft' : 'marginRight';
   leave(element, [{ [margin]: '0px' }, { [margin]: -element.offsetWidth + 'px' }], then);
-}
-
-/** A card that arrived over others (`arriveIn`) sinks back where it came from, then `then` takes it away. */
-export function sinkOut(element: Element | null, then: () => void): void {
-  leave(
-    element,
-    [
-      { opacity: 1, translate: '0 0', scale: '1' },
-      { opacity: 0, translate: '0 10px', scale: '0.97' },
-    ],
-    then,
-  );
 }

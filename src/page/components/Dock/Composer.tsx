@@ -5,12 +5,12 @@
 import { ArrowUp, ChevronDown, ChevronUp, MessageSquare, Pencil, SquareCheck, Trash2, X } from 'lucide-react';
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../../../ui/Button.tsx';
+import { Roll } from '../../../ui/Roll.tsx';
 import { TextArea } from '../../../ui/TextArea.tsx';
 import { cn } from '../../../ui/cn.ts';
 import { morphHeight, popIn, riseIn } from '../../../ui/motion.ts';
 import { tipAttrs } from '../../../ui/Tip.tsx';
 import { changedAnswers } from '../../../shared/answers.ts';
-import { plural } from '../../../shared/text.ts';
 import {
   addComment,
   cancelEdit,
@@ -73,13 +73,6 @@ const Chip = ({
   >
     {children}
   </button>
-);
-
-/** A chip's count: a new number pops in */
-const Count = ({ n, children }: { n: number; children: ReactNode }) => (
-  <span key={n} ref={popIn} className='inline-block'>
-    {children}
-  </span>
 );
 
 /** The mode's chip: what the box is for, × back to the message. */
@@ -220,13 +213,14 @@ function MessageMode() {
           {answers > 0 && (
             <Chip part='chip-decisions' className='text-add' onClick={() => showDrawer('decisions')}>
               <SquareCheck size={12} />
-              <Count n={answers}>{plural(answers, sentBefore ? 'changed decision' : 'decision')}</Count>
+              <Roll value={answers} /> {sentBefore ? 'changed ' : ''}
+              {answers === 1 ? 'decision' : 'decisions'}
             </Chip>
           )}
           {comments > 0 && (
             <Chip part='chip-comments' className='text-accent' expanded={listed} onClick={() => setTrayOpen(!listed)}>
               <MessageSquare size={12} />
-              <Count n={comments}>{plural(comments, 'comment')}</Count>
+              <Roll value={comments} /> {comments === 1 ? 'comment' : 'comments'}
               {listed ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
             </Chip>
           )}

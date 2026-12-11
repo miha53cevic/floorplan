@@ -1,6 +1,6 @@
 // Everything that changes the page's state or talks to the server.
 import { flushSync } from 'react-dom';
-import { crossFade, flip, launch, places, slideIn, slideOut, stay } from '../ui/motion.ts';
+import { crossFade, flip, flyInto, launch, places, slideIn, slideOut, stay } from '../ui/motion.ts';
 import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
 import { DEFAULT_SETTINGS, clampDrawerWidth, steppedZoom, type Settings } from '../shared/settings.ts';
@@ -474,7 +474,15 @@ export async function send(kind: SendKind): Promise<void> {
   if (!view || busy) return;
   if (kind === 'feedback' && !hasFeedback(getState())) return;
   update({ busy: true, confirm: null });
-  // the message lifts out of the box as it goes, and is back (emptied, or as typed if it failed) once through
+  // what goes with it (the message, the chips) flies into the agent's tab; the message stays hidden in the box,
+  // and is back (emptied, or as typed if it failed) once through
+  flyInto(
+    [
+      document.querySelector('[data-part="composer"] textarea[name="message"]'),
+      ...document.querySelectorAll('[data-part="send-chips"] > *'),
+    ],
+    document.querySelector('[data-part="status"]'),
+  );
   const back = launch(
     document.querySelector('[data-part="composer"] textarea[name="message"]'),
     document.querySelector('[data-part="send"] svg'),

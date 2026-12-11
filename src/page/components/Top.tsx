@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Brand } from '../../ui/Brand.tsx';
+import { Roll } from '../../ui/Roll.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import { Menu, MenuItem, MenuSection, MenuSeparator, MenuSwitch } from '../../ui/Menu.tsx';
@@ -166,7 +167,15 @@ function Changes() {
     <span data-part='changes' className='flex flex-none items-center gap-1'>
       <Button size='sm' data-part='changes-count' onClick={() => stepChange(0)}>
         <span className='dot [--dot:var(--risk)]' />
-        {at < 0 ? `${count} changed` : `${at + 1} of ${count} changed`}
+        {at < 0 ? (
+          <span>
+            <Roll value={count} /> changed
+          </span>
+        ) : (
+          <span>
+            <Roll value={at + 1} /> of <Roll value={count} /> changed
+          </span>
+        )}
       </Button>
       <IconButton label='Previous change' shortcut='⇧N' data-part='changes-prev' onClick={() => stepChange(-1)}>
         <ChevronUp size={16} />
@@ -190,7 +199,7 @@ export function Top() {
       <PlanMenu />
       {view && (
         <span data-part='revision' className='flex-none text-sm text-faint'>
-          rev {view.state.revision}
+          rev <Roll value={view.state.revision} />
         </span>
       )}
       <Changes />

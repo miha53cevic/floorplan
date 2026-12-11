@@ -199,6 +199,17 @@
     }
   }
 
+  /* a label's old words as it rolls (rollLabel in ui/motion.ts): over the new ones, shown only while that plays */
+  [data-was]::after {
+    content: attr(data-was);
+    position: absolute;
+    top: 0;
+    left: 0;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+  }
+
   /* the agent's tab on the dock's card (Dock/AgentTab): over the card's top border, which it takes the color of */
   .agent-tab {
     position: relative;
