@@ -25,14 +25,16 @@ import {
   showDrawer,
   hasFeedback,
 } from '../../actions.ts';
+import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 import { CommentList } from './CommentTray.tsx';
 
-/** The card: the list (when unfolded) and the mode's own part share its border and shadow */
+/** The card: the list (when unfolded) and the mode's own part share its border and shadow, and while the agent works a
+ * light runs round that border (`orbit`) */
 const BOX =
-  'flex flex-col overflow-hidden rounded-lg border bg-surface shadow-3 [transition:border-color_var(--motion)]';
+  'orbit flex flex-col overflow-hidden rounded-lg border bg-surface shadow-3 [transition:border-color_var(--motion)]';
 /** A mode's part of the card */
-const PAD = 'flex flex-col gap-2 py-2 pr-2 pl-3';
+const PAD = 'flex flex-col gap-2 py-3 pr-3 pl-4';
 
 /** As lens's Ask composer: Enter does the box's job, Shift+Enter is a new line, Esc lets go. */
 const keys = (enter: () => void, escape?: () => void) => (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -194,13 +196,19 @@ function MessageMode() {
   );
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
   const something = usePlanner(hasFeedback);
+  // what's sent now waits until the agent is through with the last one: the box says so, where it's typed
+  const working = useAgent().agent === 'working';
   return (
     <div ref={riseIn} className={PAD}>
       <TextArea
         name='message'
         rows={2}
         bare
-        placeholder='Message the agent · comments and answers go along'
+        placeholder={
+          working
+            ? 'The agent is on your last message · what you send now waits in line'
+            : 'Message the agent · comments and answers go along'
+        }
         value={message}
         onChange={(event) => setMessage(event.target.value)}
         // Enter sends, Shift+Enter is a new line. Enter never builds.
@@ -242,6 +250,7 @@ function MessageMode() {
 export function Composer() {
   const mode = usePlanner((state) => (state.editing ? 'edit' : state.pick ? 'comment' : 'message'));
   const listed = usePlanner((state) => (state.trayOpen ? (state.view?.state.queue.length ?? 0) : 0));
+  const { agent } = useAgent();
   // a new mode or the list folding glides the card to its new height; typing doesn't
   const card = useRef<HTMLDivElement>(null);
   const last = useRef<{ shape: string; height: number } | null>(null);
@@ -258,6 +267,7 @@ export function Composer() {
       ref={card}
       data-part='composer'
       data-mode={mode}
+      data-agent={agent}
       className={cn(
         BOX,
         mode === 'message' ? 'border-line-strong focus-within:border-field-focus' : 'border-field-focus',

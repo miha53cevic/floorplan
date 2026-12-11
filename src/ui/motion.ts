@@ -12,6 +12,8 @@ const MOTION = {
   move: 220,
   easeOut: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
   easeIn: 'cubic-bezier(0.4, 0, 1, 1)',
+  /** past the end and back: a box finding its new size */
+  spring: 'cubic-bezier(0.34, 1.36, 0.64, 1)',
 } as const;
 
 /** The class on <html> once the page has settled: CSS's entrances wait for it too. */
@@ -75,6 +77,60 @@ export function morphHeight(element: Element | null, from: number): void {
   const to = element.offsetHeight;
   if (Math.abs(to - from) < 2) return;
   animate(element, [{ height: from + 'px' }, { height: to + 'px' }], MOTION.move);
+}
+
+/** A box whose content just changed glides from the width it had (`from`) to the one it has now, overshooting a little. */
+export function morphWidth(element: Element | null, from: number): void {
+  if (!(element instanceof HTMLElement)) return;
+  // one still gliding stops where it is (`from` was taken there), so the new width is the one it rests at
+  widths.get(element)?.cancel();
+  const to = element.offsetWidth;
+  if (Math.abs(to - from) < 2) return;
+  const glide = animate(element, [{ width: from + 'px' }, { width: to + 'px' }], 420, MOTION.spring);
+  if (glide) widths.set(element, glide);
+}
+const widths = new WeakMap<Element, Animation>();
+
+/**
+ * A label that now says something else rolls: what it said (`was`, its old HTML) lifts out blurred over
+ * it, and the new words rise in. Its parent is the stage: positioned, so the old words can stand over it.
+ */
+export function rollLabel(label: Element | null, was: string): void {
+  if (!(label instanceof HTMLElement) || !was || !label.parentElement || !motionAllowed()) return;
+  const ghost = document.createElement('span');
+  ghost.innerHTML = was;
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  Object.assign(ghost.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    whiteSpace: 'nowrap',
+    pointerEvents: 'none',
+  });
+  label.parentElement.appendChild(ghost);
+  const out = animate(
+    ghost,
+    [
+      { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+      { opacity: 0, translate: '0 -70%', filter: 'blur(4px)' },
+    ],
+    220,
+    MOTION.easeIn,
+  );
+  const gone = () => ghost.remove();
+  if (!out) gone();
+  else void out.finished.then(gone, gone);
+  animate(
+    label,
+    [
+      { opacity: 0, translate: '0 70%', filter: 'blur(4px)' },
+      { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+    ],
+    320,
+    MOTION.easeOut,
+    60,
+  );
 }
 
 /** A ref callback for a card that arrives over others (the agent's reply): it rises, and its dot pings once. */

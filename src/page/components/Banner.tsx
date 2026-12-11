@@ -1,5 +1,5 @@
 // Across the top of the pane, when something is wrong with the server: the planner stopped, or a change
-// wasn't saved. Nothing when all is well; the agent's state is the dock's pill.
+// wasn't saved. Nothing when all is well; the agent's state is the tab on the dock's card.
 import { CircleAlert, Unplug } from 'lucide-react';
 import { usePlanner } from '../store.ts';
 

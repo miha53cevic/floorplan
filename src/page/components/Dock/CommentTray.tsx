@@ -38,7 +38,7 @@ export function CommentList() {
           data-part='queued-comment'
           data-comment-id={comment.id}
           data-editing={editing === comment.id || undefined}
-          className='flex items-center gap-2 px-3 py-1 text-sm data-editing:bg-selected-bg'
+          className='flex items-center gap-2 py-1 pr-3 pl-4 text-sm data-editing:bg-selected-bg'
         >
           <PinNumber n={at + 1} />
           <span className='max-w-[30%] flex-none truncate text-muted'>{comment.target.label}</span>

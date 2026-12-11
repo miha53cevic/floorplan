@@ -66,7 +66,7 @@ describe('the shell, as lens lays it out', () => {
     expect($('[data-part=nav]')).toBeNull();
     expect(drawer()).toBeNull();
     expect($('[data-part=dock] [data-part=composer]')).not.toBeNull();
-    // no status bar: the agent's state is the dock's pill
+    // no status bar: the agent's state is the tab on the dock's card
     expect(must('[data-part=status]').dataset.agent).toBe('none');
     expect(document.documentElement.dataset.appearance).toBe('dark');
     expect(document.documentElement.style.getPropertyValue('--code-bg')).toBe('#23262E');
@@ -358,7 +358,10 @@ describe('a send while the agent works', () => {
     await key('[name=message]', 'Enter');
     await until(() => state(planner).outbox.length === 1, 'the first send');
     await take();
-    await until(() => $('[data-part=agent-busy]'), 'the busy line');
+    const busy = () =>
+      $('[name=message]')?.getAttribute('placeholder')?.startsWith('The agent is on your last message');
+    await until(busy, 'the busy placeholder');
+    expect(must('[data-part=composer]').dataset.agent).toBe('working');
     await type('[name=message]', 'Second.');
     await key('[name=message]', 'Enter');
     await until(() => $('[data-part=user-send][data-queued]'), 'the queued send');
@@ -371,7 +374,7 @@ describe('a send while the agent works', () => {
     await take();
     await until(() => !$('[data-part=user-send][data-queued]'), 'taken');
     expect((await call('/reply', 'POST', { text: 'Done too.' })).status).toBe(200);
-    await until(() => !$('[data-part=agent-busy]'), 'the agent idle');
+    await until(() => !busy(), 'the agent idle');
   });
 });
 
@@ -388,11 +391,11 @@ describe('Build it and End plan ask first', () => {
     expect(state(planner).outbox[0]!.kind).toBe('build');
     // the agent takes it: the closed plan's dock says it's building, over the Built line
     expect((await call('/listen', 'GET')).status).toBe(200);
-    const pill = await until(() => $('[data-part=status][data-agent=working]'));
-    expect(pill.textContent).toContain('Agent building');
+    const tab = await until(() => $('[data-part=status][data-agent=working]'));
+    expect(tab.textContent).toContain('Agent building');
     expect(text('[data-part=dock-closed]')).toContain('Built');
     expect((await call('/reply', 'POST', { text: 'Built.' })).status).toBe(200);
-    await until(() => !$('[data-part=status]'), 'the pill gone once it replied');
+    await until(() => !$('[data-part=status]'), 'the tab gone once it replied');
   });
 
   test('End plan is in the ⋯ menu, confirms in red, and leaves the Ended view', async () => {

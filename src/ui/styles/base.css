@@ -134,6 +134,124 @@
     }
   }
 
+  /* the agent's mark, one element that changes shape with data-agent (set on it, with --dot): a dot that
+     breathes (listening), a spinning ring (working), an outline (nobody), a nudge (sent, nobody to take it) */
+  .agent-mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 12px;
+    height: 12px;
+  }
+  .agent-mark > span {
+    box-sizing: border-box;
+    width: 6px;
+    height: 6px;
+    border: 0 solid transparent;
+    border-radius: var(--radius-full);
+    background: var(--dot);
+    transition:
+      width 360ms cubic-bezier(0.34, 1.5, 0.64, 1),
+      height 360ms cubic-bezier(0.34, 1.5, 0.64, 1),
+      background-color var(--motion-move),
+      border-width var(--motion-move),
+      border-color var(--motion-move);
+  }
+  .agent-mark[data-agent='listening'] > span {
+    animation: mark-breathe 2.4s ease-in-out infinite;
+  }
+  .agent-mark[data-agent='working'] > span {
+    width: 11px;
+    height: 11px;
+    border-width: 2px;
+    border-color: color-mix(in oklab, var(--dot) 25%, transparent);
+    border-top-color: var(--dot);
+    background: transparent;
+    animation: spin 0.8s linear infinite;
+  }
+  .agent-mark[data-agent='none'] > span {
+    border-width: 1.5px;
+    border-color: var(--dot);
+    background: transparent;
+  }
+  .agent-mark[data-agent='sent'] > span {
+    animation: mark-nudge 420ms ease-out 1;
+  }
+  @keyframes mark-breathe {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--dot) 50%, transparent);
+    }
+    60% {
+      box-shadow: 0 0 0 5px color-mix(in oklab, var(--dot) 0%, transparent);
+    }
+  }
+  @keyframes mark-nudge {
+    0%,
+    100% {
+      translate: 0;
+    }
+    25% {
+      translate: -2px;
+    }
+    60% {
+      translate: 2px;
+    }
+  }
+
+  /* the agent's tab on the dock's card (Dock/AgentTab): over the card's top border, which it takes the color of */
+  .agent-tab {
+    position: relative;
+    z-index: 1;
+    margin-bottom: calc(-1 * var(--space-2) - 1px);
+    border: 1px solid var(--line-strong);
+    border-bottom: 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    transition:
+      color var(--motion-move),
+      border-color var(--motion);
+  }
+  [data-part='dock']:has([data-part='composer']:focus-within) .agent-tab {
+    border-color: var(--field-focus);
+  }
+  [data-part='dock']:has([data-part='dock-closed']) .agent-tab {
+    border-color: var(--line);
+  }
+
+  /* a card the agent is working on: a light runs round its border */
+  .orbit {
+    position: relative;
+  }
+  .orbit::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--orbit-angle),
+      transparent 0 55%,
+      color-mix(in oklab, var(--accent) 40%, transparent) 75%,
+      var(--accent) 88%,
+      transparent 96%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 500ms ease-out;
+    animation: orbit 2.4s linear infinite;
+  }
+  .orbit[data-agent='working']::after {
+    opacity: 1;
+  }
+  @keyframes orbit {
+    to {
+      --orbit-angle: 360deg;
+    }
+  }
+
   /* a theme switch cross-fades the whole page (crossFade in ui/motion.ts) */
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -218,7 +336,7 @@
     *::after {
       transition: none !important;
     }
-    :not(.spin, .pulse, .row.flash, .loading-line > span) {
+    :not(.spin, .pulse, .row.flash, .loading-line > span, .agent-mark[data-agent='working'] > span) {
       animation: none !important;
     }
   }
@@ -306,4 +424,11 @@
     border-color: var(--accent);
     color: var(--text);
   }
+}
+
+/* the orbit's angle (.orbit, above), animatable: outside the layer, where @property is always read */
+@property --orbit-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
