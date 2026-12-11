@@ -548,6 +548,18 @@ describe('Live mocks', () => {
   });
 });
 
+describe('Check for updates', () => {
+  test('the ⋯ menu toggles it, on by default; with no newer release there is no dot or item', async () => {
+    expect(must('#update-check').getAttribute('aria-checked')).toBe('true');
+    expect($('#update-dot')).toBeNull();
+    expect($('#update-release')).toBeNull();
+    await click('#update-check');
+    await until(() => settings().updateCheck === false, 'off saved');
+    await click('#update-check');
+    await until(() => settings().updateCheck === true, 'on again');
+  });
+});
+
 describe('the plan menu', () => {
   test('lists the other plans, finished ones under Done, and opens one', async () => {
     writeFileSync(join(planner.root, '.floorplan/other.html'), '<html><body><main>other</main></body></html>');

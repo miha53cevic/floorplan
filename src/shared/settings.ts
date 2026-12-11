@@ -14,6 +14,8 @@ export type Settings = {
   timings: boolean;
   /** Plans' mocks mount the project's real components first (`floorplan guide` prints that paragraph) */
   liveMocks: boolean;
+  /** Once a day the binary asks GitHub whether a newer release is out, and the ⋯ menu says so (cli/updateCheck.ts) */
+  updateCheck: boolean;
 };
 
 // the drawer's limits (lens's Ask rail's)
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiZoom: 100,
   timings: true,
   liveMocks: false,
+  updateCheck: true,
 };
 
 /** The zoom a step away, staying within the steps; the default for a zoom that isn't one. */
@@ -58,5 +61,6 @@ export function parseSettings(input: unknown): Partial<Settings> {
   if (typeof raw.uiZoom === 'number' && UI_ZOOMS.includes(raw.uiZoom)) out.uiZoom = raw.uiZoom;
   if (typeof raw.timings === 'boolean') out.timings = raw.timings;
   if (typeof raw.liveMocks === 'boolean') out.liveMocks = raw.liveMocks;
+  if (typeof raw.updateCheck === 'boolean') out.updateCheck = raw.updateCheck;
   return out;
 }

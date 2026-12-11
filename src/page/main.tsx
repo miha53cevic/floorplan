@@ -27,11 +27,12 @@ import { App } from './components/App.tsx';
 import { getState, initialState, update, usePlanner } from './store.ts';
 import { faviconHref, unseenFaviconHref } from '../shared/mark.ts';
 
-function readData(): { settings?: unknown; build?: unknown } {
+function readData(): { settings?: unknown; build?: unknown; update?: unknown } {
   try {
     return JSON.parse(document.getElementById('planner-data')?.textContent || '{}') as {
       settings?: unknown;
       build?: unknown;
+      update?: unknown;
     };
   } catch {
     return {};
@@ -41,6 +42,7 @@ function readData(): { settings?: unknown; build?: unknown } {
 const data = readData();
 update(initialState({ ...DEFAULT_SETTINGS, ...parseSettings(data.settings) }));
 if (typeof data.build === 'string') setPageBuild(data.build);
+if (typeof data.update === 'string') update({ newRelease: data.update });
 
 // the theme is the document's, and the plan's: painted now, and again when the pick changes
 const paint = () => {

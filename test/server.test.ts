@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, type PlannerServer } from '../src/cli/server.ts';
 import type { ClearKindInfo, Delivery, PlanSummary, PlanView } from '../src/shared/types.ts';
 import { tempRoot } from './helpers.ts';
+import { readUpdate, saveUpdate } from '../src/cli/updateCheck.ts';
+import { saveSettings } from '../src/cli/settings.ts';
 
 // the settings file goes to a temp folder, never the real ~/.floorplan
 process.env.FLOORPLAN_HOME = join(tempRoot(), '.home');
@@ -246,6 +248,7 @@ describe('the API', () => {
       uiZoom: 100,
       timings: true,
       liveMocks: false,
+      updateCheck: true,
     });
     expect((await fetch(`${url}/api/settings`, { method: 'POST', body: '{}' })).status).toBe(403);
     await change(`${url}/api/settings`, 'POST', { theme: 'github-light' });
@@ -428,5 +431,65 @@ describe('clearing saved data', () => {
     expect(timings.plans.all?.count).toBeGreaterThan(0);
     expect((await change(`${url}/api/clear`, 'POST', { picks: { timings: 'all' } })).status).toBe(200);
     expect(existsSync(file)).toBe(false);
+  });
+});
+
+describe('the update check', () => {
+  const updateFile = () => join(process.env.FLOORPLAN_HOME!, 'update.json');
+  const stampUpdate = async (url: string) =>
+    ((await (await fetch(`${url}/api/stamp`)).json()) as { update: string | null }).update;
+  const pageUpdate = async (url: string) =>
+    (
+      JSON.parse((await (await fetch(`${url}/`)).text()).match(/id="planner-data"[^>]*>([^<]*)</)![1]!) as {
+        update: string | null;
+      }
+    ).update;
+  const until = async (done: () => boolean): Promise<void> => {
+    for (let tries = 0; tries < 100 && !done(); tries++) await Bun.sleep(10);
+    expect(done()).toBe(true);
+  };
+  afterEach(() => {
+    rmSync(updateFile(), { force: true });
+    saveSettings({ updateCheck: true });
+  });
+
+  test('asks once at start, and the page and the stamp name the newer release', async () => {
+    let asked = 0;
+    const { url } = await serve({
+      version: '0.4.0',
+      latestVersion: async () => {
+        asked++;
+        return '0.5.0';
+      },
+    });
+    await until(() => readUpdate()?.latest === '0.5.0');
+    expect(asked).toBe(1);
+    expect(await stampUpdate(url)).toBe('0.5.0');
+    expect(await pageUpdate(url)).toBe('0.5.0');
+  });
+
+  test('a second server within the day asks no one; the same version is no news', async () => {
+    saveUpdate({ checkedAt: Date.now(), latest: '0.4.0' });
+    let asked = 0;
+    const { url } = await serve({ version: '0.4.0', latestVersion: async () => String(++asked) });
+    await Bun.sleep(50);
+    expect(asked).toBe(0);
+    expect(await stampUpdate(url)).toBeNull();
+  });
+
+  test('checks off: no request, nothing shown, even with a newer release on file', async () => {
+    const { url } = await serve({ version: '0.4.0', latestVersion: async () => '0.5.0' });
+    await until(() => readUpdate()?.latest === '0.5.0');
+    await change(`${url}/api/settings`, 'POST', { updateCheck: false });
+    expect(await stampUpdate(url)).toBeNull();
+    expect(await pageUpdate(url)).toBeNull();
+  });
+
+  test('from a checkout nothing is checked or shown', async () => {
+    saveUpdate({ checkedAt: 0, latest: '99.0.0' });
+    const { url } = await serve({ latestVersion: null });
+    await Bun.sleep(50);
+    expect(readUpdate()).toEqual({ checkedAt: 0, latest: '99.0.0' });
+    expect(await stampUpdate(url)).toBeNull();
   });
 });

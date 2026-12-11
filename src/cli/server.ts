@@ -13,6 +13,8 @@ import { ensurePlansDir, listPlans, readState, requirePlan, syncRevision, takeLi
 import { readSettings } from './settings.ts';
 import { plannerCss } from './theme.ts';
 import { record } from './timings.ts';
+import { askGitHub, checkForUpdate, newerRelease } from './updateCheck.ts';
+import pkg from '../../package.json' with { type: 'json' };
 
 export const VERSION = 1;
 
@@ -31,6 +33,8 @@ const LISTEN_GRACE_MS = 4_000;
  * showing it; so do the first moments after the server starts, while open pages reconnect.
  */
 const VIEW_GRACE_MS = 4_000;
+/** How often a running server looks whether the day's update check is due */
+const UPDATE_TICK_MS = 6 * 60 * 60_000;
 
 // "</script" in the code would end the inline script early, "</style" the inline style; "<\/" means
 // the same in strings, template literals and regexes alike
@@ -98,6 +102,13 @@ export async function startServer(
     viewGraceMs?: number;
     /** From a checkout, rebuild the page when its sources change (on unless false; tests turn it off) */
     watchSources?: boolean;
+    /**
+     * Asks for the latest release's version, for the daily update check (updateCheck.ts): GitHub
+     * in the binary; from a checkout none, so nothing is checked or shown. Tests pass their own.
+     */
+    latestVersion?: (() => Promise<string>) | null;
+    /** The version a newer release is compared with: this build's (tests set it) */
+    version?: string;
     onStop?: () => void;
   } = {},
 ): Promise<PlannerServer> {
@@ -115,6 +126,12 @@ export async function startServer(
   const bundleStart = performance.now();
   useBundles(await bundles());
   record(root, 'server', 'bundle', performance.now() - bundleStart, isBinary() ? 'prebuilt' : 'from source');
+
+  const latestVersion = options.latestVersion === undefined ? (isBinary() ? askGitHub : null) : options.latestVersion;
+  const appVersion = options.version ?? pkg.version;
+  /** The newer release the page shows in its ⋯ menu; null when there's none, or checks are off */
+  const availableUpdate = (): string | null =>
+    latestVersion && readSettings().updateCheck ? newerRelease(appVersion) : null;
 
   // bumped on every change the page should notice; the plans' own files are in the stamp by mtime
   let version = 0;
@@ -249,7 +266,7 @@ export async function startServer(
         stampWaiters.delete(resolveWait);
       }
     }
-    return json({ stamp: stamp(), build });
+    return json({ stamp: stamp(), build, update: availableUpdate() });
   }
 
   // what the routes (routes.ts) need from the running server
@@ -320,7 +337,7 @@ export async function startServer(
 <title>floorplan</title>
 <link rel="icon" href="${faviconHref}">
 <style>${pageBundle.css}</style>
-<script id="planner-data" type="application/json">${JSON.stringify({ settings, build }).replace(/</g, '\\u003c')}</script>
+<script id="planner-data" type="application/json">${JSON.stringify({ settings, build, update: availableUpdate() }).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
 <div id="root"></div>
@@ -406,6 +423,18 @@ export async function startServer(
           }),
         );
 
+  // the daily update check: at start and every few hours while running; update.json says whether a
+  // day has passed, so most ticks read one small file and stop
+  const checkUpdate = async (): Promise<void> => {
+    if (!latestVersion || stopping || !readSettings().updateCheck) return;
+    const start = performance.now();
+    const result = await checkForUpdate(latestVersion).catch(() => 'failed' as const);
+    if (result !== 'skipped') record(root, 'server', 'update check', performance.now() - start, result);
+    if (result === 'changed') bump();
+  };
+  void checkUpdate();
+  const updateTimer = latestVersion ? setInterval(() => void checkUpdate(), UPDATE_TICK_MS) : null;
+
   const idleMs = options.idleMs;
   const idleTimer = idleMs
     ? setInterval(() => {
@@ -422,6 +451,7 @@ export async function startServer(
     if (stopping) return;
     stopping = true;
     if (idleTimer) clearInterval(idleTimer);
+    if (updateTimer) clearInterval(updateTimer);
     watcher.close();
     clearTimeout(watchTimer);
     for (const sourceWatcher of sourceWatchers) sourceWatcher.close();

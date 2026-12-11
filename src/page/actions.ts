@@ -90,7 +90,11 @@ export async function checkStamp(held = false): Promise<boolean> {
     if (plan) query.set('plan', plan);
     const controller = new AbortController();
     if (held) heldStamp = controller;
-    const { stamp, build } = await api<Stamp>('GET', `/api/stamp?${query}`, undefined, controller.signal).catch(
+    const {
+      stamp,
+      build,
+      update: newRelease,
+    } = await api<Stamp>('GET', `/api/stamp?${query}`, undefined, controller.signal).catch(
       (error): Partial<Stamp> & { stamp: string } => {
         if (controller.signal.aborted) return { stamp: lastStamp };
         throw error;
@@ -98,6 +102,8 @@ export async function checkStamp(held = false): Promise<boolean> {
     );
     if (reloadIfRebuilt(build)) return true;
     if (getState().gone) update({ gone: false });
+    // in every answer, the stamp moved or not: another repository's server may have done the day's check
+    if (newRelease !== undefined && newRelease !== getState().newRelease) update({ newRelease });
     if (stamp === lastStamp) return true;
     lastStamp = stamp;
     await refresh();
@@ -544,6 +550,15 @@ export function stepZoom(by: -1 | 0 | 1): void {
 /** Plans' mocks mount real components first, or fit the decision (the default): read by `floorplan guide`. */
 export function setLiveMocks(liveMocks: boolean): void {
   void saveSettings({ liveMocks });
+}
+
+export function setUpdateCheck(updateCheck: boolean): void {
+  void saveSettings({ updateCheck });
+}
+
+/** The ⋯ menu's update item: the command goes to the clipboard, as running it would stop this page's server */
+export async function copyUpdateCommand(): Promise<void> {
+  await guard(() => navigator.clipboard.writeText('floorplan update'));
 }
 
 // ---- the keys' actions (keys.ts) ----

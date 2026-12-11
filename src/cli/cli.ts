@@ -27,6 +27,7 @@ import { startServer } from './server.ts';
 import { timingsReport } from './timings.ts';
 import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
 import { plannerHome, readSettings } from './settings.ts';
+import { newerRelease, saveUpdate } from './updateCheck.ts';
 import { confirmUninstall, installBinDirs, removeTargets, uninstallListing, uninstallTargets } from './uninstall.ts';
 import pkg from '../../package.json' with { type: 'json' };
 import skill from '../../skills/floorplan/SKILL.md' with { type: 'text' };
@@ -160,6 +161,8 @@ function setup(): void {
 async function update(): Promise<void> {
   if (!isBinary()) throw fromCheckout('update it with `git pull && bun install` there');
   const release = await latestRelease();
+  // a fresh answer: the daily check needn't ask again, and the page's notice goes once it's installed
+  saveUpdate({ checkedAt: Date.now(), latest: release.version });
   if (!isNewer(release.version, VERSION)) return console.log(`floorplan ${VERSION} is the latest release.`);
   const target = realpathSync(process.execPath);
   console.log(`Downloading floorplan ${release.version}…`);
@@ -259,7 +262,10 @@ async function main(argv: string[]): Promise<void> {
   const cwd = process.cwd();
 
   if (flags.has('--version') || command === 'version') {
-    console.log(isBinary() ? VERSION : `${VERSION} (source: ${home(CHECKOUT)})`);
+    if (!isBinary()) return console.log(`${VERSION} (source: ${home(CHECKOUT)})`);
+    // what the daily check last heard; this asks no one
+    const newer = readSettings().updateCheck ? newerRelease(VERSION) : null;
+    console.log(newer ? `${VERSION} (${newer} is out: floorplan update)` : VERSION);
     return;
   }
   if (!command || command === 'help' || flags.has('--help')) {

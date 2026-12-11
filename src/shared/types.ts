@@ -113,6 +113,8 @@ export type Stamp = {
   stamp: string;
   /** the page's bundle; from source it's rebuilt when its files change, and a page on an older one reloads */
   build: string;
+  /** A newer release's x.y.z, for the ⋯ menu; null when there's none or checks are off (cli/updateCheck.ts) */
+  update: string | null;
 };
 
 /** Messages between the page and the SDK in the plan's frame (postMessage, both ways). */

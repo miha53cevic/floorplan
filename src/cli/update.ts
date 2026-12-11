@@ -57,10 +57,18 @@ export function parseRelease(body: unknown, prefix: string = DOWNLOAD_PREFIX): R
 }
 
 /** The latest release, as GitHub says. */
-export async function latestRelease(url: string = LATEST_URL, prefix: string = DOWNLOAD_PREFIX): Promise<Release> {
+export async function latestRelease(
+  url: string = LATEST_URL,
+  prefix: string = DOWNLOAD_PREFIX,
+  signal?: AbortSignal,
+): Promise<Release> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'floorplan' } });
+    // no token: a public repository's releases need none, and the binary carries no secret
+    response = await fetch(url, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'floorplan' },
+      signal,
+    });
   } catch {
     throw new PlannerError("couldn't reach GitHub to check for an update");
   }

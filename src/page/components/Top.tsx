@@ -1,6 +1,7 @@
 // The top bar, laid out as lens's viewer header: the name, then the drawer's pair, Comment and Build it
 // on the right, ending in the theme and the ⋯ menu.
 import {
+  ArrowUpCircle,
   Check,
   ChevronDown,
   ChevronUp,
@@ -28,11 +29,13 @@ import { UI_ZOOMS } from '../../shared/settings.ts';
 import {
   askConfirm,
   copyPlanPath,
+  copyUpdateCommand,
   openClear,
   openPlan,
   pickTheme,
   setCommenting,
   setLiveMocks,
+  setUpdateCheck,
   showKeys,
   stepChange,
   stepZoom,
@@ -123,8 +126,37 @@ function MoreMenu() {
   const liveMocks = usePlanner((state) => state.settings.liveMocks);
   const ended = usePlanner((state) => state.view?.state.status === 'ended');
   const hasPlan = usePlanner((state) => state.view !== null);
+  const updateCheck = usePlanner((state) => state.settings.updateCheck);
+  // turning checks off hides it at once; the server stops sending it with the next stamp
+  const newRelease = usePlanner((state) => (state.settings.updateCheck ? state.newRelease : null));
+  const trigger = (
+    <span className='relative inline-flex'>
+      <Ellipsis size={16} />
+      {newRelease && <span id='update-dot' className='absolute -top-1 -right-1 size-2 rounded-full bg-accent' />}
+    </span>
+  );
   return (
-    <Menu id='more-btn' label='More' trigger={<Ellipsis size={16} />} className='w-[240px]'>
+    <Menu
+      id='more-btn'
+      label={newRelease ? `More · floorplan ${newRelease} is out` : 'More'}
+      trigger={trigger}
+      className='w-[260px]'
+    >
+      {newRelease && (
+        <>
+          <MenuItem
+            id='update-release'
+            icon={<ArrowUpCircle size={14} className='text-accent' />}
+            onSelect={() => void copyUpdateCommand()}
+          >
+            <span className='flex flex-col'>
+              <span>floorplan {newRelease} is out</span>
+              <span className='text-xs text-muted'>Copy `floorplan update`</span>
+            </span>
+          </MenuItem>
+          <MenuSeparator />
+        </>
+      )}
       <MenuItem id='copy-path' icon={<Copy size={14} />} disabled={!hasPlan} onSelect={() => void copyPlanPath()}>
         Copy plan path
       </MenuItem>
@@ -140,6 +172,14 @@ function MoreMenu() {
         onChange={setLiveMocks}
       >
         Live mocks
+      </MenuSwitch>
+      <MenuSwitch
+        id='update-check'
+        checked={updateCheck}
+        tip='Once a day, ask GitHub whether a newer floorplan is out'
+        onChange={setUpdateCheck}
+      >
+        Check for updates
       </MenuSwitch>
       <MenuSeparator />
       <MenuItem id='clear-data' danger icon={<Trash2 size={14} />} onSelect={() => void openClear()}>

@@ -53,6 +53,8 @@ export type PageState = {
   keysOpen: boolean;
   /** The Clear saved data dialog is open, with what each kind holds as it opened (`opened`: a fresh pick each time) */
   clearInfo: { kinds: ClearKindInfo[]; opened: number } | null;
+  /** A newer floorplan's x.y.z, from the server's daily check: the ⋯ menu's dot and first item */
+  newRelease: string | null;
 };
 
 export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState => ({
@@ -78,6 +80,7 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   changes: null,
   loaded: false,
   frameReady: null,
+  newRelease: null,
   keysOpen: false,
   clearInfo: null,
 });
