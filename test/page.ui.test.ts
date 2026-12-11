@@ -112,6 +112,19 @@ describe('defaults are not answers', () => {
     expect(text('[data-part=chip-decisions]')).toBe('2 decisions');
     expect((must('[data-part=send]') as HTMLButtonElement).disabled).toBe(false);
   });
+
+  test('a pick survives the plan reloading before the page has heard back', async () => {
+    await click(must('[data-decision-id=order] [data-value=steps] input'));
+    // the plan's frame reloads at once, before the stamp has brought the saved pick back
+    await fromSdk({ type: 'ready', decisions: [STORAGE, ORDER], answers: { storage: 'local', order: 'all' } });
+    expect(must('[data-decision-id=order]').dataset.answered).toBe('true');
+    await until(() => state(planner).answers.order === 'steps', 'the pick saved');
+    await Bun.sleep(200);
+    expect(state(planner).answers.order).toBe('steps');
+    // as it was, for the tests after
+    await click(must('[data-decision-id=order] [data-value=all] input'));
+    await until(() => state(planner).answers.order === 'all', 'answered again');
+  });
 });
 
 describe('taking a choice back', () => {

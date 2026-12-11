@@ -232,8 +232,10 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
   const readOnly = closed(view);
   if (message.type === 'ready') {
     const ids = new Set(message.decisions.map((decision) => decision.id));
-    // the reader's own answers, for the decisions the plan still has; its pre-picks are only defaults
-    const answers = Object.fromEntries(Object.entries(view.state.answers).filter(([id]) => ids.has(id)));
+    // the reader's own answers, for the decisions the plan still has; its pre-picks are only defaults. The page's
+    // own, not the view's: a pick is there at once, the view only once a refresh brings it back (and a reload in
+    // between would save the older answers over it)
+    const answers = Object.fromEntries(Object.entries(getState().answers).filter(([id]) => ids.has(id)));
     update({ decisions: message.decisions, defaults: message.answers, answers, changes: null });
     // the frame stays unseen until it has applied these and painted (PlanFrame)
     const { previous, current } = await changeTexts(view.name, view.state.revision);
