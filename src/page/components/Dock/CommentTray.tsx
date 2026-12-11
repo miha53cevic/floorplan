@@ -1,6 +1,7 @@
 // The comments queued for the next send, numbered as their pins in the plan are: a list inside the
 // composer's card, folded until its comments chip unfolds it. A row opens its comment in the composer to
-// edit, × removes it.
+// edit, × removes it. The one being edited has none: the composer has Delete for that, and its mode chip's
+// × (back to the message) sits just below, where a second × would read as the same thing.
 import { X } from 'lucide-react';
 import { IconButton } from '../../../ui/IconButton.tsx';
 import { cn } from '../../../ui/cn.ts';
@@ -49,14 +50,18 @@ export function CommentList() {
           >
             {comment.text}
           </button>
-          <IconButton
-            size='sm'
-            label='Remove comment'
-            data-part='remove-comment'
-            onClick={() => void removeComment(comment.id)}
-          >
-            <X size={12} />
-          </IconButton>
+          {editing === comment.id ? (
+            <span aria-hidden className='size-control-xs flex-none' />
+          ) : (
+            <IconButton
+              size='sm'
+              label='Remove comment'
+              data-part='remove-comment'
+              onClick={() => void removeComment(comment.id)}
+            >
+              <X size={12} />
+            </IconButton>
+          )}
         </div>
       ))}
       {/* a removed comment's ghost drops away here, over where it stood (removeComment) */}

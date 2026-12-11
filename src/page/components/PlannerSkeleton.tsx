@@ -31,11 +31,11 @@ export function TopSkeleton({ name }: { name: string | null }) {
   );
 }
 
-/** A plan on its way, in planner.css's shape: its 960px main, an eyebrow, a title, a lede, cards, a decision. */
+/** A plan on its way, in planner.css's shape: its 1152px main, an eyebrow, a title, a lede, cards, a decision. */
 export function PlanSkeleton() {
   return (
     <div data-part='plan-skeleton' aria-busy='true' className='absolute inset-0 overflow-hidden bg-bg p-8'>
-      <div className='mx-auto grid max-w-[960px] gap-8'>
+      <div className='mx-auto grid max-w-[1152px] gap-8'>
         <div className='grid gap-3'>
           <Skeleton className='text-xs' width='12ch' />
           <Skeleton className='text-2xl' width='22ch' />

@@ -43,9 +43,9 @@ If `listen` is killed, run it again: nothing sent is lost.
   `planner.css` is the planner's design system (in the planner it wears the user's theme) with
   plain element styles: `main`, `section`, headings, `table`, `pre`, `code`, and the classes
   `.card`, `.grid` (responsive columns), `.eyebrow`, `.muted`, `.tag`, `.note` (`.good`,
-  `.risk`, `.bad`), `.wide` and `.full` (out of the column, below). Use its variables (`--bg`,
-  `--surface`, `--surface-2`, `--text`, `--muted`, `--line`, `--accent`, `--add`, `--del`,
-  `--risk`, `--space-1`…`--space-8`, `--radius-sm|md`) in your own `<style>`; no raw colors, so both themes work.
+  `.risk`, `.bad`). Use its variables (`--bg`, `--surface`, `--surface-2`, `--text`, `--muted`,
+  `--line`, `--accent`, `--add`, `--del`, `--risk`, `--space-1`…`--space-8`, `--radius-sm|md`) in
+  your own `<style>`; no raw colors, so both themes work.
 
 - Structure: the goal and what's true today, then the proposal (what changes, where), then
   risks. Make it complete enough that another developer could build it from the plan alone: the
@@ -57,9 +57,9 @@ If `listen` is killed, run it again: nothing sent is lost.
 - Give an SVG chart a `viewBox` about the width it's shown at, so its text reads at the page's size.
 - Give sections an `id` or a heading: comments and the changed-since marks find blocks by them.
 - No layout that scrolls sideways: `minmax(0, 1fr)` columns, `min-width: 0`, wrap long code.
-- Text stays in `main`'s 960px column. A table with many columns, a mock of a screen or a wide
-  diagram goes in `.wide` (up to 1280px), a mock of the whole app at its real width in `.full` (the
-  window): either breaks out of the column, centred. Put it at the section level, not inside a `.grid` cell.
+- Everything stays in `main`'s 1152px column, text and wide content alike: a wide table, mock or
+  diagram is laid out at the column's width. A plan that is mostly a mock of the whole app at its
+  real width, or a big board: `<main class="full">`, the window's width. Not for one wide table.
 - Scripts and styles may be inline or from cdn.jsdelivr.net, cdnjs.cloudflare.com or unpkg.com;
   fonts from Google Fonts. The plan can't fetch anything. Images, stylesheets and other files go
   in `.floorplan/<name>.assets/` and are referenced by relative path (`<name>.assets/logo.svg`):
@@ -171,8 +171,8 @@ is the label's text outside the figure.
 
 Size the layout by the mock's width in the app: side by side (`.grid`) when it's about 360px or
 less (a sidebar, a row, a control, a logo); one option per row when it's wider (a screen, a bar
-across the window), at the width it has in the app, in a `.wide` (or `.full`) when that's more
-than the column's 960px. A mock must never clip the part the option is about.
+across the window), at the width it has in the app, up to the column's 1152px. A mock must never
+clip the part the option is about.
 
 ```html
 <fieldset data-decision="logo">
