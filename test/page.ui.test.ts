@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/dom';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { faviconHref, unseenFaviconHref } from '../src/shared/mark.ts';
 import type { Decision } from '../src/shared/types.ts';
 import {
   $,
@@ -56,6 +57,9 @@ beforeAll(async () => {
   await until(() => $('[data-part=frame]'));
 });
 afterAll(() => stopPlanner(planner));
+
+/** The tab's icon, as the page last set it */
+const iconHref = (): string | null => document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? null;
 
 describe('the shell, as lens lays it out', () => {
   test('no sidebar; the plan full width, the drawer closed, the dock over it; lens’s default theme', () => {
@@ -253,20 +257,21 @@ describe('what the agent is doing', () => {
     expect(must('[data-part=agent]').querySelectorAll('.skeleton')).toHaveLength(3);
   });
 
-  test('a reply ends the working state; with the chat not shown it peeks over the composer, in a hidden tab the title', async () => {
+  test('a reply ends the working state; with the chat not shown it peeks over the composer, in a hidden tab the icon’s badge', async () => {
     await click('#drawer-decisions');
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     expect((await call('/reply', 'POST', { text: 'Updated **it**.' })).status).toBe(200);
     await until(() => $('[data-part=reply-peek]'), 'the peek');
     expect(text('[data-part=reply-peek-text]')).toBe('Updated it.');
-    expect(document.title).toBe('● sample · floorplan');
+    expect(iconHref()).toBe(unseenFaviconHref);
+    expect(document.title).toBe('sample · floorplan');
     expect(agent()).toBe('none');
     // the chat has no count of its own
     expect(must('#drawer-chat').textContent).toBe('');
 
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
-    await until(() => document.title === 'sample · floorplan', 'the title cleared');
+    await until(() => iconHref() === faviconHref, 'the badge cleared');
     // the card sinks back first, then the chat opens
     await click('[data-part=peek-open]');
     await until(() => !$('[data-part=reply-peek]'), 'the peek gone');

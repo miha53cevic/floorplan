@@ -25,6 +25,7 @@ import {
 import { onKeyDown, runKey } from './keys.ts';
 import { App } from './components/App.tsx';
 import { getState, initialState, update, usePlanner } from './store.ts';
+import { faviconHref, unseenFaviconHref } from '../shared/mark.ts';
 
 function readData(): { settings?: unknown; build?: unknown } {
   try {
@@ -49,18 +50,21 @@ const paint = () => {
 };
 paint();
 
-// one tab is one plan: the tab says which, and ● while the agent said something not seen yet
-const title = () => {
+// one tab is one plan: the title says which; the icon has a red badge while the agent said something not seen yet
+const tab = () => {
   const { view, tabUnseen } = getState();
-  document.title = view ? `${tabUnseen ? '● ' : ''}${view.name} · floorplan` : 'floorplan';
+  document.title = view ? `${view.name} · floorplan` : 'floorplan';
+  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  const href = tabUnseen ? unseenFaviconHref : faviconHref;
+  if (icon && icon.getAttribute('href') !== href) icon.setAttribute('href', href);
 };
-title();
+tab();
 
 usePlanner.subscribe((state, previous) => {
   if (state.settings.theme !== previous.settings.theme) paint();
   // the server wrote the size on the page too, so this changes nothing at start
   if (state.settings.uiZoom !== previous.settings.uiZoom) applyZoom(document.documentElement, state.settings.uiZoom);
-  if (state.view?.name !== previous.view?.name || state.tabUnseen !== previous.tabUnseen) title();
+  if (state.view?.name !== previous.view?.name || state.tabUnseen !== previous.tabUnseen) tab();
   // the plan's pins: the queued comments, and the one open in the composer
   if (state.view?.state.queue !== previous.view?.state.queue || state.editing?.id !== previous.editing?.id) pinsToSdk();
 });

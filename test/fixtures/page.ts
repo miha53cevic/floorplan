@@ -71,6 +71,14 @@ export async function openPage(planner: Planner, query = ''): Promise<void> {
   for (const [, name, value] of root.matchAll(/\s([\w-]+)="([^"]*)"/g)) {
     document.documentElement.setAttribute(name!, value!.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
   }
+  // the server's favicon, which the page swaps while a reply is unseen
+  const icon = html.match(/<link rel="icon" href="([^"]*)">/)?.[1];
+  if (icon) {
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.href = icon;
+    document.head.append(link);
+  }
   const data = html.match(/<script id="planner-data" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
   if (data) {
     const element = document.createElement('script');
