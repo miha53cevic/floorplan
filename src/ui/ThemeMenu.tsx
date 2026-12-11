@@ -19,21 +19,8 @@ interface ThemeListProps {
   onPick: (name: string) => void;
 }
 
-/** The menu's button: a swatch (ui/Swatch) and a caret, wider than an icon. */
-export const THEME_TRIGGER = 'inline-flex w-auto gap-1 px-2';
-
-/** What the menu's button shows: the page's own theme, and a caret. Its button takes `THEME_TRIGGER`. */
-export function ThemeTrigger() {
-  return (
-    <>
-      <Swatch />
-      <ChevronDown size={13} />
-    </>
-  );
-}
-
 /** The themes, each with its background, so light and dark show before picking. */
-export function ThemeList({ theme, themes, busy, onPick }: ThemeListProps) {
+function ThemeList({ theme, themes, busy, onPick }: ThemeListProps) {
   return (
     <MenuSection title='Code theme'>
       {themes.map((option) => (
@@ -62,10 +49,15 @@ export function ThemeMenu(props: ThemeListProps) {
     <Menu
       id='theme-btn'
       label={'Code theme: ' + props.theme}
-      triggerClass={THEME_TRIGGER}
+      triggerClass='inline-flex w-auto gap-1 px-2'
       data-part='theme-menu'
       className='w-[240px]'
-      trigger={<ThemeTrigger />}
+      trigger={
+        <>
+          <Swatch />
+          <ChevronDown size={13} />
+        </>
+      }
     >
       <ThemeList {...props} />
     </Menu>

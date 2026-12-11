@@ -368,7 +368,7 @@ export const cancelEdit = (): void => update({ editing: null });
 export async function saveEdit(): Promise<void> {
   const { view, editing } = getState();
   if (!view || !editing) return;
-  if (!editing.text.trim()) return removeComment(editing.id).then(cancelEdit);
+  if (!editing.text.trim()) return removeComment(editing.id);
   await guard(async () => {
     await api('PATCH', `${planPath(view.name)}/comments/${enc(editing.id)}`, { text: editing.text.trim() });
     update({ editing: null });

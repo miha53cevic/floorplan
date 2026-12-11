@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from './cn.ts';
 
-/** The bar along the top of a page: the viewer's header, the picker's. */
+/** The bar along the top of the planner: its plan menu, controls and Build it. */
 export function TopBar({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <header

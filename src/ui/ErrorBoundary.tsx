@@ -39,7 +39,7 @@ interface ErrorBoundaryProps {
 /**
  * Catches an error while the page renders, so it shows CrashPanel instead of a blank page. A class
  * because React has no hook for it. It catches render errors only: an action that fails reports
- * to the page's status bar.
+ * in the page's banner.
  */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, { error: Error | null }> {
   override state: { error: Error | null } = { error: null };

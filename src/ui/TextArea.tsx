@@ -2,18 +2,15 @@ import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { cn } from './cn.ts';
 
 interface TextAreaProps extends ComponentProps<'textarea'> {
-  /** The code's font */
-  mono?: boolean;
   /** No border or padding of its own: it sits in a box that has them (the dock's composer) */
   bare?: boolean;
 }
 
 /**
- * Text of more than one line to type (a message to the agent): ui/Field's border and focus. It starts
- * at its `rows` and grows with what's typed, up to about 8 lines (40% of the window at most), then
- * scrolls. One line is ui/Field.
+ * Text of more than one line to type (a message to the agent). It starts at its `rows` and grows with
+ * what's typed, up to about 8 lines (40% of the window at most), then scrolls.
  */
-export function TextArea({ mono, bare, className, value, ...props }: TextAreaProps) {
+export function TextArea({ bare, className, value, ...props }: TextAreaProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // as tall as its text: measured from nothing, so it shrinks too (after a send empties it)
   useLayoutEffect(() => {
@@ -34,7 +31,6 @@ export function TextArea({ mono, bare, className, value, ...props }: TextAreaPro
         bare
           ? 'border-0 bg-transparent p-0'
           : 'rounded-md border border-line-strong bg-surface px-3 py-2 [transition:border-color_var(--motion)] focus:border-field-focus disabled:opacity-60',
-        mono && 'font-mono',
         className,
       )}
     />
