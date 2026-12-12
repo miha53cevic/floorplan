@@ -24,7 +24,7 @@ const REPO = resolve(import.meta.dir, '..');
 const FIXTURE = join(REPO, 'test', 'fixtures', 'plan.html');
 const PLAN = 'sample';
 /** A row is a regression when its median is slower by both of these */
-export const REGRESSION = { ratio: 0.1, ms: 5 };
+const REGRESSION = { ratio: 0.1, ms: 5 };
 
 // ---- the pure parts (test/bench.test.ts) ----
 

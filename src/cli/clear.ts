@@ -100,7 +100,7 @@ const timings: ClearKind = {
   },
 };
 
-export const CLEAR_KINDS: ClearKind[] = [plans, timings];
+const CLEAR_KINDS: ClearKind[] = [plans, timings];
 
 export function describeKinds(at: ClearContext): ClearKindInfo[] {
   return CLEAR_KINDS.map((kind) => ({

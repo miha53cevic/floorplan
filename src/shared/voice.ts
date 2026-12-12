@@ -137,12 +137,12 @@ export type VoiceRule = { heard: string; word: string; undone: number };
 export type Transcript = { text: string; unsure: Unsure[]; fixed: Fixed[] };
 
 /** Below this, a word is marked; clear speech comes back near 1 on every word */
-export const UNSURE_P = 0.5;
+const UNSURE_P = 0.5;
 /** A mark covers at most this many neighbouring words */
 const MAX_RUN = 3;
 /** Undone this often, a rule stops applying by itself and is only suggested */
 export const RULE_STRIKES = 3;
-export const MAX_RULES = 300;
+const MAX_RULES = 300;
 
 /** Short words a doubtful reading of costs nothing: never marked */
 const STOP = new Set(
@@ -242,12 +242,12 @@ export const fold = (text: string): string =>
     .join('');
 
 /** A rule's key: what was heard, folded, its spaces single */
-export const ruleKey = (heard: string): string => fold(heard).replace(/\s+/g, ' ').trim();
+const ruleKey = (heard: string): string => fold(heard).replace(/\s+/g, ' ').trim();
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** A rule that applies by itself: not undone too often, and not a single word the dictionary has (“for”, “doc”) */
-export const ruleApplies = (rule: VoiceRule, isDictionaryWord: (word: string) => boolean): boolean =>
+const ruleApplies = (rule: VoiceRule, isDictionaryWord: (word: string) => boolean): boolean =>
   rule.undone < RULE_STRIKES && (/\s/.test(rule.heard.trim()) || !isDictionaryWord(ruleKey(rule.heard)));
 
 /**

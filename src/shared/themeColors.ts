@@ -5,7 +5,7 @@
  * The chrome's tokens a theme paints, and the VS Code key each is read from. tokens.css reads each as
  * `--<token>-src`, its own mix where that's unset.
  */
-export const CHROME_KEYS = {
+const CHROME_KEYS = {
   bg: 'sideBar.background',
   raised: 'editorWidget.background',
   'selected-bg': 'list.activeSelectionBackground',

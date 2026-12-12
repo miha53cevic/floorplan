@@ -4,7 +4,7 @@
 // So a script that turns the one into the other divides by the zoom first.
 
 /** The zoom on <html>: 1 when there is none. */
-export function pageZoom(): number {
+function pageZoom(): number {
   const zoom = parseFloat(document.documentElement.style.getPropertyValue('--ui-zoom'));
   return zoom > 0 ? zoom : 1;
 }

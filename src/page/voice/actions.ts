@@ -17,7 +17,7 @@ import { addTiming } from '../timings.ts';
 import { listMics, micError, startRecording, type Recording, type Take } from './recorder.ts';
 
 /** A take stops and is transcribed by itself at 5 minutes (~9.6 MB of WAV) */
-export const MAX_SECONDS = 300;
+const MAX_SECONDS = 300;
 /** Shorter than this, it was a slip of the finger */
 const MIN_SECONDS = 0.4;
 
@@ -106,7 +106,7 @@ export async function toggleVoice(target?: VoiceTarget): Promise<void> {
   else if (phase === 'recording') await stopVoice();
 }
 
-export async function startVoice(asked?: VoiceTarget): Promise<void> {
+async function startVoice(asked?: VoiceTarget): Promise<void> {
   const state = getState();
   const target = asked ?? targetNow(state);
   if (voiceBusy(state) || (target !== 'try' && closed(state.view))) return;
@@ -338,7 +338,7 @@ function replaceMark(mark: VoiceMark, word: string): void {
 }
 
 /** The marked text, as it stands in its box */
-export function markText(mark: VoiceMark): string {
+function markText(mark: VoiceMark): string {
   const { marks } = getState();
   return marks ? textOf(getState(), marks.box).slice(mark.start, mark.end) : '';
 }

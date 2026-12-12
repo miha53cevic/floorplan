@@ -9,7 +9,7 @@ import { removeComment, startEdit } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
 
 /** A comment's number, as its pin shows it */
-export const PinNumber = ({ n, className }: { n: number; className?: string }) => (
+const PinNumber = ({ n, className }: { n: number; className?: string }) => (
   <span
     className={cn(
       'grid size-4 flex-none place-items-center rounded-full rounded-bl-none bg-accent text-2xs font-bold text-accent-fg',

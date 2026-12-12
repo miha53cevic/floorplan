@@ -10,7 +10,7 @@ interface CrashPanelProps {
 }
 
 /** What a page shows instead of itself when it failed to draw: what broke, and the way back. */
-export function CrashPanel({ error, what }: CrashPanelProps) {
+function CrashPanel({ error, what }: CrashPanelProps) {
   return (
     <main
       data-part='crash'

@@ -528,7 +528,7 @@ function shiftMarks(box: VoiceBox, before: string, after: string): Partial<PageS
 }
 
 /** Boxes sent, added or closed: their take's marks and their dictated flags go */
-export function dropTake(state: PageState, ...boxes: VoiceBox[]): Partial<PageState> {
+function dropTake(state: PageState, ...boxes: VoiceBox[]): Partial<PageState> {
   const dictated = { ...state.dictated };
   for (const box of boxes) delete dictated[box];
   return state.marks && boxes.includes(state.marks.box) ? { marks: null, openMark: null, dictated } : { dictated };

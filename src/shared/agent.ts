@@ -9,7 +9,7 @@ const takenOf = (seen: Seen): string | null => seen?.state?.taken ?? seen?.taken
 export type AgentState = 'listening' | 'working' | 'none';
 
 /** An agent that took a send and hasn't replied in this long is taken to be gone */
-export const WORKING_FOR_MS = 15 * 60_000;
+const WORKING_FOR_MS = 15 * 60_000;
 
 export function agentState(seen: Seen, now: number): AgentState {
   if (!seen) return 'none';

@@ -8,10 +8,10 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, 
 import { dirname, join } from 'node:path';
 import { PlannerError } from './paths.ts';
 
-export const REPOSITORY = 'miha53cevic/floorplan';
+const REPOSITORY = 'miha53cevic/floorplan';
 export const ASSET = 'floorplan-darwin-arm64';
-export const LATEST_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
-export const DOWNLOAD_PREFIX = `https://github.com/${REPOSITORY}/releases/download/`;
+const LATEST_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
+const DOWNLOAD_PREFIX = `https://github.com/${REPOSITORY}/releases/download/`;
 
 /** More than any release's notes: a longer body is cut */
 const MAX_NOTES = 4000;

@@ -175,7 +175,7 @@ export interface TimingStat {
 }
 
 /** Each step's stats, per repository, in the order each first appears */
-export function timingStats(timings: Timing[]): TimingStat[] {
+function timingStats(timings: Timing[]): TimingStat[] {
   const steps = new Map<string, Timing[]>();
   for (const timing of timings) {
     const key = `${timing.repo ?? ''} ${timing.side} ${timing.name}`;

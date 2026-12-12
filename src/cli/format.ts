@@ -35,7 +35,7 @@ const HEADS: Record<Delivery['kind'], string> = {
 };
 
 /** Beside a message or comment that came partly from voice: the guide says to read it for its meaning */
-export const DICTATED = '(dictated: may contain mishearings)';
+const DICTATED = '(dictated: may contain mishearings)';
 
 const quote = (text: string): string => text.replace(/\s+/g, ' ').trim();
 

@@ -17,7 +17,7 @@ import { answerLabel, changedAnswers, openRequired } from '../shared/answers.ts'
 import { isClosed } from '../shared/status.ts';
 import { checkName, planFile, PlannerError, plansDir, stateDir } from './paths.ts';
 
-export const emptyState = (): PlanState => ({
+const emptyState = (): PlanState => ({
   version: 1,
   status: 'draft',
   revision: 0,
@@ -36,7 +36,7 @@ const stateFile = (root: string, name: string): string => join(stateDir(root, na
 const snapshotFile = (root: string, name: string, revision: number): string =>
   join(stateDir(root, name), 'revisions', `${revision}.html`);
 
-export const newId = (): string => randomUUID().slice(0, 8);
+const newId = (): string => randomUUID().slice(0, 8);
 const now = (): string => new Date().toISOString();
 
 export function readState(root: string, name: string): PlanState {

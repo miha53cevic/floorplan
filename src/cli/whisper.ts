@@ -28,7 +28,7 @@ import { PlannerError } from './paths.ts';
 import { plannerHome, readSettings } from './settings.ts';
 
 /** Where models go: the reader's own folder, beside the settings */
-export const whisperDir = (): string => join(plannerHome(), 'whisper');
+const whisperDir = (): string => join(plannerHome(), 'whisper');
 const tmpDir = (): string => join(whisperDir(), 'tmp');
 
 /** Homebrew's prefix on Apple silicon: a server started from a shell without it on the PATH still finds it */
