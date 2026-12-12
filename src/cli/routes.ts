@@ -215,16 +215,16 @@ const ROUTES: Route[] = [
         throw new PlannerError('audio/wav only');
       const wav = await bytes(request, MAX_WAV_BYTES);
       try {
-        const { text, unsure, fixed, ms, seconds, model } = await transcribe(wav);
+        const { text, unsure, ms, seconds, model } = await transcribe(wav);
         // durations, sizes and counts only: never the audio or the text
         record(
           server.root,
           'server',
           'voice.transcribe',
           ms,
-          `${seconds.toFixed(1)} s · ${model} · ${unsure.length} unsure · ${fixed.length} fixed`,
+          `${seconds.toFixed(1)} s · ${model} · ${unsure.length} unsure`,
         );
-        return json({ text, unsure, fixed });
+        return json({ text, unsure });
       } catch (error) {
         if (error instanceof WhisperNotReady) return fail(error.message, 409);
         throw error;

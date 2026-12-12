@@ -3,7 +3,7 @@
 // ⌘. (VOICE_KEY) starts and stops a take, from inside a box too. The take's marks are kept per box
 // (VoiceText's layer behind the textarea), and a box a take went into is sent with `dictated: true`, so
 // `listen` prints "(dictated: may contain mishearings)".
-import { cleanWords, insertAt, learnRule, undoRule, type Fixed, type Unsure } from '../../shared/voice.ts';
+import { cleanWords, insertAt, type Unsure } from '../../shared/voice.ts';
 import { errorOf } from '../../shared/text.ts';
 import type { Integrations, WhisperStatus } from '../../shared/types.ts';
 import { api, closed, saveSettings, setEditText, setMessage, setPickText } from '../actions.ts';
@@ -208,11 +208,7 @@ async function transcribe(take: Take, after: string | null): Promise<void> {
       return;
     }
     if (!response.ok) throw new Error(await errorOf(response));
-    const {
-      text,
-      unsure = [],
-      fixed = [],
-    } = (await response.json()) as { text: string; unsure?: Unsure[]; fixed?: Fixed[] };
+    const { text, unsure = [] } = (await response.json()) as { text: string; unsure?: Unsure[] };
     if (mine !== generation) return;
     lastTake = null;
     if (!text) {
@@ -230,7 +226,7 @@ async function transcribe(take: Take, after: string | null): Promise<void> {
       setVoice({ phase: 'idle', notice: null });
       return;
     }
-    const moved = insertTranscript(text, unsure, fixed);
+    const moved = insertTranscript(text, unsure);
     setVoice({
       phase: 'idle',
       notice: moved
@@ -266,7 +262,7 @@ export function cancelVoice(): void {
 export const dismissVoiceNotice = (): void => setVoice({ notice: null });
 
 /** Into the box it was for, at its caret; that box gone, at the end of the message. Whether it moved. */
-function insertTranscript(transcript: string, unsure: Unsure[], fixed: Fixed[]): boolean {
+function insertTranscript(transcript: string, unsure: Unsure[]): boolean {
   const state = getState();
   let { caret } = state.voice;
   let target = state.voice.target as VoiceBox;
@@ -277,12 +273,12 @@ function insertTranscript(transcript: string, unsure: Unsure[], fixed: Fixed[]):
   }
   const { text, caret: at, start } = insertAt(textOf(state, target), caret, transcript);
   setTextOf(target, text);
-  const list: VoiceMark[] = [
-    ...unsure.map((mark) => ({ kind: 'unsure' as const, start: mark.start, end: mark.end, p: mark.p })),
-    ...fixed.map((mark) => ({ kind: 'fixed' as const, start: mark.start, end: mark.end, heard: mark.heard })),
-  ]
-    .sort((a, b) => a.start - b.start)
-    .map((mark) => ({ ...mark, id: ++markIds, start: mark.start + start, end: mark.end + start }));
+  const list: VoiceMark[] = unsure.map((mark) => ({
+    id: ++markIds,
+    start: mark.start + start,
+    end: mark.end + start,
+    p: mark.p,
+  }));
   update((now) => ({
     marks: list.length ? { box: target, list } : null,
     openMark: null,
@@ -298,7 +294,7 @@ function insertTranscript(transcript: string, unsure: Unsure[], fixed: Fixed[]):
   return gone;
 }
 
-// ---- the take's marks: what Whisper wasn't sure of, and what a rule changed ----
+// ---- the take's marks: what Whisper wasn't sure of ----
 
 let markIds = 0;
 
@@ -346,13 +342,10 @@ function markText(mark: VoiceMark): string {
   return marks ? textOf(getState(), marks.box).slice(mark.start, mark.end) : '';
 }
 
-/** A fix picked: in the text, and learned, so the next take has it already */
+/** A suggested word picked: it replaces the marked one */
 export function fixMark(id: number, word: string): void {
   const mark = markOf(id);
-  if (!mark) return;
-  const heard = markText(mark);
-  replaceMark(mark, word);
-  void saveSettings({ voiceRules: learnRule(getState().settings.voiceRules, heard, word) });
+  if (mark) replaceMark(mark, word);
 }
 
 /** It was right */
@@ -365,12 +358,4 @@ export function addMarkWord(id: number): void {
   const word = markText(mark);
   dropMark(id);
   void saveSettings({ voiceWords: cleanWords([...getState().settings.voiceWords, word]) });
-}
-
-/** A rule's change taken back: what Whisper wrote, and the rule counts one more undo */
-export function undoFix(id: number): void {
-  const mark = markOf(id);
-  if (!mark?.heard) return;
-  replaceMark(mark, mark.heard);
-  void saveSettings({ voiceRules: undoRule(getState().settings.voiceRules, mark.heard) });
 }

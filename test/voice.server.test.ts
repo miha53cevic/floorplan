@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { rememberedPort, rememberPort } from '../src/cli/ports.ts';
 import { startServer, type PlannerServer } from '../src/cli/server.ts';
 import { saveSettings } from '../src/cli/settings.ts';
-import { setBaseTimeout, setDictionary, sweepTmp } from '../src/cli/whisper.ts';
+import { setBaseTimeout, sweepTmp } from '../src/cli/whisper.ts';
 import { encodeWav } from '../src/page/voice/recorder.ts';
 import type { Integrations } from '../src/shared/types.ts';
 import { tempRoot } from './helpers.ts';
@@ -167,7 +167,7 @@ describe('transcribe', () => {
     const response = await post(url, await clip());
     expect(response.status).toBe(200);
     // no JSON from this build: the printed text, unmarked
-    expect(await response.json()).toEqual({ text: 'Move the Zustand store.', unsure: [], fixed: [] });
+    expect(await response.json()).toEqual({ text: 'Move the Zustand store.', unsure: [] });
     const args = readFileSync(log, 'utf8');
     expect(args).toContain(`-m\n${join(models, 'ggml-tiny.en.bin')}\n`);
     expect(args).toContain('-l\nen\n-nt\n-np\n-ojf\n-of\n');
@@ -187,32 +187,8 @@ describe('transcribe', () => {
         { start: 9, end: 18, p: 0.31 },
         { start: 34, end: 37, p: 0.41 },
       ],
-      fixed: [],
     });
     expect(readdirSync(join(models, 'tmp'))).toEqual([]);
-  });
-
-  test("the reader's rules apply; a single dictionary word's and a thrice-undone one's don't", async () => {
-    fakeWhisper('json');
-    model('ggml-tiny.en.bin', 100);
-    const dict = join(home, 'words');
-    writeFileSync(dict, 'doc\nmove\nstore\n');
-    setDictionary(dict);
-    saveSettings({
-      voiceRules: [
-        { heard: 'sue stand', word: 'Zustand', undone: 0 },
-        { heard: 'doc', word: 'Dock', undone: 0 },
-        { heard: 'store', word: 'Store', undone: 3 },
-      ],
-    });
-    const url = await serve();
-    const body = (await (await post(url, await clip())).json()) as Record<string, unknown>;
-    expect(body).toEqual({
-      text: 'Move the Zustand store into the doc.',
-      unsure: [{ start: 32, end: 35, p: 0.41 }],
-      fixed: [{ start: 9, end: 16, heard: 'sue stand' }],
-    });
-    setDictionary('/usr/share/dict/words');
   });
 
   test('no word list, no prompt', async () => {

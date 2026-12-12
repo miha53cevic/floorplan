@@ -1,6 +1,6 @@
 // Voice in the composer: the mic button with its microphone menu (left of Send, Add or Save), and the row
 // that takes the toolbar's place while a take is on: the timer and the level, or what happened.
-import { Check, ChevronDown, Loader2, Mic, MicOff, Plus, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Mic, MicOff, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
@@ -19,7 +19,6 @@ import {
   fixMark,
   keepMark,
   openMark,
-  undoFix,
   onLevel,
   openIntegrations,
   pickMic,
@@ -252,10 +251,9 @@ function MicMenu({ panelRef }: { panelRef: RefObject<HTMLDivElement | null> }) {
 
 // ---- the take's marks ----
 
-const MARK = {
-  unsure: 'underline decoration-risk decoration-wavy decoration-[1.5px] underline-offset-[3px]',
-  fixed: 'rounded-xs bg-[color-mix(in_oklab,var(--add)_var(--tint),transparent)]',
-};
+/** A word Whisper wasn't sure of; tinted while its actions are open */
+const MARK = 'underline decoration-risk decoration-wavy decoration-[1.5px] underline-offset-[3px]';
+const OPEN_MARK = 'rounded-xs bg-[color-mix(in_oklab,var(--risk)_var(--tint),transparent)]';
 
 /**
  * A composer box that shows its last take's marks: a layer behind the (transparent) textarea lays the same text
@@ -297,18 +295,7 @@ export function VoiceText({ box, ...props }: { box: VoiceBox } & ComponentProps<
         >
           {parts.map((part, index) =>
             part.mark ? (
-              <span
-                key={index}
-                data-mark={part.mark.id}
-                data-kind={part.mark.kind}
-                className={cn(
-                  MARK[part.mark.kind],
-                  part.mark.id === open &&
-                    (part.mark.kind === 'fixed'
-                      ? 'ring-1 ring-add'
-                      : 'rounded-xs bg-[color-mix(in_oklab,var(--risk)_var(--tint),transparent)]'),
-                )}
-              >
+              <span key={index} data-mark={part.mark.id} className={cn(MARK, part.mark.id === open && OPEN_MARK)}>
                 {part.text}
               </span>
             ) : (
@@ -339,7 +326,7 @@ export function VoiceText({ box, ...props }: { box: VoiceBox } & ComponentProps<
   );
 }
 
-/** The open mark's fixes, in the toolbar's place: your word, Keep, Add to my words; for a rule's change, Undo */
+/** The open mark's actions, in the toolbar's place: a suggested word, Keep, Add to my words */
 function MarkRow({ box }: { box: VoiceBox }) {
   const mark = usePlanner((state) =>
     state.marks?.box === box ? state.marks.list.find((item) => item.id === state.openMark) : undefined,
@@ -348,37 +335,25 @@ function MarkRow({ box }: { box: VoiceBox }) {
     box === 'message' ? state.message : box === 'pick' ? (state.pick?.text ?? '') : (state.editing?.text ?? ''),
   );
   const words = usePlanner((state) => state.settings.voiceWords);
-  const rules = usePlanner((state) => state.settings.voiceRules);
   if (!mark) return null;
   const said = text.slice(mark.start, mark.end);
-  const fixes = mark.kind === 'unsure' ? suggestFixes(said, words, rules) : [];
+  const fixes = suggestFixes(said, words);
   return (
-    <span data-part='mark-row' data-kind={mark.kind} className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+    <span data-part='mark-row' className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
       <span className='min-w-0 truncate text-xs text-muted'>
-        <span className='font-medium text-text'>“{said}”</span> ·{' '}
-        {mark.kind === 'fixed'
-          ? `heard “${mark.heard}”, changed by a fix you taught it`
-          : `Whisper was ${Math.round((mark.p ?? 0) * 100)}% sure`}
+        <span className='font-medium text-text'>“{said}”</span> · Whisper was {Math.round(mark.p * 100)}% sure
       </span>
-      {mark.kind === 'unsure' ? (
-        <>
-          {fixes.map((word) => (
-            <Button key={word} size='xs' variant='primary' data-fix={word} onClick={() => fixMark(mark.id, word)}>
-              {word}
-            </Button>
-          ))}
-          <Button size='xs' data-part='mark-keep' onClick={() => keepMark(mark.id)}>
-            Keep
-          </Button>
-          <Button size='xs' variant='ghost' data-part='mark-add' onClick={() => addMarkWord(mark.id)}>
-            <Plus size={12} /> Add to my words
-          </Button>
-        </>
-      ) : (
-        <Button size='xs' data-part='mark-undo' onClick={() => undoFix(mark.id)}>
-          <Undo2 size={12} /> Undo, it said “{mark.heard}”
+      {fixes.map((word) => (
+        <Button key={word} size='xs' variant='primary' data-fix={word} onClick={() => fixMark(mark.id, word)}>
+          {word}
         </Button>
-      )}
+      ))}
+      <Button size='xs' data-part='mark-keep' onClick={() => keepMark(mark.id)}>
+        Keep
+      </Button>
+      <Button size='xs' variant='ghost' data-part='mark-add' onClick={() => addMarkWord(mark.id)}>
+        <Plus size={12} /> Add to my words
+      </Button>
       <IconButton size='sm' label='Close' data-part='mark-close' className='ml-auto' onClick={() => openMark(null)}>
         <X size={12} />
       </IconButton>

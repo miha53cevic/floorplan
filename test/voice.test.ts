@@ -3,14 +3,10 @@ import { checkWav } from '../src/cli/whisper.ts';
 import { encodeWav, hasSpeech } from '../src/page/voice/recorder.ts';
 import { parseSettings } from '../src/shared/settings.ts';
 import {
-  applyRules,
-  cleanRules,
-  learnRule,
   segmentsOf,
   shiftSpans,
   suggestFixes,
   transcriptOf,
-  undoRule,
   buildPrompt,
   cleanTranscript,
   cleanWords,
@@ -171,63 +167,16 @@ describe('what Whisper was unsure of', () => {
   });
 });
 
-describe('fixes', () => {
+describe('suggestions', () => {
   const words = ['Zustand', 'Dock', 'listPlans', 'floorplan'];
-  test('your words that are spelled or sound nearly the same, best first; a rule for it first of all', () => {
-    expect(suggestFixes('sue stand', words, [])).toEqual(['Zustand']);
-    expect(suggestFixes('doc', words, [])).toEqual(['Dock']);
-    expect(suggestFixes('list plans', words, [])).toEqual(['listPlans']);
-    expect(suggestFixes('floor plan', words, [])).toEqual(['floorplan']);
-    expect(suggestFixes('store', words, [])).toEqual([]);
-    expect(suggestFixes('Doc', words, [{ heard: 'doc', word: 'Docker', undone: 5 }])).toEqual(['Docker', 'Dock']);
+  test('your words that are spelled or sound nearly the same, best first', () => {
+    expect(suggestFixes('sue stand', words)).toEqual(['Zustand']);
+    expect(suggestFixes('doc', words)).toEqual(['Dock']);
+    expect(suggestFixes('list plans', words)).toEqual(['listPlans']);
+    expect(suggestFixes('floor plan', words)).toEqual(['floorplan']);
+    expect(suggestFixes('store', words)).toEqual([]);
     // the word itself is no fix
-    expect(suggestFixes('Dock', words, [])).toEqual([]);
-  });
-
-  test('rules: whole words, ignoring case and accents, the longest first; a doubtful mark they replace goes', () => {
-    const dict = new Set(['doc', 'for']);
-    const t = applyRules(
-      {
-        text: 'Sue  Stand and sue stand in the doc, for café.',
-        unsure: [
-          { start: 32, end: 35, p: 0.4 },
-          { start: 0, end: 10, p: 0.2 },
-        ],
-      },
-      [
-        { heard: 'sue stand', word: 'Zustand', undone: 0 },
-        { heard: 'doc', word: 'Dock', undone: 0 },
-        { heard: 'for', word: 'four', undone: 0 },
-        { heard: 'cafe', word: 'Café', undone: 0 },
-        { heard: 'stand', word: 'Stand!', undone: 0 },
-      ],
-      (word) => dict.has(word),
-    );
-    expect(t.text).toBe('Zustand and Zustand in the doc, for Café.');
-    expect(t.fixed.map((mark) => [t.text.slice(mark.start, mark.end), mark.heard])).toEqual([
-      ['Zustand', 'Sue  Stand'],
-      ['Zustand', 'sue stand'],
-      ['Café', 'café'],
-    ]);
-    expect(spans(t)).toEqual(['doc']);
-  });
-
-  test('rules as saved; learning replaces one for the same heard and puts it first; undo counts', () => {
-    expect(
-      cleanRules([
-        { heard: ' sue  stand ', word: 'Zustand', undone: 1.5 },
-        { heard: 'Sue Stand', word: 'Other' },
-        { heard: 'same', word: 'same' },
-        { heard: 'x'.repeat(61), word: 'y' },
-        'junk',
-      ]),
-    ).toEqual([{ heard: 'sue stand', word: 'Zustand', undone: 0 }]);
-    const rules = learnRule([{ heard: 'doc', word: 'Dock', undone: 2 }], 'sue stand', 'Zustand');
-    expect(learnRule(rules, 'Doc', 'Docker')).toEqual([
-      { heard: 'Doc', word: 'Docker', undone: 0 },
-      { heard: 'sue stand', word: 'Zustand', undone: 0 },
-    ]);
-    expect(undoRule(rules, 'Sue Stand')[0]).toEqual({ heard: 'sue stand', word: 'Zustand', undone: 1 });
+    expect(suggestFixes('Dock', words)).toEqual([]);
   });
 
   test('marks move with an edit before them, stay for one after, and go with one through them', () => {

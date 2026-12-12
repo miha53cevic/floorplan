@@ -2,7 +2,7 @@
 // into ~/.floorplan/whisper/. Nothing is cached: every status and every transcription looks again, so a
 // model removed or installed by hand shows at once.
 // One whisper-cli run per clip, one at a time, with settings.voiceWords as the prompt and `-ojf`: each
-// token's `p` marks the doubtful words (`transcriptOf`), and settings.voiceRules apply here (`applyRules`).
+// token's `p` marks the doubtful words (`transcriptOf`).
 // A known model smaller than its pinned size (WHISPER_MODELS) is a download in progress, never used.
 import {
   existsSync,
@@ -17,7 +17,6 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
-  applyRules,
   buildPrompt,
   cleanTranscript,
   isModelFile,
@@ -154,34 +153,13 @@ export function sweepTmp(): void {
   }
 }
 
-/** The system's word list, on every Mac: a rule whose heard side is one of these words is only ever suggested */
-let dictionaryFile = '/usr/share/dict/words';
-let dictionary: Set<string> | null = null;
-/** For tests */
-export const setDictionary = (file: string): void => {
-  dictionaryFile = file;
-  dictionary = null;
-};
-
-/** Read once: a system file that doesn't change while the server runs. Missing, every word counts as one (the safe side). */
-export function isDictionaryWord(word: string): boolean {
-  if (!dictionary) {
-    try {
-      dictionary = new Set(readFileSync(dictionaryFile, 'utf8').toLowerCase().split('\n'));
-    } catch {
-      return true;
-    }
-  }
-  return dictionary.has(word.toLowerCase());
-}
-
 export class WhisperNotReady extends PlannerError {}
 
 type Run = Transcript & { ms: number; seconds: number; model: string };
 
 /**
- * Transcribes one clip with the reader's words as the prompt: the text, the words Whisper wasn't sure of, and
- * where the reader's rules changed it. Throws WhisperNotReady before setup.
+ * Transcribes one clip with the reader's words as the prompt: the text and the words Whisper wasn't sure
+ * of. Throws WhisperNotReady before setup.
  */
 export async function transcribe(wav: Uint8Array): Promise<Run> {
   checkWav(wav);
@@ -245,15 +223,14 @@ async function runOnce(wav: Uint8Array): Promise<Run> {
       throw new PlannerError(`whisper failed${last ? `: ${last.slice(0, 200)}` : ` (exit ${code})`}`);
     }
     // the JSON has each token's p; a build that didn't write it gives the plain text, unmarked
-    let read: { text: string; unsure: Transcript['unsure'] } = { text: cleanTranscript(out, seconds), unsure: [] };
+    let read: Transcript = { text: cleanTranscript(out, seconds), unsure: [] };
     try {
       const segments = segmentsOf(JSON.parse(readFileSync(`${base}.json`, 'utf8')));
       if (segments) read = transcriptOf(segments, seconds);
     } catch {
       // no JSON: the stdout text stands
     }
-    const transcript = applyRules(read, settings.voiceRules, isDictionaryWord);
-    return { ...transcript, ms: performance.now() - start, seconds, model: status.model! };
+    return { ...read, ms: performance.now() - start, seconds, model: status.model! };
   } finally {
     rmSync(file, { force: true });
     rmSync(`${base}.json`, { force: true });

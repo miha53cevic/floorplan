@@ -1,8 +1,7 @@
 // Voice's pure parts, used by the server (cli/whisper.ts) and the page (the Integrations dialog): the
 // word list, the prompt Whisper is given from it, and the clean-up of what it hands back.
-// Also the fixes the reader taught it: a rule is learned from a fix picked on a doubtful word (under
-// UNSURE_P); one whose word is a single dictionary word, or that was undone RULE_STRIKES times, is only
-// suggested, never applied. `shiftSpans` keeps a take's marks on their words as the box is edited.
+// Also the doubtful words (under UNSURE_P), what each likely was (`suggestFixes`, from the reader's words), and
+// `shiftSpans`, which keeps a take's marks on their words as the box is edited.
 
 /** Whisper reads at most 224 prompt tokens; this leaves room for the sentence around the words */
 export const PROMPT_BUDGET = 200;
@@ -126,26 +125,19 @@ export const BREW_COMMAND = 'brew install whisper-cpp';
 export const isModelFile = (value: unknown): value is string =>
   typeof value === 'string' && /^[\w.-]{1,120}\.bin$/.test(value);
 
-// ---- what Whisper wasn't sure of, and the fixes the reader taught it ----
+// ---- what Whisper wasn't sure of, and what it likely was ----
 
 /** A token as whisper-cli's `-ojf` JSON has it: its text and how sure Whisper was of it (0–1) */
 export type Token = { text: string; p: number };
 export type Segment = { text: string; tokens: Token[] };
 /** A word or run of words (offsets into the transcript) Whisper wasn't sure of; `p`: its least sure token */
 export type Unsure = { start: number; end: number; p: number };
-/** Where a learned rule changed the transcript; `heard`: what Whisper wrote there */
-export type Fixed = { start: number; end: number; heard: string };
-/** A fix the reader taught it: `heard` becomes `word`; `undone`: how often the reader undid it */
-export type VoiceRule = { heard: string; word: string; undone: number };
-export type Transcript = { text: string; unsure: Unsure[]; fixed: Fixed[] };
+export type Transcript = { text: string; unsure: Unsure[] };
 
 /** Below this, a word is marked; clear speech comes back near 1 on every word */
 const UNSURE_P = 0.5;
 /** A mark covers at most this many neighbouring words */
 const MAX_RUN = 3;
-/** Undone this often, a rule stops applying by itself and is only suggested */
-export const RULE_STRIKES = 3;
-const MAX_RULES = 300;
 
 /** Short words a doubtful reading of costs nothing: never marked */
 const STOP = new Set(
@@ -184,7 +176,7 @@ export function segmentsOf(json: unknown): Segment[] | null {
  * into pieces (“s” “ue”) counts its weakest piece. A segment whose tokens don't spell its text (a character
  * split across tokens) goes in as its text, unmarked.
  */
-export function transcriptOf(segments: Segment[], seconds: number): { text: string; unsure: Unsure[] } {
+export function transcriptOf(segments: Segment[], seconds: number): Transcript {
   const chars: string[] = [];
   const probs: number[] = [];
   const push = (text: string, p: number) => {
@@ -235,7 +227,7 @@ export function transcriptOf(segments: Segment[], seconds: number): { text: stri
 }
 
 /** Case and accents gone, character for character, so offsets in the folded text are the original's */
-export const fold = (text: string): string =>
+const fold = (text: string): string =>
   text
     .split('')
     .map((ch) => {
@@ -243,66 +235,6 @@ export const fold = (text: string): string =>
       return base.length === 1 ? base : ch;
     })
     .join('');
-
-/** A rule's key: what was heard, folded, its spaces single */
-const ruleKey = (heard: string): string => fold(heard).replace(/\s+/g, ' ').trim();
-
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** A rule that applies by itself: not undone too often, and not a single word the dictionary has (“for”, “doc”) */
-const ruleApplies = (rule: VoiceRule, isDictionaryWord: (word: string) => boolean): boolean =>
-  rule.undone < RULE_STRIKES && (/\s/.test(rule.heard.trim()) || !isDictionaryWord(ruleKey(rule.heard)));
-
-/**
- * The reader's rules on a transcript: whole words, ignoring case and accents, the longest heard first; the
- * word goes in as the reader spelled it. A doubtful mark a rule replaced goes; the others move with the text.
- */
-export function applyRules(
-  transcript: { text: string; unsure: Unsure[] },
-  rules: VoiceRule[],
-  isDictionaryWord: (word: string) => boolean,
-): Transcript {
-  const folded = fold(transcript.text);
-  const found: { start: number; end: number; word: string }[] = [];
-  const active = rules.filter((rule) => ruleApplies(rule, isDictionaryWord));
-  active.sort((a, b) => b.heard.length - a.heard.length);
-  for (const rule of active) {
-    const parts = ruleKey(rule.heard).split(' ').map(escape);
-    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${parts.join('\\s+')}(?![\\p{L}\\p{N}])`, 'gu');
-    for (const match of folded.matchAll(pattern)) {
-      const start = match.index;
-      const end = start + match[0].length;
-      if (found.some((other) => start < other.end && end > other.start)) continue;
-      if (transcript.text.slice(start, end) === rule.word) continue;
-      found.push({ start, end, word: rule.word });
-    }
-  }
-  if (found.length === 0) return { ...transcript, fixed: [] };
-  found.sort((a, b) => a.start - b.start);
-  let text = '';
-  let at = 0;
-  const fixed: Fixed[] = [];
-  for (const item of found) {
-    text += transcript.text.slice(at, item.start);
-    fixed.push({
-      start: text.length,
-      end: text.length + item.word.length,
-      heard: transcript.text.slice(item.start, item.end),
-    });
-    text += item.word;
-    at = item.end;
-  }
-  text += transcript.text.slice(at);
-  const moved = (position: number): number =>
-    position +
-    found
-      .filter((item) => item.end <= position)
-      .reduce((sum, item) => sum + item.word.length - (item.end - item.start), 0);
-  const unsure = transcript.unsure
-    .filter((mark) => !found.some((item) => mark.start < item.end && mark.end > item.start))
-    .map((mark) => ({ ...mark, start: moved(mark.start), end: moved(mark.end) }));
-  return { text, unsure, fixed };
-}
 
 /** Only letters and digits, folded: “list plans” and “listPlans” are the same */
 const squash = (text: string): string => fold(text).replace(/[^\p{L}\p{N}]/gu, '');
@@ -331,17 +263,12 @@ function soundKey(text: string): string {
   return key.replace(/(.)\1+/g, '$1');
 }
 
-/**
- * What a doubtful span likely was, best first, at most three: a rule taught for it (even one that no longer
- * applies by itself), then the reader's words that are spelled or sound nearly the same.
- */
-export function suggestFixes(heard: string, words: string[], rules: VoiceRule[]): string[] {
+/** What a doubtful span likely was, best first, at most three: the reader's words spelled or sounding nearly the same */
+export function suggestFixes(heard: string, words: string[]): string[] {
   const out: string[] = [];
   const add = (word: string) => {
     if (word !== heard && !out.includes(word)) out.push(word);
   };
-  const key = ruleKey(heard);
-  for (const rule of rules) if (ruleKey(rule.heard) === key) add(rule.word);
   const bare = squash(heard);
   if (bare.length >= 3) {
     const sound = soundKey(heard);
@@ -359,34 +286,6 @@ export function suggestFixes(heard: string, words: string[], rules: VoiceRule[])
   }
   return out.slice(0, 3);
 }
-
-/** The rules as saved: each side 1–60 characters, one per heard key (the first), at most MAX_RULES */
-export function cleanRules(input: unknown): VoiceRule[] {
-  if (!Array.isArray(input)) return [];
-  const seen = new Set<string>();
-  const out: VoiceRule[] = [];
-  for (const item of input as Partial<VoiceRule>[]) {
-    if (typeof item?.heard !== 'string' || typeof item.word !== 'string') continue;
-    const heard = item.heard.normalize('NFC').trim().replace(/\s+/g, ' ');
-    const word = item.word.normalize('NFC').trim().replace(/\s+/g, ' ');
-    if (!heard || !word || heard.length > MAX_WORD_LENGTH || word.length > MAX_WORD_LENGTH || heard === word) continue;
-    const key = ruleKey(heard);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const undone = Number.isInteger(item.undone) ? Math.max(0, Math.min(99, item.undone!)) : 0;
-    out.push({ heard, word, undone });
-    if (out.length === MAX_RULES) break;
-  }
-  return out;
-}
-
-/** Picking a fix: the rule for what was heard, new or replacing the old one, first in the list */
-export const learnRule = (rules: VoiceRule[], heard: string, word: string): VoiceRule[] =>
-  cleanRules([{ heard, word, undone: 0 }, ...rules.filter((rule) => ruleKey(rule.heard) !== ruleKey(heard))]);
-
-/** Undo on a fixed word: its rule is undone once more */
-export const undoRule = (rules: VoiceRule[], heard: string): VoiceRule[] =>
-  rules.map((rule) => (ruleKey(rule.heard) === ruleKey(heard) ? { ...rule, undone: rule.undone + 1 } : rule));
 
 /** One contiguous edit (what typing is) from `before` to `after`: spans after it move, spans it touched go */
 export function shiftSpans<T extends { start: number; end: number }>(spans: T[], before: string, after: string): T[] {

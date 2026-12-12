@@ -20,16 +20,15 @@ export type VoiceTarget = 'message' | 'pick' | 'edit' | 'try';
 /** A composer box a take goes into */
 export type VoiceBox = Exclude<VoiceTarget, 'try'>;
 /**
- * A span of the last take in its box: a word Whisper wasn't sure of (`p`), or one a learned rule changed
- * (`heard`: what it wrote there). Offsets into the box's text; they move with edits, and go with an edit through them.
+ * A word (or a run of up to three) of the last take that Whisper wasn't sure of. Offsets into the box's text; they
+ * move with edits, and go with an edit through them.
  */
 export type VoiceMark = {
   id: number;
   start: number;
   end: number;
-  kind: 'unsure' | 'fixed';
-  p?: number;
-  heard?: string;
+  /** How sure Whisper was of it (0–1) */
+  p: number;
 };
 export type VoiceState = {
   /** starting: waiting for the mic (the browser's prompt) · recording · transcribing: Whisper has it */
