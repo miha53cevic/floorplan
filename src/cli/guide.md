@@ -64,10 +64,35 @@ meaning, and ask when a word doesn't fit rather than building on it.
 - Everything stays in `main`'s 1152px column, text and wide content alike: a wide table, mock or
   diagram is laid out at the column's width. A plan that is mostly a mock of the whole app at its
   real width, or a big board: `<main class="full">`, the window's width. Not for one wide table.
-- Scripts and styles may be inline or from cdn.jsdelivr.net, cdnjs.cloudflare.com or unpkg.com;
-  fonts from Google Fonts. The plan can't fetch anything. Images, stylesheets and other files go
+- Scripts and styles may be inline or from cdn.jsdelivr.net, cdnjs.cloudflare.com, unpkg.com or
+  esm.sh; fonts from Google Fonts. The plan may fetch from those CDNs only, not its own files: put
+  data it reads inline, as `<script type="application/json" id="…">`. Images, stylesheets and other files go
   in `.floorplan/<name>.assets/` and are referenced by relative path (`<name>.assets/logo.svg`):
   the planner serves plans, their `.assets/` folders and `planner.css`, nothing else.
+
+## Code and diffs
+
+Show source code and diffs with `@pierre/diffs` (Shiki highlighting, split or unified diffs), never a
+plain `<pre>`: `File` for a file or snippet, `FileDiff` for a change. Put the path and why it matters
+right above each one, and show only the lines the plan is about.
+
+```html
+<div id="diff"></div>
+<script type="module">
+  import { File, FileDiff } from 'https://cdn.jsdelivr.net/npm/@pierre/diffs@1.2.10/+esm';
+  const root = document.documentElement;
+  const light = (root.dataset.appearance ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'light';
+  const options = { theme: { light: 'github-light', dark: 'github-dark' }, themeType: light ? 'light' : 'dark', overflow: 'wrap' };
+  new FileDiff({ ...options, diffStyle: 'split' }).render({
+    containerWrapper: document.querySelector('#diff'),
+    oldFile: { name: 'src/greet.ts', contents: 'export const greet = (n: string) => "Hi " + n;\n' },
+    newFile: { name: 'src/greet.ts', contents: 'export const greet = (n: string) => `Hello, ${n}!`;\n' },
+  });
+</script>
+```
+
+`diffStyle: 'unified'` stacks the two sides when the column is narrow. For a file, call
+`new File(options).render({ containerWrapper, file: { name, contents } })`.
 
 ## Mocks of the project's UI
 

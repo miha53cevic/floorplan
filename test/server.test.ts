@@ -47,7 +47,11 @@ describe('serving', () => {
     expect(html).toContain('data-decision="storage"');
     expect(html.indexOf('__lp')).toBeGreaterThan(html.indexOf('</main>'));
     expect(csp).toContain(`frame-ancestors ${url}`);
-    expect(csp).toContain("connect-src 'none'");
+    expect(csp).toContain(
+      'connect-src https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://esm.sh;',
+    );
+    expect(csp).not.toMatch(/connect-src[^;]*(127\.0\.0\.1|localhost|'self')/);
+    expect(csp).toContain(`worker-src ${url} blob:`);
   });
 
   test('the injected SDK and the page script run as classic scripts', async () => {

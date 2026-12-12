@@ -41,6 +41,8 @@ describe('the planner page', () => {
     const frame = await until(() => $('[data-part=frame]'));
     expect(frame.getAttribute('src')).toBe('/plan/sample.html?rev=1&assets=0');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    expect(frame.getAttribute('sandbox')).toContain('allow-downloads');
+    expect(frame.hasAttribute('allow')).toBe(false);
     expect(text('#plan-menu')).toContain('sample');
     expect(document.title).toBe('sample · floorplan');
     expect(must('[data-part=dock]').dataset.agent).toBe('none');

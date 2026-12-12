@@ -55,16 +55,20 @@ const UPDATE_TICK_MS = 6 * 60 * 60_000;
 // the same in strings, template literals and regexes alike
 
 // what a plan may load: itself and its folder, inline script and style, and the CDNs and font
-// hosts the guide names. It can't connect anywhere, and only the planner may frame it.
-const CDNS = 'https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com';
+// hosts the guide names. eval and WebAssembly are allowed (inline script can already do anything
+// eval can; Shiki's default build, sql.js and the like need them), as are blob: workers. It may
+// fetch from the CDNs only (libraries pulling their .wasm or grammars), never the planner, and
+// only the planner may frame it.
+const CDNS = 'https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://esm.sh';
 function planCsp(origin: string): string {
   return [
     `default-src ${origin} data: blob:`,
-    `script-src ${origin} 'unsafe-inline' ${CDNS}`,
+    `script-src ${origin} 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' ${CDNS}`,
+    `worker-src ${origin} blob:`,
     `style-src ${origin} 'unsafe-inline' https://fonts.googleapis.com ${CDNS}`,
     `font-src ${origin} data: https://fonts.gstatic.com ${CDNS}`,
     `img-src ${origin} data: blob: https:`,
-    `connect-src 'none'`,
+    `connect-src ${CDNS}`,
     `frame-ancestors ${origin}`,
     `form-action 'none'`,
     `base-uri 'none'`,

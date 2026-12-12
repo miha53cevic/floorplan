@@ -12,8 +12,9 @@ const READY_WITHIN_MS = 5000;
 /** A new frame not painted by then is slow (a plan pulling CDN scripts): the old one dims and the loading line shows */
 const SLOW_AFTER_MS = 250;
 
-// scripts run and the plan's own popups open; no same origin, so it can't reach the page or the API
-const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
+// scripts run, the plan's own popups open and its download links save; no same origin, so it can't
+// reach the page or the API. No `allow=`: no fullscreen, no clipboard API.
+const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads';
 // while the drawer's edge is dragged the frame lets the pointer through, or it would swallow the drag
 const FRAME = 'absolute inset-0 size-full border-0 bg-bg [body:has([data-dragging])_&]:pointer-events-none';
 
