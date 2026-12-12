@@ -1,5 +1,8 @@
 // What `floorplan guide` prints: guide.md with one version of its mocks paragraph, picked by the
 // reader's Live mocks setting (settings.json's `liveMocks`).
+// `open` records the setting in the plan's state (`guideLiveMocks`); when it has changed by the next send,
+// `listen` prints the other version's passages once (`takeLiveMocks`, `liveMocksNote`), so a listening
+// agent follows it without a new /floorplan.
 
 const BLOCK = /<!-- mocks:(fit|live) -->\n([\s\S]*?)<!-- \/mocks:\1 -->\n/g;
 

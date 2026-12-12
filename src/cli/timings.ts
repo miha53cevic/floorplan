@@ -3,6 +3,9 @@
 // the machine's ~/.floorplan/timings.jsonl, whatever the repository: the file is what the reader hands
 // over to have floorplan's speed looked at. Each run starts with a line about the machine.
 // `floorplan timings` reads them back. On unless settings.json says `"timings": false`.
+// Sides: `cli` and `server` (`record`/`timed` here), `page` (page/timings.ts, batched to POST /api/timings)
+// and `plan` (the SDK posts {type:'timing'} to the page, which forwards it). The file is halved past
+// MAX_BYTES; a failed write is ignored. A new step worth watching is a `record`/`timed`/`addTiming`.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { basename, join } from 'node:path';

@@ -1,5 +1,9 @@
 // What a plan's agent is doing, from what the server knows: waiting in `listen`, working on a send it
 // took, or nowhere. Pure: the page and `floorplan ps` both say it.
+// `listening`: a `listen` is held. `working`: `state.taken`, a send handed over and no reply yet, for up to
+// WORKING_FOR_MS. A fresh `listen` clears `taken` (the agent is back), and `reply --listen` counts as
+// listening for the grace until its listen arrives. One `listen` per plan: each process sends an `id`
+// (and `again` on a re-ask); a new one takes over and the older prints STOPPED; a re-ask never takes over.
 import type { PlanState } from './types.ts';
 
 /** What it's worked out from: a plan's view, or its line in the list */

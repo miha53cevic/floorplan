@@ -4,6 +4,9 @@
 // file is its only writer. It asks the same API `floorplan update` does (GitHub's terms sanction the
 // API for programs; reading the website's redirect would be scraping). Never from a checkout, never
 // when settings.json says `"updateCheck": false`; a failed ask counts as the day's, and says nothing.
+// The server asks at start and on a 6 h tick (server.ts); a newer release reaches the page in
+// #planner-data and every stamp (`update`), as a dot on ⋯ and an item that copies `floorplan update`.
+// Never in the agent's output.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isNewer, latestRelease } from './update.ts';

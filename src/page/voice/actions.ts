@@ -1,5 +1,8 @@
 // Voice in the composer: record a take into the open box, have the server's Whisper transcribe it, and put
 // the text in at the caret. It's never sent on its own. The microphone picked is this tab's only.
+// ⌘. (VOICE_KEY) starts and stops a take, from inside a box too. The take's marks are kept per box
+// (VoiceText's layer behind the textarea), and a box a take went into is sent with `dictated: true`, so
+// `listen` prints "(dictated: may contain mishearings)".
 import { cleanWords, insertAt, learnRule, undoRule, type Fixed, type Unsure } from '../../shared/voice.ts';
 import { errorOf } from '../../shared/text.ts';
 import type { Integrations, WhisperStatus } from '../../shared/types.ts';

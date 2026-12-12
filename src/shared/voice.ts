@@ -1,5 +1,8 @@
 // Voice's pure parts, used by the server (cli/whisper.ts) and the page (the Integrations dialog): the
 // word list, the prompt Whisper is given from it, and the clean-up of what it hands back.
+// Also the fixes the reader taught it: a rule is learned from a fix picked on a doubtful word (under
+// UNSURE_P); one whose word is a single dictionary word, or that was undone RULE_STRIKES times, is only
+// suggested, never applied. `shiftSpans` keeps a take's marks on their words as the box is edited.
 
 /** Whisper reads at most 224 prompt tokens; this leaves room for the sentence around the words */
 export const PROMPT_BUDGET = 200;

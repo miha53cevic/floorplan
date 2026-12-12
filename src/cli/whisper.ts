@@ -1,6 +1,9 @@
 // Voice on this Mac: Homebrew's whisper-cli (`brew install whisper-cpp`) and a model the reader downloaded
 // into ~/.floorplan/whisper/. Nothing is cached: every status and every transcription looks again, so a
 // model removed or installed by hand shows at once.
+// One whisper-cli run per clip, one at a time, with settings.voiceWords as the prompt and `-ojf`: each
+// token's `p` marks the doubtful words (`transcriptOf`), and settings.voiceRules apply here (`applyRules`).
+// A known model smaller than its pinned size (WHISPER_MODELS) is a download in progress, never used.
 import {
   existsSync,
   mkdirSync,
