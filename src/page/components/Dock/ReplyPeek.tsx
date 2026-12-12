@@ -1,14 +1,14 @@
 // A reply the chat didn't show as it came peeks over the composer: all of it, a way to the changes
 // and to the chat, and ×. It takes the agent's tab's place: it grows out of the tab, sits on the card's edge as the
-// tab does, wears the tab's mark (so it still says whether the agent listens), and folds back into the tab when it's
-// dismissed, the chat is opened, or a send answers it. It stays until then; the chat has no count.
+// tab does, wears the tab's mark (so it still says whether the agent listens), and morphs back into the tab when it's
+// dismissed, the chat is opened, or a send answers it (motion.ts foldInto: its mark flies home). It stays until then; the chat has no count.
 import { X } from 'lucide-react';
 import { useCallback, useRef } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
 import { Roll } from '../../../ui/Roll.tsx';
 import { flash, growFrom, popIn, riseIn } from '../../../ui/motion.ts';
-import { dismissPeek, foldPeek, showDrawer, stepChange, tabPlace } from '../../actions.ts';
+import { foldPeek, showDrawer, stepChange, tabPlace } from '../../actions.ts';
 import { usePlanner } from '../../store.ts';
 import { AgentMark, useAgentKind } from './AgentTab.tsx';
 
@@ -63,7 +63,7 @@ export function ReplyPeek() {
             </Button>
           </span>
         </span>
-        <IconButton size='sm' label='Dismiss' data-part='peek-dismiss' onClick={() => foldPeek(dismissPeek)}>
+        <IconButton size='sm' label='Dismiss' data-part='peek-dismiss' onClick={() => foldPeek()}>
           <X size={14} />
         </IconButton>
       </span>

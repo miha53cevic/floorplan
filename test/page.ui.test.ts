@@ -287,10 +287,10 @@ describe('what the agent is doing', () => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     await until(() => iconHref() === faviconHref, 'the badge cleared');
-    // the card folds back into the tab first, then the chat opens
+    // the card morphs back into the tab, and the chat opens once it has landed
     await click('[data-part=peek-open]');
     await until(() => !$('[data-part=reply-peek]'), 'the peek gone');
-    expect(drawer()?.dataset.tab).toBe('chat');
+    await until(() => drawer()?.dataset.tab === 'chat', 'the chat open');
     expect(text('[data-part=agent-reply]')).toContain('Updated');
   });
 

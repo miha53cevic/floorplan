@@ -494,15 +494,25 @@ export const tabPlace: { box: { left: number; width: number; height: number } | 
   folded: false,
 };
 
-/** The reply card folds back into the agent's tab, then `then` runs (the chat opens, it's dismissed, a send goes). */
-export function foldPeek(then: () => void = dismissPeek): void {
+/**
+ * The reply card folds back into the agent's tab: the reply is dismissed at once (the tab mounts under the card's
+ * copy, to morph into), and `after` runs once the fold has landed (the chat opens then, so the dock holds still).
+ */
+export function foldPeek(after?: () => void): void {
   const card = document.querySelector('[data-part="reply-peek"]');
-  const box = tabPlace.box;
-  if (!card || !box) return then();
-  foldInto(card, box, () => {
-    tabPlace.folded = true;
-    then();
-  });
+  if (!card) {
+    dismissPeek();
+    return after?.();
+  }
+  foldInto(
+    card,
+    () => {
+      tabPlace.folded = true;
+      dismissPeek();
+    },
+    () => document.querySelector<HTMLElement>('[data-part="status"]'),
+    after,
+  );
 }
 
 export const setTrayOpen = (trayOpen: boolean): void => update({ trayOpen });

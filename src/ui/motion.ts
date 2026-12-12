@@ -14,6 +14,8 @@ const MOTION = {
   easeIn: 'cubic-bezier(0.4, 0, 1, 1)',
   /** past the end and back: a box finding its new size */
   spring: 'cubic-bezier(0.34, 1.36, 0.64, 1)',
+  /** fast, then a long settle with no overshoot: a box becoming another */
+  settle: 'cubic-bezier(0.32, 0.72, 0, 1)',
 } as const;
 
 /** The class on <html> once the page has settled: CSS's entrances wait for it too. */
@@ -267,16 +269,115 @@ export function growFrom(
   );
 }
 
-/** `growFrom` played back: `element` folds into `to`'s box on its bottom edge, then `then` takes it away. */
+/**
+ * `growFrom` played back, as a morph: `element` (the reply card) becomes `target()` (the agent's tab). A copy of the
+ * card stays over the page while `swap` puts the real target in its place; the copy narrows onto the target, its
+ * words fading out first, and fades over to it as the target's own words fade in. The target's `mark` flies there
+ * from where the card's stood, and the target bumps as it lands; then `landed` runs. With no motion, both run at once.
+ */
 export function foldInto(
   element: Element | null,
-  to: { left: number; width: number; height: number },
-  then: () => void,
+  swap: () => void,
+  target: () => HTMLElement | null,
+  landed: () => void = () => {},
+  mark = '.agent-mark',
 ): void {
-  if (!(element instanceof HTMLElement)) return then();
+  if (!(element instanceof HTMLElement) || typeof element.animate !== 'function' || !motionAllowed()) {
+    swap();
+    return landed();
+  }
   const box = element.getBoundingClientRect();
-  const end = new DOMRect(to.left, box.bottom - to.height, to.width, to.height);
-  leave(element, [{ clipPath: UNCLIPPED }, { clipPath: clipTo(box, end) }], then, 300);
+  const from = element.querySelector(mark)?.getBoundingClientRect();
+  const ghost = element.cloneNode(true) as HTMLElement;
+  for (const copy of [ghost, ...ghost.querySelectorAll('[id], [data-part]')]) {
+    copy.removeAttribute('id');
+    copy.removeAttribute('data-part');
+  }
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    zIndex: '1000',
+    left: cssPx(box.left) + 'px',
+    top: cssPx(box.top) + 'px',
+    width: cssPx(box.width) + 'px',
+    height: cssPx(box.height) + 'px',
+    margin: '0',
+    pointerEvents: 'none',
+    // the card's border as it stood (the composer's focus colors it, and the copy is outside the dock)
+    borderColor: getComputedStyle(element).borderTopColor,
+  });
+  ghost.querySelector<HTMLElement>(mark)?.style.setProperty('visibility', 'hidden');
+  document.body.appendChild(ghost);
+  swap();
+  // after React has drawn the target in the card's place
+  requestAnimationFrame(() => {
+    const to = target();
+    if (!to) {
+      ghost.remove();
+      return landed();
+    }
+    const end = to.getBoundingClientRect();
+    const duration = 460;
+    animate(ghost, [{ clipPath: UNCLIPPED }, { clipPath: clipTo(box, end) }], duration, MOTION.settle);
+    // the words leave in the first third, so none are seen being cut
+    animate(
+      ghost.firstElementChild,
+      [
+        { opacity: 1, scale: '1', filter: 'blur(0)' },
+        { opacity: 0, scale: '0.97', filter: 'blur(4px)' },
+      ],
+      duration * 0.35,
+      MOTION.easeIn,
+    );
+    // same surface, same border: in the last stretch the copy hands over, and only the words change
+    const fade = animate(ghost, [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], duration, 'linear');
+    const gone = () => ghost.remove();
+    if (fade) void fade.finished.then(gone, gone);
+    else gone();
+    const dot = to.querySelector<HTMLElement>(mark);
+    for (const child of to.children)
+      if (child !== dot)
+        animate(
+          child,
+          [
+            { opacity: 0, filter: 'blur(3px)' },
+            { opacity: 0, filter: 'blur(3px)', offset: 0.6 },
+            { opacity: 1, filter: 'blur(0)' },
+          ],
+          duration,
+        );
+    const land = () => {
+      animate(to, [{ scale: '1' }, { scale: '1.04 0.96' }, { scale: '1' }], 220);
+      landed();
+    };
+    if (!dot || !from) return void setTimeout(land, duration);
+    // one dot, from the card's corner into the tab: a copy flies while the real one waits unseen
+    const at = dot.getBoundingClientRect();
+    const flier = dot.cloneNode(true) as HTMLElement;
+    Object.assign(flier.style, {
+      position: 'fixed',
+      zIndex: '1001',
+      left: cssPx(at.left) + 'px',
+      top: cssPx(at.top) + 'px',
+      margin: '0',
+      pointerEvents: 'none',
+    });
+    document.body.appendChild(flier);
+    animate(dot, [{ opacity: 0 }, { opacity: 0 }], duration);
+    const flight = animate(
+      flier,
+      [{ translate: `${cssPx(from.left - at.left)}px ${cssPx(from.top - at.top)}px` }, { translate: '0 0' }],
+      duration,
+      MOTION.settle,
+    );
+    const done = () => {
+      flier.remove();
+      land();
+    };
+    if (flight) void flight.finished.then(done, done);
+    else done();
+  });
 }
 
 /** A card's border flashes once in the accent (the composer, as a reply lands on it), over its own shadow. */

@@ -2,7 +2,6 @@
 // frame and passed up by the SDK.
 import { PAGE_KEYS, VOICE_KEY } from '../shared/keys.ts';
 import {
-  dismissPeek,
   foldPeek,
   cancelEdit,
   cancelPick,
@@ -37,7 +36,7 @@ export function runKey(key: string, mod: boolean): void {
     if (state.voice.phase !== 'idle') cancelVoice();
     else if (state.pick) cancelPick();
     else if (state.editing) cancelEdit();
-    else if (state.unseenReplies > 0) foldPeek(dismissPeek);
+    else if (state.unseenReplies > 0) foldPeek();
     else if (state.settings.railOpen && !state.confirm && !state.keysOpen) closeDrawer();
     return;
   }
@@ -87,7 +86,7 @@ export function onKeyDown(event: KeyboardEvent): void {
     // the comment boxes take their own Esc (Composer.tsx); in the message box it closes the agent's reply
     // (the cursor stays), and with none it lets go of the keys
     if (typing && (event.target as HTMLElement).getAttribute('name') === 'message') {
-      if (getState().unseenReplies > 0) foldPeek(dismissPeek);
+      if (getState().unseenReplies > 0) foldPeek();
       else (event.target as HTMLElement).blur();
     } else if (!typing) {
       // as the other shortcuts: the button clicked last lets go, or Chromium rings it now (a menu's own Esc hands focus

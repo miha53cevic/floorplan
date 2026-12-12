@@ -1,7 +1,8 @@
 // The agent's state, as a tab on the top edge of the dock's card where the reader acts: listening, working (and for
 // how long), or nobody there. A new state morphs in: the tab glides to its new width, the words roll, the mark changes
 // shape; the card's border has a light running round it while the agent works (Composer). A send flies into the tab
-// (flyInto), and a reply grows out of it (ReplyPeek takes its place) and folds back into it. On a closed plan the
+// (flyInto), and a reply grows out of it (ReplyPeek takes its place) and morphs back into it, the reply's mark
+// flying home into the tab's. On a closed plan the
 // tab shows only while the agent works (building it). On an open plan a click on the tab (or h) folds the composer
 // away: it drops past the pane's bottom edge, leaving a see-through handle (index.tsx, DockSheet.tsx).
 import { ChevronDown } from 'lucide-react';
