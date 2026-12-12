@@ -17,7 +17,7 @@ import {
   toggleDrawer,
 } from './actions.ts';
 import { getState } from './store.ts';
-import { cancelVoice, stopVoice, toggleVoice } from './voice/actions.ts';
+import { cancelVoice, openMark, stopVoice, toggleVoice } from './voice/actions.ts';
 
 /** [ and ] move the drawer's edge this far */
 const DRAWER_STEP = 40;
@@ -78,6 +78,11 @@ export function onKeyDown(event: KeyboardEvent): void {
     return;
   }
   const typing = typingIn(event.target);
+  if (event.key === 'Escape' && typing && getState().openMark !== null) {
+    // a squiggled word's actions are open: Esc closes them and nothing else (Composer.tsx's boxes leave it here)
+    openMark(null);
+    return;
+  }
   if (event.key === 'Escape') {
     // the comment boxes take their own Esc (Composer.tsx); in the message box it closes the agent's reply
     // (the cursor stays), and with none it lets go of the keys

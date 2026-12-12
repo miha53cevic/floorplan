@@ -1,6 +1,17 @@
 // Voice in the composer: the mic button with its microphone menu (left of Send, Add or Save), and the row
 // that takes the toolbar's place while a take is on: the timer and the level, or what happened.
-import { Check, ChevronDown, Loader2, Mic, MicOff, Plus, RotateCcw, Settings2, X } from 'lucide-react';
+import {
+  BookPlus,
+  Check,
+  ChevronDown,
+  Loader2,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Settings2,
+  TextCursorInput,
+  X,
+} from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
@@ -18,6 +29,7 @@ import {
   dismissVoiceNotice,
   fixMark,
   keepMark,
+  retypeMark,
   openMark,
   onLevel,
   openIntegrations,
@@ -326,7 +338,15 @@ export function VoiceText({ box, ...props }: { box: VoiceBox } & ComponentProps<
   );
 }
 
-/** The open mark's actions, in the toolbar's place: a suggested word, Keep, Add to my words */
+/** An icon-only action in the mark row: its name is its tooltip */
+const MarkAction = ({ label, ...props }: { label: string } & ComponentProps<typeof IconButton>) => (
+  <IconButton size='sm' label={label} {...tipAttrs(label)} onMouseDown={(event) => event.preventDefault()} {...props} />
+);
+
+/**
+ * The open mark's actions, in the toolbar's place: the word as heard and how sure Whisper was, → the suggested
+ * words, then retype it, it's right, add to my words, and close.
+ */
 function MarkRow({ box }: { box: VoiceBox }) {
   const mark = usePlanner((state) =>
     state.marks?.box === box ? state.marks.list.find((item) => item.id === state.openMark) : undefined,
@@ -339,24 +359,39 @@ function MarkRow({ box }: { box: VoiceBox }) {
   const said = text.slice(mark.start, mark.end);
   const fixes = suggestFixes(said, words);
   return (
-    <span data-part='mark-row' className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
-      <span className='min-w-0 truncate text-xs text-muted'>
-        <span className='font-medium text-text'>“{said}”</span> · Whisper was {Math.round(mark.p * 100)}% sure
+    <span data-part='mark-row' className='flex min-w-0 flex-1 items-center gap-1'>
+      <span className={cn('min-w-0 truncate text-xs font-medium text-text', MARK)}>{said}</span>
+      <span className='flex-none text-2xs text-faint tabular-nums' {...tipAttrs('How sure Whisper was')}>
+        {Math.round(mark.p * 100)}%
       </span>
+      {fixes.length > 0 && <span className='mx-1 flex-none text-xs text-faint'>→</span>}
       {fixes.map((word) => (
-        <Button key={word} size='xs' variant='primary' data-fix={word} onClick={() => fixMark(mark.id, word)}>
+        <button
+          key={word}
+          type='button'
+          data-fix={word}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => fixMark(mark.id, word)}
+          className='h-control-xs flex-none rounded-sm px-2 text-xs font-medium text-accent motion-colors hover:bg-hover-bg'
+        >
           {word}
-        </Button>
+        </button>
       ))}
-      <Button size='xs' data-part='mark-keep' onClick={() => keepMark(mark.id)}>
-        Keep
-      </Button>
-      <Button size='xs' variant='ghost' data-part='mark-add' onClick={() => addMarkWord(mark.id)}>
-        <Plus size={12} /> Add to my words
-      </Button>
-      <IconButton size='sm' label='Close' data-part='mark-close' className='ml-auto' onClick={() => openMark(null)}>
-        <X size={12} />
-      </IconButton>
+      <span className='ml-auto flex flex-none items-center gap-1'>
+        <MarkAction label='Retype it' data-part='mark-retype' onClick={() => retypeMark(mark.id)}>
+          <TextCursorInput size={13} />
+        </MarkAction>
+        <MarkAction label='It’s right' data-part='mark-keep' onClick={() => keepMark(mark.id)}>
+          <Check size={13} />
+        </MarkAction>
+        <MarkAction label='Add to my words' data-part='mark-add' onClick={() => addMarkWord(mark.id)}>
+          <BookPlus size={13} />
+        </MarkAction>
+        <span className='mx-1 h-4 w-px bg-line' />
+        <MarkAction label='Close' data-part='mark-close' onClick={() => openMark(null)}>
+          <X size={13} />
+        </MarkAction>
+      </span>
     </span>
   );
 }

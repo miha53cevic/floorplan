@@ -8,6 +8,7 @@ import { tempRoot } from './helpers.ts';
 import {
   $,
   click,
+  key,
   must,
   openPage,
   startPlanner,
@@ -212,7 +213,7 @@ describe('voice', () => {
     await type('[name=message]', '');
   });
 
-  test('unsure words are marked in the box: a suggestion replaces one, Keep drops a mark, typing through one takes it away; the send says dictated', async () => {
+  test('unsure words are marked in the box: a suggestion replaces one, ✓ drops a mark, retype selects it, add saves it, Esc closes the actions; the send says dictated', async () => {
     writeWhisper(UNSURE_TAKE);
     const take = async (expected: string) => {
       await click(mic());
@@ -233,7 +234,7 @@ describe('voice', () => {
 
     await caretAt(11);
     await until(() => $('[data-part=mark-row]'), 'the fixes');
-    expect(text('[data-part=mark-row]')).toContain('Whisper was 31% sure');
+    expect(text('[data-part=mark-row]')).toContain('sue stand31%');
     await click('[data-fix=Zustand]');
     expect(message().value).toBe('Move the Zustand store into the doc.');
     // the other mark moved with its word
@@ -254,10 +255,25 @@ describe('voice', () => {
     // nothing was learned: the next take comes back as Whisper heard it
     await take('Move the sue stand store into the doc.');
     expect(marks().map((mark) => mark.textContent)).toEqual(['sue stand', 'doc']);
-    // typing through a mark takes it away; the others stay
+    // retype it: the word is selected in the box, so typing replaces it
+    await caretAt(35);
+    await click(await until(() => $('[data-part=mark-retype]'), 'the actions'));
+    expect([message().selectionStart, message().selectionEnd]).toEqual([34, 37]);
+    expect($('[data-part=mark-row]')).toBeNull();
+    // add to my words: in the list, and the mark goes
+    await caretAt(11);
+    await click(await until(() => $('[data-part=mark-add]'), 'the actions on sue stand'));
+    const settings = join(planner.home, 'settings.json');
+    await until(() => JSON.parse(readFileSync(settings, 'utf8')).voiceWords?.includes('sue stand'), 'the word saved');
+    expect(marks().map((mark) => mark.textContent)).toEqual(['doc']);
+    // Esc closes the actions and keeps the mark
+    await caretAt(35);
+    await until(() => $('[data-part=mark-row]'), 'the actions on doc');
+    await key('[name=message]', 'Escape');
+    expect($('[data-part=mark-row]')).toBeNull();
+    expect(marks().map((mark) => mark.textContent)).toEqual(['doc']);
+    // typing through a mark takes it away
     await type('[name=message]', 'Move the sue stand store into the do.');
-    expect(marks().map((mark) => mark.textContent)).toEqual(['sue stand']);
-    await type('[name=message]', 'Move the store into the do.');
     expect($('[data-part=voice-marks]')).toBeNull();
     await type('[name=message]', '');
     writeWhisper();

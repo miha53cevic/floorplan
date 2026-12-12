@@ -42,6 +42,8 @@ const PAD = 'flex flex-col gap-2 py-3 pr-3 pl-4';
 const keys = (enter: () => void, escape?: () => void) => (event: KeyboardEvent<HTMLTextAreaElement>) => {
   // a take is on: Enter and Esc are its (page/keys.ts), not the box's
   if (getState().voice.phase !== 'idle') return;
+  // a squiggled word's actions are open: Esc is theirs (page/keys.ts closes them), not the box's
+  if (event.key === 'Escape' && getState().openMark !== null) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
     event.preventDefault();
     enter();

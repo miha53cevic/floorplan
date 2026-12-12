@@ -348,6 +348,17 @@ export function fixMark(id: number, word: string): void {
   if (mark) replaceMark(mark, word);
 }
 
+/** Retype it: the box focused and the word selected, so what's typed replaces it (and the mark goes, as any edit through it) */
+export function retypeMark(id: number): void {
+  const mark = markOf(id);
+  const box = getState().marks?.box;
+  if (!mark || !box) return;
+  openMark(null);
+  const element = document.querySelector<HTMLTextAreaElement>(`[name=${BOX[box]}]`);
+  element?.focus();
+  element?.setSelectionRange(mark.start, mark.end);
+}
+
 /** It was right */
 export const keepMark = (id: number): void => dropMark(id);
 
