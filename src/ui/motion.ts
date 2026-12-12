@@ -271,8 +271,9 @@ export function growFrom(
 
 /**
  * `growFrom` played back, as a morph: `element` (the reply card) becomes `target()` (the agent's tab). A copy of the
- * card stays over the page while `swap` puts the real target in its place; the copy narrows onto the target, its
- * words fading out first, and fades over to it as the target's own words fade in. The target's `mark` flies there
+ * card stays over the page while `swap` puts the real target in its place; the copy's own box narrows onto the
+ * target's (not a clip: a clip would cut its border and corners off on the way), its words fading out first at the
+ * card's width, and it fades over to the target as the target's own words fade in. The target's `mark` flies there
  * from where the card's stood, and the target bumps as it lands; then `landed` runs. With no motion, both run at once.
  */
 export function foldInto(
@@ -307,6 +308,11 @@ export function foldInto(
     // the card's border as it stood (the composer's focus colors it, and the copy is outside the dock)
     borderColor: getComputedStyle(element).borderTopColor,
   });
+  // the words keep the card's width while the box narrows, so they fade out without rewrapping
+  const words = element.firstElementChild?.getBoundingClientRect();
+  if (words && ghost.firstElementChild instanceof HTMLElement)
+    Object.assign(ghost.firstElementChild.style, { flex: 'none', width: cssPx(words.width) + 'px' });
+  ghost.style.overflow = 'hidden';
   ghost.querySelector<HTMLElement>(mark)?.style.setProperty('visibility', 'hidden');
   document.body.appendChild(ghost);
   swap();
@@ -319,8 +325,15 @@ export function foldInto(
     }
     const end = to.getBoundingClientRect();
     const duration = 460;
-    animate(ghost, [{ clipPath: UNCLIPPED }, { clipPath: clipTo(box, end) }], duration, MOTION.settle);
-    // the words leave in the first third, so none are seen being cut
+    const place = (rect: DOMRect) => ({
+      left: cssPx(rect.left) + 'px',
+      top: cssPx(rect.top) + 'px',
+      width: cssPx(rect.width) + 'px',
+      height: cssPx(rect.height) + 'px',
+    });
+    animate(ghost, [place(box), place(end)], duration, MOTION.settle);
+    // the words leave in the first third, so none are seen being cut, and stay gone once the fade has played
+    if (ghost.firstElementChild instanceof HTMLElement) ghost.firstElementChild.style.opacity = '0';
     animate(
       ghost.firstElementChild,
       [
@@ -332,6 +345,9 @@ export function foldInto(
     );
     // same surface, same border: in the last stretch the copy hands over, and only the words change
     const fade = animate(ghost, [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], duration, 'linear');
+    // held at its end, as is its box, until it's taken away: no frame shows the card back at full size
+    ghost.style.opacity = '0';
+    Object.assign(ghost.style, place(end));
     const gone = () => ghost.remove();
     if (fade) void fade.finished.then(gone, gone);
     else gone();
