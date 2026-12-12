@@ -20,8 +20,7 @@ the chat. Answering, approving or ending a plan is not that.
 4. Do what `listen` prints, and go back to listening, until it prints `ENDED` or `BUILD`. Text marked
    `(dictated: …)` was spoken: read it for its meaning, and ask when a word doesn't fit.
 
-If the guide below is a shell error, `floorplan` isn't on the PATH: tell the user to run
-`bun run install-local` in their floorplan checkout.
+If the guide below is a shell error, `floorplan` isn't installed or isn't on the PATH: tell the user so.
 
 ## Guide
 
