@@ -391,7 +391,9 @@ async function main(argv: string[]): Promise<void> {
     const html = exportPlan(root, name);
     writeFileSync(out, html);
     const size = Math.max(1, Math.round(Buffer.byteLength(html) / 1024));
-    console.log(`Exported ${relPath(root, planFile(root, name))} → ${relative(cwd, out) || out} (${size} KB)`);
+    console.log(
+      `Exported ${relPath(root, planFile(root, name))} → ${relative(cwd, out).startsWith('..') ? out : relative(cwd, out)} (${size} KB)`,
+    );
     return;
   }
   if (command === 'open') {
