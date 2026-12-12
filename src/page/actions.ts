@@ -628,9 +628,14 @@ export function answerDecision(id: string): void {
   );
 }
 
-export async function copyPlanPath(): Promise<void> {
+/** ⋯ → Export plan: the browser downloads the plan as one self-contained file (cli/export.ts). */
+export function exportPlan(): void {
   const { view } = getState();
-  if (view) await guard(() => navigator.clipboard.writeText(view.file));
+  if (!view) return;
+  const link = document.createElement('a');
+  link.href = `/api/plans/${encodeURIComponent(view.name)}/export`;
+  link.download = `${view.name}.html`;
+  link.click();
 }
 
 // ---- settings: the theme and the drawer ----

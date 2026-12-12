@@ -604,3 +604,17 @@ describe('the update check', () => {
     expect(await stampUpdate(url)).toBeNull();
   });
 });
+
+describe('export', () => {
+  test('GET /api/plans/:name/export downloads the plan as one file, planner.css inline', async () => {
+    const { url } = await serve();
+    const response = await fetch(`${plan(url)}/export`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="sample.html"');
+    expect(response.headers.get('content-type')).toContain('text/html');
+    const html = await response.text();
+    expect(html).not.toContain('href="planner.css"');
+    expect(html).toContain('<style>');
+    expect((await fetch(`${url}/api/plans/nope/export`)).ok).toBe(false);
+  });
+});

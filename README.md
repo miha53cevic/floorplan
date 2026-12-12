@@ -31,17 +31,18 @@ Dictate with the mic or ⌘. — local, via [whisper.cpp](https://github.com/ggm
 
 ## Commands
 
-| Command                  | What it does                                                   |
-| ------------------------ | -------------------------------------------------------------- |
-| `floorplan open <plan>`  | show a plan (reopens a closed one)                             |
-| `floorplan list`         | this repository's plans                                        |
-| `floorplan ps`           | every running planner, its plans and agents                    |
-| `floorplan stop [--all]` | stop this repository's planner (`--all`: every one)            |
-| `floorplan clear`        | closed plans and timings kept; `clear plans --all` clears them |
-| `floorplan timings`      | how long each step took (`--repo <name>`, `--json`)            |
-| `floorplan update`       | install the latest release                                     |
-| `floorplan uninstall`    | remove the command, the skill and `~/.floorplan` (plans stay)  |
-| `floorplan --version`    | the version                                                    |
+| Command                   | What it does                                                   |
+| ------------------------- | -------------------------------------------------------------- |
+| `floorplan open <plan>`   | show a plan (reopens a closed one)                             |
+| `floorplan export <plan>` | the plan as one self-contained file to send                    |
+| `floorplan list`          | this repository's plans                                        |
+| `floorplan ps`            | every running planner, its plans and agents                    |
+| `floorplan stop [--all]`  | stop this repository's planner (`--all`: every one)            |
+| `floorplan clear`         | closed plans and timings kept; `clear plans --all` clears them |
+| `floorplan timings`       | how long each step took (`--repo <name>`, `--json`)            |
+| `floorplan update`        | install the latest release                                     |
+| `floorplan uninstall`     | remove the command, the skill and `~/.floorplan` (plans stay)  |
+| `floorplan --version`     | the version                                                    |
 
 The agent uses `open --listen`, `listen`, `reply`, `end` and `guide`; `floorplan help` lists them all.
 

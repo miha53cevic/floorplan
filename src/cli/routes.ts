@@ -3,6 +3,7 @@
 // request to a route and hands it what only the server knows: who listens, who views, the stamp.
 import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/types.ts';
 import { clearKinds, describeKinds } from './clear.ts';
+import { exportPlan } from './export.ts';
 import { checkName, PlannerError } from './paths.ts';
 import {
   addComment,
@@ -233,6 +234,18 @@ const ROUTES: Route[] = [
   },
   { method: 'POST', path: 'stop', handler: (server) => json({ ok: true, told: server.stop() }) },
   { method: 'GET', path: 'plans/:name', handler: (server, _request, _url, { name }) => json(server.view(name)) },
+  {
+    method: 'GET',
+    path: 'plans/:name/export',
+    handler: (server, _request, _url, { name }) =>
+      new Response(exportPlan(server.root, name), {
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'content-disposition': `attachment; filename="${name}.html"`,
+          'cache-control': 'no-store',
+        },
+      }),
+  },
   {
     method: 'GET',
     path: 'plans/:name/revisions/:id',

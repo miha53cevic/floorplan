@@ -2,9 +2,9 @@
 // The `floorplan` command. Everything but `serve` and `guide` talks to this repository's server,
 // starting it when needed.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
 import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
@@ -30,6 +30,7 @@ import {
   SUPERSEDED,
 } from './format.ts';
 import guide from './guide.md' with { type: 'text' };
+import { exportPlan } from './export.ts';
 import { guideText, mocksPassages } from './guideText.ts';
 import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { rememberedPort, rememberPort } from './ports.ts';
@@ -51,6 +52,8 @@ const HELP = `floorplan: plan with your agent in the browser
   floorplan reply <plan> <text | -> [--listen]
                                          show a reply in the planner (- reads stdin)
   floorplan end <plan>                   end a plan from the agent's side
+  floorplan export <plan> [-o <file>] [--force]
+                                         the plan as one self-contained file to send (./<plan>.html)
   floorplan list                         this repository's plans
   floorplan ps                           every planner running on this machine, its plans and agents
   floorplan stop [--all]                 stop this repository's planner (--all: every one); agents
@@ -380,6 +383,17 @@ async function main(argv: string[]): Promise<void> {
   const name = planArg(root, cwd, target);
   const path = `/api/plans/${encodeURIComponent(name)}`;
 
+  if (command === 'export') {
+    requireFile(root, name);
+    const at = rest.indexOf('-o');
+    const out = resolve(cwd, at >= 0 ? (rest[at + 1] ?? '') || `${name}.html` : `${name}.html`);
+    if (existsSync(out) && !flags.has('--force')) throw new PlannerError(`${out} exists; --force overwrites it`);
+    const html = exportPlan(root, name);
+    writeFileSync(out, html);
+    const size = Math.max(1, Math.round(Buffer.byteLength(html) / 1024));
+    console.log(`Exported ${relPath(root, planFile(root, name))} → ${relative(cwd, out) || out} (${size} KB)`);
+    return;
+  }
   if (command === 'open') {
     requireFile(root, name);
     const base = await ensureServer(root);

@@ -38,14 +38,31 @@ export function isLightColor(color: string): boolean {
   return 0.299 * red + 0.587 * green + 0.114 * blue > 140;
 }
 
+/**
+ * What painting a theme sets on <html>: its appearance, and each custom property (null: removed, so the
+ * tokens' own mix applies). The page and the SDK apply it to the DOM; an exported plan writes it as attributes.
+ */
+export function themeAttrs(theme: ThemeSwatch): {
+  appearance: 'light' | 'dark';
+  properties: [string, string | null][];
+} {
+  return {
+    appearance: isLightColor(theme.bg) ? 'light' : 'dark',
+    properties: [
+      ['--code-fg', theme.fg],
+      ['--code-bg', theme.bg],
+      ['--theme-accent', theme.accent],
+      ...chromeColorProperties(theme.chrome),
+    ],
+  };
+}
+
 /** Paints a theme on an element (the page's <html>): the tokens' inputs, as lens's viewer sets them. */
 export function applyTheme(root: HTMLElement, theme: ThemeSwatch): void {
-  root.style.setProperty('--code-fg', theme.fg);
-  root.style.setProperty('--code-bg', theme.bg);
-  root.style.setProperty('--theme-accent', theme.accent);
-  root.dataset.appearance = isLightColor(theme.bg) ? 'light' : 'dark';
-  for (const [name, color] of chromeColorProperties(theme.chrome)) {
-    if (color) root.style.setProperty(name, color);
+  const { appearance, properties } = themeAttrs(theme);
+  for (const [name, value] of properties) {
+    if (value) root.style.setProperty(name, value);
     else root.style.removeProperty(name);
   }
+  root.dataset.appearance = appearance;
 }

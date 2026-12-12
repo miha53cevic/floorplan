@@ -12,6 +12,20 @@ afterAll(() => {
 });
 
 describe('the command', () => {
+  test('export writes ./<plan>.html, refuses to overwrite without --force, and takes -o', () => {
+    const run = (...args: string[]) => Bun.spawnSync(['bun', CLI, 'export', 'sample', ...args], { cwd: root, env });
+    const first = run();
+    expect(first.exitCode).toBe(0);
+    expect(first.stdout.toString()).toMatch(/^Exported \.floorplan\/sample\.html → sample\.html \(\d+ KB\)/);
+    expect(readFileSync(join(root, 'sample.html'), 'utf8')).not.toContain('href="planner.css"');
+    const again = run();
+    expect(again.exitCode).not.toBe(0);
+    expect(again.stderr.toString()).toContain('--force');
+    expect(run('--force').exitCode).toBe(0);
+    expect(run('-o', 'out/../copy.html').exitCode).toBe(0);
+    expect(existsSync(join(root, 'copy.html'))).toBe(true);
+  });
+
   test('guide prints the mocks paragraph the Live mocks setting picks', () => {
     const home = join(root, '.guide-home');
     const run = () =>

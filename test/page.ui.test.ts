@@ -591,6 +591,23 @@ describe('keys, as lens has them', () => {
     await until(() => settings().dockFolded === false, 'saved unfolded');
   });
 
+  test('⋯ → Export plan downloads the open plan from the export route', async () => {
+    const clicked: HTMLAnchorElement[] = [];
+    const original = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    };
+    try {
+      await click('#export-plan');
+    } finally {
+      HTMLAnchorElement.prototype.click = original;
+    }
+    expect(clicked).toHaveLength(1);
+    expect(new URL(clicked[0]!.href).pathname).toBe('/api/plans/sample/export');
+    expect(clicked[0]!.download).toBe('sample.html');
+    expect(document.querySelector('#copy-path')).toBeNull();
+  });
+
   test('Esc lets go of the button clicked last, so it isn’t ringed; inside a menu the menu keeps its own Esc', async () => {
     const comment = must('[data-part=comment-toggle]');
     comment.focus();

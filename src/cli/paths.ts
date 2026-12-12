@@ -57,3 +57,20 @@ export function inside(dir: string, path: string): string | null {
   const file = resolve(dir, path);
   return file.startsWith(dir + sep) ? file : null;
 }
+
+/** The content types of what a plan may load from `.floorplan/`: served by the server, inlined by an export */
+export const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+};

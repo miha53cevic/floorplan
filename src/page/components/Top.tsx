@@ -5,7 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Copy,
+  Download,
   Ellipsis,
   Hammer,
   Keyboard,
@@ -29,7 +29,7 @@ import type { PlanSummary } from '../../shared/types.ts';
 import { UI_ZOOMS } from '../../shared/settings.ts';
 import {
   askConfirm,
-  copyPlanPath,
+  exportPlan,
   copyUpdateCommand,
   openClear,
   openPlan,
@@ -159,8 +159,8 @@ function MoreMenu() {
           <MenuSeparator />
         </>
       )}
-      <MenuItem id='copy-path' icon={<Copy size={14} />} disabled={!hasPlan} onSelect={() => void copyPlanPath()}>
-        Copy plan path
+      <MenuItem id='export-plan' icon={<Download size={14} />} disabled={!hasPlan} onSelect={exportPlan}>
+        Export plan
       </MenuItem>
       <MenuItem id='show-keys' icon={<Keyboard size={14} />} shortcut='?' onSelect={() => showKeys(true)}>
         Keyboard shortcuts

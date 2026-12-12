@@ -7,7 +7,8 @@ import { performance } from 'node:perf_hooks';
 import type { PlanView } from '../shared/types.ts';
 import { faviconHref } from '../shared/mark.ts';
 import { bundles, isBinary, type Bundles } from './bundle.ts';
-import { inside, PlannerError, planFile, plansDir, relPath } from './paths.ts';
+import { inlineScript, inlineStyle } from './export.ts';
+import { inside, PlannerError, planFile, plansDir, relPath, TYPES } from './paths.ts';
 import { api, decode, fail, json, type ApiServer } from './routes.ts';
 import { isClosed } from '../shared/status.ts';
 import {
@@ -52,24 +53,6 @@ const UPDATE_TICK_MS = 6 * 60 * 60_000;
 
 // "</script" in the code would end the inline script early, "</style" the inline style; "<\/" means
 // the same in strings, template literals and regexes alike
-const inlineScript = (code: string): string => code.replace(/<\/script/gi, '<\\/script');
-const inlineStyle = (css: string): string => css.replace(/<\/style/gi, '<\\/style');
-
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.txt': 'text/plain; charset=utf-8',
-};
 
 // what a plan may load: itself and its folder, inline script and style, and the CDNs and font
 // hosts the guide names. It can't connect anywhere, and only the planner may frame it.
