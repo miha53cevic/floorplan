@@ -47,13 +47,13 @@ const HELP = `floorplan: plan with your agent in the browser
   floorplan open <plan> [--no-open] [--listen]
                                          show a plan (.floorplan/<plan>.html) in the planner
                                          (--listen: then listen, as listen does)
-  floorplan listen <plan>             wait for the user's next send and print it
+  floorplan listen <plan>                wait for the user's next send and print it
   floorplan reply <plan> <text | -> [--listen]
                                          show a reply in the planner (- reads stdin)
-  floorplan end <plan>                end a plan from the agent's side
-  floorplan list                      this repository's plans
-  floorplan ps                        every planner running on this machine, its plans and agents
-  floorplan stop [--all]              stop this repository's planner (--all: every one); agents
+  floorplan end <plan>                   end a plan from the agent's side
+  floorplan list                         this repository's plans
+  floorplan ps                           every planner running on this machine, its plans and agents
+  floorplan stop [--all]                 stop this repository's planner (--all: every one); agents
                                          listening on it are told to stop
   floorplan clear [<kind> --all | plans <plan>]
                                          what floorplan keeps (closed plans, timings), and
@@ -61,10 +61,10 @@ const HELP = `floorplan: plan with your agent in the browser
   floorplan timings [--repo <name>] [--json]
                                          how long each step took, in every repository
                                          (~/.floorplan/timings.jsonl)
-  floorplan guide                     how to write a plan (for agents)
-  floorplan update                    install the latest release, then stop running planners
-  floorplan setup                     install the /floorplan skill (install.sh and update run it)
-  floorplan uninstall [--yes]         remove the command, the skill and ~/.floorplan (asks first;
+  floorplan guide                        how to write a plan (for agents)
+  floorplan update                       install the latest release, then stop running planners
+  floorplan setup                        install the /floorplan skill (install.sh and update run it)
+  floorplan uninstall [--yes]            remove the command, the skill and ~/.floorplan (asks first;
                                          plans in .floorplan/ folders stay)
   floorplan --version
 
