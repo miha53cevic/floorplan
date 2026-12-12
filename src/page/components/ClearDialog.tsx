@@ -1,14 +1,14 @@
 // ⋯ → Clear saved data…: what floorplan keeps, one row per kind (cli/clear.ts), as lens's dialog.
 // Nothing goes until it's ticked and Clear is pressed.
 import { Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { Choice } from '../../ui/Choice.tsx';
 import { Segmented } from '../../ui/Segmented.tsx';
 import type { ClearKindInfo, ClearScope } from '../../shared/types.ts';
 import { clearData, closeClear } from '../actions.ts';
 import { usePlanner } from '../store.ts';
-import { DIALOG } from '../../ui/dialog.ts';
+import { Modal } from '../../ui/Modal.tsx';
 
 const SCOPE_LABELS: Record<ClearScope, string> = { this: 'This plan', all: 'All' };
 
@@ -23,50 +23,54 @@ function firstScope(plans: ClearKindInfo['plans']): ClearScope {
 
 export function ClearDialog() {
   const info = usePlanner((state) => state.clearInfo);
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (info && !dialog.open) dialog.showModal?.();
-    if (!info && dialog.open) dialog.close();
-  }, [info]);
-
-  return (
-    <dialog
-      ref={ref}
-      data-part='clear'
-      open={info !== null && !ref.current?.showModal ? true : undefined}
-      onClose={closeClear}
-      className={`${DIALOG} w-[min(440px,calc(var(--screen-w)-32px))] overflow-y-auto`}
-    >
-      {/* a fresh pick on every opening: nothing stays ticked from the last one */}
-      {info && <Picker key={info.opened} kinds={info.kinds} />}
-    </dialog>
-  );
-}
-
-function Picker({ kinds }: { kinds: ClearKindInfo[] }) {
   const busy = usePlanner((state) => state.busy);
+  const kinds = info?.kinds ?? [];
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  const [scopes, setScopes] = useState<Record<string, ClearScope>>(() =>
-    Object.fromEntries(kinds.map((kind) => [kind.id, firstScope(kind.plans)])),
-  );
+  const [scopes, setScopes] = useState<Record<string, ClearScope>>({});
+  // a fresh pick on every opening: nothing stays ticked from the last one
+  const [opened, setOpened] = useState<number | null>(null);
+  if (info && info.opened !== opened) {
+    setOpened(info.opened);
+    setChecked(new Set());
+    setScopes(Object.fromEntries(info.kinds.map((kind) => [kind.id, firstScope(kind.plans)])));
+  }
   const toggle = (id: string, on: boolean) => {
     const next = new Set(checked);
     if (on) next.add(id);
     else next.delete(id);
     setChecked(next);
   };
-  const picked = kinds.filter((kind) => checked.has(kind.id) && (kind.plans[scopes[kind.id]!]?.count ?? 0) > 0);
-  const gone = picked.flatMap((kind) => kind.plans[scopes[kind.id]!]?.paths ?? []);
+  const scopeOf = (kind: ClearKindInfo): ClearScope => scopes[kind.id] ?? firstScope(kind.plans);
+  const picked = kinds.filter((kind) => checked.has(kind.id) && (kind.plans[scopeOf(kind)]?.count ?? 0) > 0);
+  const gone = picked.flatMap((kind) => kind.plans[scopeOf(kind)]?.paths ?? []);
 
   return (
-    <form method='dialog' className='flex flex-col gap-3 p-5' onSubmit={(event) => event.preventDefault()}>
-      <h2 className='m-0 text-lg'>Clear saved data</h2>
+    <Modal
+      open={info !== null}
+      onClose={closeClear}
+      part='clear'
+      title='Clear saved data'
+      footer={
+        <>
+          <span className='min-w-0 flex-1 text-sm text-muted'>Settings and open plans stay.</span>
+          <Button data-part='clear-cancel' onClick={closeClear}>
+            Cancel
+          </Button>
+          <Button
+            data-part='clear-confirm'
+            variant='danger'
+            disabled={gone.length === 0 || busy}
+            onClick={() => void clearData(Object.fromEntries(picked.map((kind) => [kind.id, scopeOf(kind)])))}
+          >
+            <Trash2 size={14} />
+            Clear
+          </Button>
+        </>
+      }
+    >
       <div className='flex flex-col gap-1' role='group' aria-label='What to clear'>
         {kinds.map((kind) => {
-          const scope = scopes[kind.id]!;
+          const scope = scopeOf(kind);
           const offered = Object.keys(kind.plans) as ClearScope[];
           const empty = offered.every((option) => (kind.plans[option]?.count ?? 0) === 0);
           return (
@@ -116,21 +120,6 @@ function Picker({ kinds }: { kinds: ClearKindInfo[] }) {
           </ul>
         </div>
       )}
-      <div className='flex items-center justify-end gap-2'>
-        <span className='min-w-0 flex-1 text-sm text-muted'>Settings and open plans stay.</span>
-        <Button data-part='clear-cancel' onClick={closeClear}>
-          Cancel
-        </Button>
-        <Button
-          data-part='clear-confirm'
-          variant='danger'
-          disabled={gone.length === 0 || busy}
-          onClick={() => void clearData(Object.fromEntries(picked.map((kind) => [kind.id, scopes[kind.id]!])))}
-        >
-          <Trash2 size={14} />
-          Clear
-        </Button>
-      </div>
-    </form>
+    </Modal>
   );
 }

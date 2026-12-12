@@ -639,6 +639,11 @@ describe('keys, as lens has them', () => {
     expect(drawer()?.dataset.tab).toBe('chat');
     await key('body', '?');
     await until(() => $$('[data-part=key-row]').length > 5, 'the keys');
+    // ui/Modal: only the body scrolls, Close sits outside it and has focus, and no line shows while nothing is hidden
+    const close = must('[data-part=keys] [data-part=modal-foot] [data-part=keys-close]');
+    expect(must('[data-part=keys] [data-part=modal-body] [data-part=keys-list]')).toBeTruthy();
+    expect(document.activeElement).toBe(close);
+    expect($('[data-part=keys] [data-edge]')).toBeNull();
     await click('[data-part=keys-close]');
     await until(() => $$('[data-part=key-row]').length === 0, 'the keys closed');
   });

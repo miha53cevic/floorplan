@@ -1,15 +1,14 @@
 // ⋯ → Integrations…: what floorplan can use that you install yourself. Whisper only, for now: its setup as three
 // numbered steps (install whisper.cpp, download a model, your words), each folding to one line once it's done. While a
 // step waits on the terminal, the dialog asks again every 2 s and when the window comes back, so it moves on by itself.
-import { AudioLines, Check, Loader2, X } from 'lucide-react';
+import { AudioLines, Check, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { Choice } from '../../ui/Choice.tsx';
 import { CopyCommand } from '../../ui/CopyCommand.tsx';
-import { IconButton } from '../../ui/IconButton.tsx';
 import { TextArea } from '../../ui/TextArea.tsx';
 import { cn } from '../../ui/cn.ts';
-import { DIALOG } from '../../ui/dialog.ts';
+import { Modal } from '../../ui/Modal.tsx';
 import type { WhisperStatus } from '../../shared/types.ts';
 import {
   BREW_COMMAND,
@@ -31,30 +30,33 @@ const POLL_MS = 2000;
 
 export function IntegrationsDialog() {
   const open = usePlanner((state) => state.integrationsOpen);
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal?.();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
+  const ready = usePlanner((state) => state.whisper?.state === 'ready');
   return (
-    <dialog
-      ref={ref}
-      data-part='integrations'
-      open={open && !ref.current?.showModal ? true : undefined}
+    <Modal
+      open={open}
       onClose={closeIntegrations}
-      className={`${DIALOG} w-[min(600px,calc(var(--screen-w)-32px))] overflow-y-auto`}
+      part='integrations'
+      width='md'
+      title='Integrations'
+      description='Tools floorplan uses that you install yourself. Nothing leaves this Mac.'
+      footer={
+        <>
+          <span className='min-w-0 flex-1 text-xs text-faint'>
+            {ready ? 'Saved as you go.' : 'You can close this and come back: it picks up where you are.'}
+          </span>
+          <Button data-part='integrations-done' variant='primary' onClick={closeIntegrations}>
+            Done
+          </Button>
+        </>
+      }
     >
-      {open && <Body />}
-    </dialog>
+      <Body />
+    </Modal>
   );
 }
 
+/** Mounted only while the dialog is open: while a step waits on the terminal, it asks again */
 function Body() {
-  const ready = usePlanner((state) => state.whisper?.state === 'ready');
   const waiting = usePlanner((state) => state.whisper !== null && state.whisper.state !== 'ready');
   // a step waits on the terminal: look again now and then, and as soon as the reader comes back to this window
   useEffect(() => {
@@ -68,30 +70,9 @@ function Body() {
     };
   }, [waiting]);
   return (
-    <form method='dialog' className='flex flex-col' onSubmit={(event) => event.preventDefault()}>
-      <div className='flex items-start gap-3 px-6 pt-5 pb-4'>
-        <div className='flex min-w-0 flex-1 flex-col gap-1'>
-          <h2 className='m-0 text-lg'>Integrations</h2>
-          <span className='text-sm text-muted'>
-            Tools floorplan uses that you install yourself. Nothing leaves this Mac.
-          </span>
-        </div>
-        <IconButton size='sm' label='Close' data-part='integrations-close' onClick={closeIntegrations}>
-          <X size={14} />
-        </IconButton>
-      </div>
-      <div className='mx-6 mb-2'>
-        <Whisper />
-      </div>
-      <div className='flex items-center justify-end gap-2 px-6 pt-2 pb-5'>
-        <span className='min-w-0 flex-1 text-xs text-faint'>
-          {ready ? 'Saved as you go.' : 'You can close this and come back: it picks up where you are.'}
-        </span>
-        <Button data-part='integrations-done' variant='primary' onClick={closeIntegrations}>
-          Done
-        </Button>
-      </div>
-    </form>
+    <div className='py-2'>
+      <Whisper />
+    </div>
   );
 }
 
