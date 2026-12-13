@@ -7,6 +7,7 @@ import { Drawer } from './Drawer/index.tsx';
 import { IntegrationsDialog } from './IntegrationsDialog.tsx';
 import { KeysDialog } from './KeysDialog.tsx';
 import { PlanFrame } from './PlanFrame.tsx';
+import { ReportDialog } from './ReportDialog.tsx';
 import { TopSkeleton } from './PlannerSkeleton.tsx';
 import { Top } from './Top.tsx';
 
@@ -36,6 +37,7 @@ export function App() {
       <KeysDialog />
       <ClearDialog />
       <IntegrationsDialog />
+      <ReportDialog />
     </div>
   );
 }

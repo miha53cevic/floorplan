@@ -1,6 +1,8 @@
 // Across the top of the pane, when something is wrong with the server: the planner stopped, or a change
-// wasn't saved. Nothing when all is well; the agent's state is the tab on the dock's card.
+// wasn't saved, with Report it (ReportDialog). Nothing when all is well; the agent's state is the tab on the dock's card.
 import { CircleAlert, Unplug } from 'lucide-react';
+import { Button } from '../../ui/Button.tsx';
+import { openReport } from '../actions.ts';
 import { usePlanner } from '../store.ts';
 
 export function Banner() {
@@ -20,7 +22,14 @@ export function Banner() {
         <CircleAlert size={14} className='flex-none text-danger' />
       )}
       <span className='font-semibold text-danger'>{gone ? 'The planner stopped' : 'Not saved'}</span>
-      <span className='min-w-0 truncate text-muted'>{gone ? 'Run floorplan open to start it again.' : error}</span>
+      <span className='min-w-0 flex-1 truncate text-muted'>
+        {gone ? 'Run floorplan open to start it again.' : error}
+      </span>
+      {!gone && (
+        <Button size='xs' data-part='banner-report' onClick={openReport}>
+          Report it
+        </Button>
+      )}
     </div>
   );
 }

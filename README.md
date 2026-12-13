@@ -29,6 +29,8 @@ The plan opens in your browser. Plans live in `.floorplan/`, which git ignores; 
 
 Dictate with the mic or ⌘. — local, via [whisper.cpp](https://github.com/ggml-org/whisper.cpp); set it up in ⋯ → Integrations….
 
+Found a bug? ⋯ → Report an issue… opens a new GitHub issue with it filled in (versions, the page's last error, optionally the server log; never the plan). You review and submit it there.
+
 ## Commands
 
 | Command                   | What it does                                                   |

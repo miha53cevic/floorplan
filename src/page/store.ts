@@ -10,6 +10,7 @@ import type {
   Target,
   WhisperStatus,
 } from '../shared/types.ts';
+import type { PageError, ReportEnv } from '../shared/report.ts';
 import type { Mic } from './voice/recorder.ts';
 
 export type Pick = { target: Target; text: string };
@@ -44,6 +45,14 @@ export type VoiceState = {
   notice: { text: string; retry?: boolean; setup?: boolean } | null;
   /** The mic can't be had: blocked by the browser or macOS, or there's none */
   blocked: 'denied' | 'missing' | null;
+};
+
+export type ReportForm = {
+  opened: number;
+  env: ReportEnv | null;
+  what: string;
+  /** What goes with it */
+  include: { error: boolean; env: boolean; log: boolean };
 };
 
 export type PageState = {
@@ -116,6 +125,10 @@ export type PageState = {
   clearInfo: { kinds: ClearKindInfo[]; opened: number } | null;
   /** A newer floorplan's x.y.z, from the server's daily check: the ⋯ menu's dot and first item */
   newRelease: string | null;
+  /** The page's last error, for a report: unlike `error` it stays after the next request goes through; gone on reload */
+  lastError: PageError | null;
+  /** ⋯ → Report an issue… is open: its form (fresh on each opening), and what the server said for it once it answers */
+  report: ReportForm | null;
 };
 
 export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState => ({
@@ -163,6 +176,8 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   newRelease: null,
   keysOpen: false,
   clearInfo: null,
+  lastError: null,
+  report: null,
 });
 
 export const usePlanner = create<PageState>(() => initialState());

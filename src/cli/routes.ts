@@ -17,6 +17,7 @@ import {
   setStatus,
   syncRevision,
 } from './store.ts';
+import { reportEnv } from './report.ts';
 import { readSettings, saveSettings } from './settings.ts';
 import { record, recordAll, TIMING_SIDES, type TimingSide } from './timings.ts';
 import { MAX_WAV_BYTES, transcribe, whisperStatus, WhisperNotReady } from './whisper.ts';
@@ -184,6 +185,11 @@ const ROUTES: Route[] = [
       recordAll(server.root, parseTimings((await body<{ timings: unknown }>(request)).timings));
       return json({ ok: true });
     },
+  },
+  {
+    method: 'GET',
+    path: 'report',
+    handler: (server) => json(reportEnv(server.root)),
   },
   {
     method: 'GET',

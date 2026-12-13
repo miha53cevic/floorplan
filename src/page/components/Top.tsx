@@ -2,6 +2,7 @@
 // on the right, ending in the theme and the ⋯ menu.
 import {
   ArrowUpCircle,
+  Bug,
   Check,
   ChevronDown,
   ChevronUp,
@@ -33,6 +34,7 @@ import {
   copyUpdateCommand,
   openClear,
   openPlan,
+  openReport,
   pickTheme,
   setCommenting,
   setLiveMocks,
@@ -167,6 +169,9 @@ function MoreMenu() {
       </MenuItem>
       <MenuItem id='integrations' icon={<Plug size={14} />} onSelect={openIntegrations}>
         Integrations…
+      </MenuItem>
+      <MenuItem id='report-issue' icon={<Bug size={14} />} onSelect={openReport}>
+        Report an issue…
       </MenuItem>
       <MenuSeparator />
       <ZoomRow />

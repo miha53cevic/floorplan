@@ -18,6 +18,8 @@ import {
   onFrameMessage,
   onVisible,
   pinsToSdk,
+  recordError,
+  reportCrash,
   setPageBuild,
   toSdk,
   watchStamp,
@@ -87,6 +89,9 @@ window.addEventListener('focus', onVisible);
 window.addEventListener('beforeunload', (event) => {
   if (voiceBusy(getState())) event.preventDefault();
 });
+// an error nothing caught, kept for a report (⋯ → Report an issue…)
+window.addEventListener('error', (event) => recordError('script', event.error ?? event.message));
+window.addEventListener('unhandledrejection', (event) => recordError('script', event.reason));
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void refreshMics());
 void watchStamp();
 // the mic shows whether Whisper is set up; Integrations asks again whenever it opens
@@ -94,7 +99,11 @@ void loadWhisper();
 
 const root = document.getElementById('root')!;
 createRoot(root).render(
-  <ErrorBoundary what='The planner'>
+  <ErrorBoundary
+    what='The planner'
+    onError={(error) => recordError('render', error)}
+    onReport={(error) => void reportCrash(error)}
+  >
     <App />
   </ErrorBoundary>,
 );
