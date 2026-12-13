@@ -26,6 +26,7 @@ const emptyState = (): PlanState => ({
   defaults: {},
   queue: [],
   outbox: [],
+  handing: [],
   conversation: [],
   taken: null,
   sentAnswers: {},
@@ -228,20 +229,30 @@ export function send(root: string, name: string, kind: SendKind, message: string
   return delivery;
 }
 
+/** Sends a `listen` starting now would hand over: the ones an earlier listen took with no reply since, then the waiting ones. */
+export function pendingSends(state: PlanState): Delivery[] {
+  return [...state.handing, ...state.outbox];
+}
+
 /**
- * Hands the waiting deliveries over, removing them: each goes to one agent once. Known gap: a `listen` killed
- * between this and printing them loses them (a few ms). A two-step handover (held in `handed` until the CLI
- * acknowledges them) closes it, if it's ever seen.
+ * Hands the waiting deliveries over. They stay in `handing` until the agent's reply confirms it got them, so a
+ * `listen` killed before it printed them, or whose answer never arrived, loses nothing: a listen that starts before
+ * the reply gets them again (`again`; an agent that listens again without replying sees them twice: seen twice beats
+ * never seen). A listen that was already waiting takes only new ones: what was handed meanwhile went to another. An
+ * end needs no reply, so nothing waits for one.
  */
-export function takeOutbox(root: string, name: string): Delivery[] {
+export function takeOutbox(root: string, name: string, again = false): Delivery[] {
   const state = readState(root, name);
-  if (state.outbox.length === 0) return [];
+  const deliveries = again ? pendingSends(state) : state.outbox;
+  if (deliveries.length === 0) return [];
+  const ended = deliveries.at(-1)!.kind === 'end';
   change(root, name, (next) => {
     next.outbox = [];
+    next.handing = ended ? [] : again ? deliveries : [...state.handing, ...deliveries];
     // the agent goes off to work on it, unless it was told to stop
-    next.taken = state.outbox.at(-1)!.kind === 'end' ? null : now();
+    next.taken = ended ? null : now();
   });
-  return state.outbox;
+  return deliveries;
 }
 
 /** A listen is the agent back: whatever it took, it isn't working on it any more. Writes only when it was. */
@@ -279,6 +290,8 @@ export function reply(root: string, name: string, text: string): PlanState | nul
   snapshot(root, name, state);
   state.conversation.push({ from: 'agent', text: body, revision: state.revision, at: now() });
   state.taken = null;
+  // the agent got what it was handed: no listen needs it again
+  state.handing = [];
   writeState(root, name, state);
   return state;
 }
@@ -297,11 +310,15 @@ export function setStatus(
   const state = change(root, name, (state) => {
     state.status = status;
     if (liveMocks !== undefined) state.guideLiveMocks = liveMocks;
-    if (status === 'ended') state.taken = null;
+    if (status === 'ended') {
+      state.taken = null;
+      state.handing = [];
+    }
     // reopened: an end nobody collected mustn't stop the next listen, nor a build start one on an open plan
     if (status === 'open') {
       droppedBuild = state.outbox.some((delivery) => delivery.kind === 'build');
       state.outbox = state.outbox.filter((delivery) => delivery.kind === 'feedback');
+      state.handing = state.handing.filter((delivery) => delivery.kind === 'feedback');
     }
   });
   return { ...state, droppedBuild };

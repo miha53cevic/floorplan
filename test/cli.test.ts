@@ -78,6 +78,8 @@ describe('the command', () => {
     expect(out).not.toContain('Next: floorplan listen');
     expect(out).toContain('FEEDBACK');
     expect(out).toContain('hello');
+    // as the agent does: its reply confirms it got the send, so the next listen doesn't get it again
+    expect(Bun.spawnSync(['bun', CLI, 'reply', 'sample', 'Done.'], { cwd: root, env }).exitCode).toBe(0);
   }, 20_000);
 
   test('a second listen takes over: the first prints STOPPED; end makes the second print ENDED', async () => {

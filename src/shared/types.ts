@@ -84,6 +84,8 @@ export type PlanState = {
   queue: Comment[];
   /** sends `listen` hasn't handed to an agent yet, oldest first */
   outbox: Delivery[];
+  /** sends a `listen` took whose agent hasn't replied yet: the reply confirms them, and a listen before it gets them again */
+  handing: Delivery[];
   conversation: ConversationEntry[];
   /** when `listen` last handed a send (not an end) to an agent; a reply clears it. Meanwhile the agent is working. */
   taken: string | null;

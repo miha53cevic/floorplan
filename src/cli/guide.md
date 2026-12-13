@@ -25,8 +25,9 @@ approvals and "looks good" are not `BUILD`.
 5. If no tab shows the plan any more, `reply` prints `NOT SEEN` and doesn't listen: tell the user
    in the chat instead.
 
-If `listen` is killed, run it again: nothing sent is lost. One listen holds a plan: a new one takes
-it over, and the older prints `STOPPED` and exits.
+If `listen` is killed, run it again: nothing sent is lost. Until you reply, a new `listen` hands the
+last send over again, so reply before you listen. One listen holds a plan: a new one takes it over,
+and the older prints `STOPPED` and exits.
 
 A message or comment marked `(dictated: may contain mishearings)` was spoken: read it for its
 meaning, and ask when a word doesn't fit rather than building on it.

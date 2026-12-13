@@ -288,17 +288,27 @@ describe('the API', () => {
     expect(((await response.json()) as { deliveries: Delivery[] }).deliveries[0]?.kind).toBe('end');
   });
 
-  test('a new listen clears a send left taken: an agent that went away after it shows as none, not working', async () => {
+  test('a listen before the agent replied gets the send again; after the reply it waits', async () => {
     const { url } = await serve();
+    const take = async (id: string): Promise<Delivery[]> =>
+      ((await (await fetch(`${plan(url)}/listen?id=${id}`)).json()) as { deliveries: Delivery[] }).deliveries;
     await change(`${plan(url)}/send`, 'POST', { kind: 'feedback', message: 'a' });
-    await fetch(`${plan(url)}/listen`);
+    expect((await take('a')).map((sent) => sent.message)).toEqual(['a']);
+    // that listen was killed before its agent saw it: the next one, before any reply, gets it at once
+    expect((await take('b')).map((sent) => sent.message)).toEqual(['a']);
     expect(((await (await fetch(plan(url))).json()) as PlanView).state.taken).not.toBeNull();
+
+    await change(`${plan(url)}/reply`, 'POST', { text: 'Done.' });
     const ended = new AbortController();
-    const again = fetch(`${plan(url)}/listen?id=b`, { signal: ended.signal }).catch(() => null);
-    await Bun.sleep(100);
+    let answered = false;
+    const waiting = fetch(`${plan(url)}/listen?id=c`, { signal: ended.signal })
+      .then(() => (answered = true))
+      .catch(() => null);
+    await Bun.sleep(150);
+    expect(answered).toBe(false);
     ended.abort();
-    await again;
-    expect(((await (await fetch(plan(url))).json()) as PlanView).state.taken).toBeNull();
+    await waiting;
+    expect(((await (await fetch(plan(url))).json()) as PlanView).state).toMatchObject({ taken: null, handing: [] });
   });
 
   test('a listen on a closed plan answers at once; one waiting hears floorplan end', async () => {

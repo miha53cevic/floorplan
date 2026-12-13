@@ -100,7 +100,7 @@ describe('revisions', () => {
 });
 
 describe('sending', () => {
-  test('a send moves the queue into the outbox, and the outbox is handed over once', () => {
+  test('a send moves the queue into the outbox, handed over until the agent’s reply confirms it', () => {
     const root = tempRoot();
     setAnswers(root, 'sample', [STORAGE], { storage: 'docs' }, {});
     addComment(root, 'sample', TARGET, 'By how much?');
@@ -116,7 +116,39 @@ describe('sending', () => {
       comments: [{ text: 'By how much?' }],
     });
     expect(takeOutbox(root, 'sample')).toHaveLength(1);
+    // a listen that starts before the reply: the last one never got it to the agent, so this one does
+    expect(takeOutbox(root, 'sample', true).map((sent) => sent.message)).toEqual(['Close.']);
+    // one that was already waiting takes only what's new
     expect(takeOutbox(root, 'sample')).toEqual([]);
+    reply(root, 'sample', 'Done.');
+    expect(takeOutbox(root, 'sample', true)).toEqual([]);
+  });
+
+  test('sends not confirmed by a reply go again ahead of newer ones; an end needs no reply', () => {
+    const root = tempRoot();
+    send(root, 'sample', 'feedback', 'first');
+    takeOutbox(root, 'sample');
+    send(root, 'sample', 'feedback', 'second');
+    expect(takeOutbox(root, 'sample', true).map((sent) => sent.message)).toEqual(['first', 'second']);
+    send(root, 'sample', 'end', '');
+    expect(takeOutbox(root, 'sample', true).map((sent) => sent.kind)).toEqual(['feedback', 'feedback', 'end']);
+    expect(readState(root, 'sample')).toMatchObject({ handing: [], taken: null });
+    expect(takeOutbox(root, 'sample', true)).toEqual([]);
+  });
+
+  test('ending clears what was handed; reopening keeps handed feedback but never a build', () => {
+    const root = tempRoot();
+    send(root, 'sample', 'feedback', 'look');
+    takeOutbox(root, 'sample');
+    setStatus(root, 'sample', 'ended');
+    expect(readState(root, 'sample').handing).toEqual([]);
+
+    setStatus(root, 'sample', 'open');
+    send(root, 'sample', 'feedback', 'again');
+    send(root, 'sample', 'build', '');
+    takeOutbox(root, 'sample');
+    setStatus(root, 'sample', 'open');
+    expect(readState(root, 'sample').handing.map((sent) => sent.kind)).toEqual(['feedback']);
   });
 
   test('an empty feedback is refused; Build it and End always go', () => {

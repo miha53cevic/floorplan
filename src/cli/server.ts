@@ -17,6 +17,7 @@ import {
   editedSinceRevision,
   ensurePlansDir,
   listPlans,
+  pendingSends,
   readState,
   requirePlan,
   takeLiveMocks,
@@ -226,7 +227,7 @@ export async function startServer(
     if (superseded(name, id)) return json({ superseded: true });
     claimListen(name, id, again);
     // the agent is back: whatever it took, it isn't working on it any more (a re-ask is a listen that took nothing)
-    if (!again && readState(root, name).outbox.length === 0) clearTaken(root, name);
+    if (!again && pendingSends(readState(root, name)).length === 0) clearTaken(root, name);
     const was = listening(name);
     let handedOver = false;
     let resolveWait: () => void = () => {};
@@ -238,9 +239,12 @@ export async function startServer(
     if (!was) bump();
     try {
       const before = readState(root, name);
+      const pending = pendingSends(before).length;
+      // sent before this listen began and never confirmed by a reply: the listen they went to didn't reach the agent
+      const handAgain = before.handing.length > 0;
       // a closed plan takes no sends: nothing to wait for (a build nobody collected is still handed over)
-      if (before.outbox.length === 0 && isClosed(before.status)) return json({ closed: before.status });
-      if (!stopping && before.outbox.length === 0) {
+      if (pending === 0 && isClosed(before.status)) return json({ closed: before.status });
+      if (!stopping && pending === 0) {
         const timer = setTimeout(resolveWait, HOLD_MS);
         request.signal.addEventListener('abort', resolveWait);
         await woken;
@@ -250,7 +254,7 @@ export async function startServer(
       if (request.signal.aborted) return new Response(null, { status: 204 });
       if (stopping) return json({ stopped: true });
       if (superseded(name, id)) return json({ superseded: true });
-      const deliveries = takeOutbox(root, name);
+      const deliveries = takeOutbox(root, name, handAgain);
       handedOver = deliveries.length > 0;
       const sent = sentAt.get(name);
       if (handedOver && sent !== undefined) record(root, 'server', 'send → listen', performance.now() - sent, name);
