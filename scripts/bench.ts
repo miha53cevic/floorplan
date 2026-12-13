@@ -221,6 +221,8 @@ const SCENARIOS: Scenario[] = [
       const ms = performance.now() - start;
       const out = await new Response(listen.stdout).text();
       if (!out.startsWith('FEEDBACK')) fail(`${side.label}: listen printed:\n${out}`);
+      // untimed, as the agent does: the reply confirms the send, or the next round's listen gets it again at once
+      cli(side, ['reply', PLAN, 'bench']);
       return ms;
     },
   },
