@@ -81,9 +81,10 @@ describe('the planner page', () => {
     await until(picked, 'the pick');
     // the server's copy is older (as a refresh that set out before the save brings it), then the page refreshes
     setAnswers(planner.root, 'sample', [STORAGE], {}, {});
+    const before = must('[data-part=frame]').getAttribute('src');
     const file = join(planner.root, '.floorplan', 'sample.html');
     utimesSync(file, new Date(), new Date(Date.now() + 2000));
-    await Bun.sleep(400);
+    await until(() => $('[data-part=frame]')?.getAttribute('src') !== before, 'the refresh');
     expect(picked()).toBe(true);
     // the touched file is a new frame: its SDK starts, and the pick still stands
     await fromSdk({ type: 'ready', decisions: [STORAGE], answers: {} });
