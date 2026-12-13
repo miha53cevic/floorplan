@@ -135,11 +135,7 @@ export async function watchStamp(): Promise<void> {
   }
 }
 
-/** Counts the page's answer saves, so a refresh that began before one doesn't put the older answers back */
-let answerSaves = 0;
-
 export async function refresh(again = true): Promise<void> {
-  const saves = answerSaves;
   const plans = await api<PlanSummary[]>('GET', '/api/plans');
   let { name } = getState();
   if (!name || !plans.some((plan) => plan.name === name)) {
@@ -161,8 +157,9 @@ export async function refresh(again = true): Promise<void> {
     loaded: true,
     name: view ? name : null,
     view,
-    // a pick made while this was on its way is newer than what it brought back
-    answers: samePlan && answerSaves !== saves ? before.answers : (view?.state.answers ?? {}),
+    // the page is the only writer of answers: the server's are read when a plan is first shown, and after that
+    // a refresh never puts older ones back over a pick
+    answers: samePlan ? before.answers : (view?.state.answers ?? {}),
     // once the plan's SDK has said what it has, those stand: a view fetched before its reload would put back
     // decisions the new revision removed
     ...(samePlan && before.decisionsRead
@@ -338,7 +335,6 @@ export function stepChange(by: -1 | 0 | 1): void {
 async function saveAnswers(): Promise<void> {
   const { view, decisions, answers, defaults } = getState();
   if (!view) return;
-  answerSaves += 1;
   await guard(() => api('POST', `${planPath(view.name)}/answers`, { decisions, answers, defaults }));
 }
 

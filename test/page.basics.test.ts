@@ -75,6 +75,25 @@ describe('the planner page', () => {
     await until(() => state(planner).answers.storage === 'docs', 'the answer saved');
   });
 
+  test('a refresh never puts older answers back over a pick: the page is their only writer', async () => {
+    const picked = (): boolean =>
+      ($('[data-decision-id=storage] [data-value=docs] input') as HTMLInputElement | null)?.checked === true;
+    await until(picked, 'the pick');
+    // the server's copy is older (as a refresh that set out before the save brings it), then the page refreshes
+    setAnswers(planner.root, 'sample', [STORAGE], {}, {});
+    const file = join(planner.root, '.floorplan', 'sample.html');
+    utimesSync(file, new Date(), new Date(Date.now() + 2000));
+    await Bun.sleep(400);
+    expect(picked()).toBe(true);
+    // the touched file is a new frame: its SDK starts, and the pick still stands
+    await fromSdk({ type: 'ready', decisions: [STORAGE], answers: {} });
+    await fromSdk({ type: 'painted' });
+    expect(picked()).toBe(true);
+    // the page's next save writes its own back
+    await fromSdk({ type: 'answers', answers: { storage: 'docs' }, changed: [] });
+    await until(() => state(planner).answers.storage === 'docs', 'the answer saved again');
+  });
+
   test('a pick turns the composer into the comment; it is listed in the composer and can be taken out', async () => {
     await fromSdk({ type: 'pick', target: { selector: '#goal > p', label: 'Goal › Make it faster.', quote: null } });
     expect(must('[data-part=composer]').dataset.mode).toBe('comment');
