@@ -48,7 +48,7 @@ const LoadingLine = () => (
 type Frame = { key: string; src: string; title: string };
 
 /**
- * The open plan in a sandboxed frame. A new revision, or another plan, is a new frame (its `key`):
+ * The open plan in a sandboxed frame. An agent's save, or another plan, is a new frame (its `key`):
  * it loads unseen over the one shown until its SDK has applied init and painted, then takes its place
  * whole. Past SLOW_AFTER_MS the old one dims and the loading line runs. With
  * nothing to show behind it (the first plan this tab shows) a plan's skeleton stands in.
@@ -67,10 +67,9 @@ export function PlanFrame() {
   const current = useRef<HTMLIFrameElement>(null);
   const [, settled] = useState(0);
 
-  // a rebuilt asset is a new frame too, with no new revision: the HTML, and so the changed-since marks, are the same
-  const src = view
-    ? `/plan/${encodeURIComponent(view.name)}.html?rev=${view.state.revision}&assets=${view.assets}`
-    : null;
+  // each save the agent makes is a new frame, not each revision (one per round, at its reply); a rebuilt asset
+  // is one too, with the same HTML and so the same changed-since marks
+  const src = view ? `/plan/${encodeURIComponent(view.name)}.html?v=${view.modified}&assets=${view.assets}` : null;
   const key = view ? `${view.name}@${src}` : null;
   // for the timings: from when the frame goes in to its SDK's ready
   useEffect(() => {

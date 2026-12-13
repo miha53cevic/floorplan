@@ -695,14 +695,14 @@ describe('the plan menu', () => {
     expect(must('[role=group][aria-label=Plans]').textContent).toContain('other');
     await click('#plan-other');
     await until(
-      () => $('[data-part=frame]')?.getAttribute('src') === '/plan/other.html?rev=1&assets=0',
+      () => /^\/plan\/other\.html\?v=\d+&assets=0$/.test($('[data-part=frame]')?.getAttribute('src') ?? ''),
       'the other plan',
     );
     // no flicker: the old plan stays, as it was, until the new one has painted, and the drawer never goes
     expect($('[data-part=empty]')).toBeNull();
     expect(drawer()).not.toBeNull();
     const behind = must('[data-part=frame-behind]');
-    expect(behind.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?rev=\d+&assets=\d+$/);
+    expect(behind.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?v=\d+&assets=\d+$/);
     // a quick swap shows nothing in between: no dim, no loading line
     expect(behind.className).not.toContain('opacity-45');
     expect($('[data-part=loading]')).toBeNull();

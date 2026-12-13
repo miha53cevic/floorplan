@@ -82,18 +82,22 @@ export function requirePlan(root: string, name: string): void {
 }
 
 /**
- * Snapshots the plan's file into `state` when it differs from the last snapshot, so each version
- * the agent saves gets a number and the page can mark what changed since the one before. True
- * when it took one: the caller writes the state.
+ * Snapshots the plan's file into `state` when it differs from the last snapshot. Taken when the agent's
+ * round is done (reply, open, end), never on a read: an agent makes several saves a round, and one round is
+ * one revision, so the page marks all of it. True when it took one: the caller writes the state.
  */
 function snapshot(root: string, name: string, state: PlanState): boolean {
-  const html = readFileSync(planFile(root, name), 'utf8');
-  const last = state.revision > 0 ? snapshotFile(root, name, state.revision) : null;
-  if (last && existsSync(last) && readFileSync(last, 'utf8') === html) return false;
+  if (!editedSinceRevision(root, name, state.revision)) return false;
   state.revision += 1;
   mkdirSync(join(stateDir(root, name), 'revisions'), { recursive: true });
-  writeFileSync(snapshotFile(root, name, state.revision), html);
+  writeFileSync(snapshotFile(root, name, state.revision), readFileSync(planFile(root, name), 'utf8'));
   return true;
+}
+
+/** The plan's file differs from its last revision (or has none yet): the agent has saved since its reply. */
+export function editedSinceRevision(root: string, name: string, revision: number): boolean {
+  const last = revision > 0 ? snapshotFile(root, name, revision) : null;
+  return !last || !existsSync(last) || readFileSync(last, 'utf8') !== readFileSync(planFile(root, name), 'utf8');
 }
 
 /** The plan's state, with a new revision when its file changed since the last snapshot. */
@@ -171,7 +175,8 @@ export function send(root: string, name: string, kind: SendKind, message: string
   // ending is always allowed: it's how a built plan is closed for good
   if (kind === 'end') requirePlan(root, name);
   else requireOpen(root, name);
-  const state = readState(root, name);
+  // a plan never opened has no revision yet: the one the reader answered is the first
+  const state = readState(root, name).revision === 0 ? syncRevision(root, name) : readState(root, name);
   const text = message.trim();
   const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers);
   if (kind === 'feedback' && !text && state.queue.length === 0 && changed.length === 0) {

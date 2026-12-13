@@ -18,7 +18,7 @@ approvals and "looks good" are not `BUILD`.
    and what to do next, and exits. (`floorplan listen <name>` listens alone.)
 3. Do what it says. For `FEEDBACK`: edit the plan file, then
    `floorplan reply <name> "<what changed>" --listen`. The page reloads on its own, marks
-   what changed since the last revision, and keeps the user's answers.
+   what changed since your last reply, and keeps the user's answers.
 4. `ENDED`: stop. `BUILD`: build the plan as it stands, then `floorplan reply <name> "<what you built>"`.
    The user may end the plan while you build; then `reply` prints `ENDED` and posts nothing, and
    telling them in the chat is enough.

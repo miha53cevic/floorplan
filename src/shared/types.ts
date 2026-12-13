@@ -73,7 +73,7 @@ export type PlanStatus = 'draft' | 'open' | 'built' | 'ended';
 export type PlanState = {
   version: 1;
   status: PlanStatus;
-  /** the last snapshot's number; 0 before the first */
+  /** the last snapshot's number, 0 before the first: one per round, taken at open, reply and end (and a first send) */
   revision: number;
   decisions: Decision[];
   answers: Answers;
@@ -110,6 +110,10 @@ export type PlanView = {
   state: PlanState;
   /** an agent is waiting in `listen` on this plan right now */
   listening: boolean;
+  /** the plan file's mtime (ms): an agent's save reloads the frame, before its reply makes a revision */
+  modified: number;
+  /** the file differs from the last revision: the agent is mid-round, its reply not made yet */
+  edited: boolean;
   /** the newest mtime (ms) in its `<name>.assets/`, 0 without one: a change reloads the frame (store.ts assetsStamp) */
   assets: number;
 };

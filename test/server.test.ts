@@ -113,12 +113,27 @@ describe('serving', () => {
 });
 
 describe('the API', () => {
-  test('a view syncs the revision; an edited file is the next one', async () => {
+  test('a view only reads; a round of saves is one revision, taken at the reply', async () => {
     const { root, url } = await serve();
-    expect(((await (await fetch(plan(url))).json()) as PlanView).state.revision).toBe(1);
-    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- 2 -->');
-    expect(((await (await fetch(plan(url))).json()) as PlanView).state.revision).toBe(2);
-    expect(await (await fetch(`${plan(url)}/revisions/1`)).text()).not.toContain('<!-- 2 -->');
+    const view = async (): Promise<PlanView> => (await (await fetch(plan(url))).json()) as PlanView;
+    expect(await view()).toMatchObject({ state: { revision: 0 }, edited: true });
+    expect(existsSync(join(root, '.floorplan/sample'))).toBe(false);
+
+    await change(`${plan(url)}/status`, 'POST', { status: 'open' });
+    expect(await view()).toMatchObject({ state: { revision: 1 }, edited: false });
+
+    // the agent's round: several saves, each seen by the page, none a revision of its own
+    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- a -->');
+    expect(await view()).toMatchObject({ state: { revision: 1 }, edited: true });
+    appendFileSync(join(root, '.floorplan/sample.html'), '<!-- b -->');
+    expect(await view()).toMatchObject({ state: { revision: 1 }, edited: true });
+
+    await change(`${plan(url)}/reply`, 'POST', { text: 'Done.' });
+    expect(await view()).toMatchObject({ state: { revision: 2 }, edited: false });
+    const round = await (await fetch(`${plan(url)}/revisions/2`)).text();
+    expect(round).toContain('<!-- a -->');
+    expect(round).toContain('<!-- b -->');
+    expect((await fetch(`${plan(url)}/revisions/3`)).status).toBe(404);
   });
 
   test('the stamp changes when something does', async () => {
@@ -195,7 +210,7 @@ describe('the API', () => {
 
   test("a file in a plan's state folder wakes no held stamp", async () => {
     const { root, url } = await serve();
-    await fetch(plan(url));
+    await change(`${plan(url)}/status`, 'POST', { status: 'open' });
     const before = ((await (await fetch(`${url}/api/stamp`)).json()) as { stamp: string }).stamp;
     let answered = false;
     void fetch(`${url}/api/stamp?since=${before}`).then(() => (answered = true));

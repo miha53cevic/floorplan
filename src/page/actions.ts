@@ -235,18 +235,24 @@ export const currentTheme = () => themeNamed(getState().settings.theme);
 export const fromPlan = (event: MessageEvent): boolean =>
   getState().view !== null && event.source === frame()?.contentWindow;
 
-/** The previous revision's file and the plan's file as it is now, which is what the frame shows (sdk.ts markChanged) */
+/**
+ * The revision to mark changes against, and the plan's file as it is now, which is what the frame shows (sdk.ts
+ * markChanged). Saved since the last revision (mid-round): everything since the agent's last reply; not: that whole
+ * round, against the one before.
+ */
 async function changeTexts(
   name: string,
   revision: number,
+  edited: boolean,
 ): Promise<{ previous: string | null; current: string | null }> {
-  if (revision <= 1) return { previous: null, current: null };
+  const since = edited ? revision : revision - 1;
+  if (since < 1) return { previous: null, current: null };
   const text = async (url: string) => {
     const response = await fetch(url);
     return response.ok ? await response.text() : null;
   };
   const [previous, current] = await Promise.all([
-    text(`${planPath(name)}/revisions/${revision - 1}`),
+    text(`${planPath(name)}/revisions/${since}`),
     text(`/plan/${encodeURIComponent(name)}.html`),
   ]);
   return { previous, current };
@@ -265,7 +271,7 @@ export async function onFrameMessage(event: MessageEvent<FromSdk>): Promise<void
     const answers = Object.fromEntries(Object.entries(getState().answers).filter(([id]) => ids.has(id)));
     update({ decisions: message.decisions, decisionsRead: true, defaults: message.answers, answers, changes: null });
     // the frame stays unseen until it has applied these and painted (PlanFrame)
-    const { previous, current } = await changeTexts(view.name, view.state.revision);
+    const { previous, current } = await changeTexts(view.name, view.state.revision, view.edited);
     toSdk({
       type: 'init',
       // the reader's own: the plan shows its pre-picks as recommendations (sdk.ts markRecommended)

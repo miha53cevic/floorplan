@@ -14,11 +14,11 @@ import { isClosed } from '../shared/status.ts';
 import {
   assetsStamp,
   clearTaken,
+  editedSinceRevision,
   ensurePlansDir,
   listPlans,
   readState,
   requirePlan,
-  syncRevision,
   takeLiveMocks,
   takeOutbox,
 } from './store.ts';
@@ -186,11 +186,15 @@ export async function startServer(
     requirePlan(root, name);
     const replied = repliedAt.get(name);
     repliedAt.delete(name);
+    const state = readState(root, name);
     const answer: PlanView = {
       name,
       file: relPath(root, planFile(root, name)),
-      state: syncRevision(root, name),
+      // only read: a revision is taken when the agent says its round is done (reply, open, end), not when the page looks
+      state,
+      edited: editedSinceRevision(root, name, state.revision),
       listening: listening(name),
+      modified: Math.floor(statSync(planFile(root, name)).mtimeMs),
       assets: assetsStamp(root, name),
     };
     if (replied !== undefined) record(root, 'server', 'reply → page', performance.now() - replied, name);

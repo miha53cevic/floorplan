@@ -37,9 +37,9 @@ beforeAll(async () => {
 afterAll(() => stopPlanner(planner));
 
 describe('the planner page', () => {
-  test('frames the plan at its revision, names it in the top bar and the tab', async () => {
+  test('frames the plan at its saved version, names it in the top bar and the tab', async () => {
     const frame = await until(() => $('[data-part=frame]'));
-    expect(frame.getAttribute('src')).toBe('/plan/sample.html?rev=1&assets=0');
+    expect(frame.getAttribute('src')).toMatch(/^\/plan\/sample\.html\?v=\d+&assets=0$/);
     expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
     expect(frame.getAttribute('sandbox')).toContain('allow-downloads');
     expect(frame.hasAttribute('allow')).toBe(false);
@@ -119,13 +119,13 @@ describe('the planner page', () => {
     await until(() => text('[data-part=agent-reply]').includes('Added numbers.'), 'the reply');
   });
 
-  test("a rebuilt asset reloads the plan's frame at the same revision", async () => {
+  test("a rebuilt asset reloads the plan's frame at the same version", async () => {
     const before = must('[data-part=frame]').getAttribute('src') ?? '';
-    const revision = /rev=(\d+)/.exec(before)?.[1];
+    const version = /v=(\d+)/.exec(before)?.[1];
     mkdirSync(join(planner.root, '.floorplan', 'sample.assets'), { recursive: true });
     writeFileSync(join(planner.root, '.floorplan', 'sample.assets', 'mock.js'), 'mock');
     await until(() => /&assets=[1-9]/.test($('[data-part=frame]')?.getAttribute('src') ?? ''), 'a new frame');
-    expect(must('[data-part=frame]').getAttribute('src')).toContain(`rev=${revision}&`);
+    expect(must('[data-part=frame]').getAttribute('src')).toContain(`v=${version}&`);
   });
 
   test('a revision that drops every decision empties the drawer, even when a refresh brings an older view', async () => {

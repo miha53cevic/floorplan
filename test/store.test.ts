@@ -84,6 +84,12 @@ describe('revisions', () => {
     expect(revisionHtml(root, 'sample', 0)).toBeNull();
   });
 
+  test('a first send on a plan never opened takes revision 1: the one the reader answered', () => {
+    const root = tempRoot();
+    expect(send(root, 'sample', 'feedback', 'Hi.').revision).toBe(1);
+    expect(readState(root, 'sample').revision).toBe(1);
+  });
+
   test('a reply names the revision it answers with', () => {
     const root = tempRoot();
     syncRevision(root, 'sample');
@@ -142,7 +148,7 @@ describe('sending', () => {
     const entry = readState(root, 'sample').conversation.at(-1)!;
     expect(entry).toMatchObject({
       from: 'user',
-      revision: 0,
+      revision: 1,
       decided: [{ id: 'storage', title: 'Where do plans live?', answer: 'docs/plans/' }],
       comments: [{ text: 'Why this?' }],
       message: 'Close.',
