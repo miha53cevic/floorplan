@@ -201,7 +201,7 @@ function MessageMode() {
   const sentBefore = usePlanner((state) => Object.keys(state.view?.state.sentAnswers ?? {}).length > 0);
   const something = usePlanner(hasFeedback);
   // what's sent now waits until the agent is through with the last one: the box says so, where it's typed
-  const working = useAgent().agent === 'working';
+  const { agent, working: since } = useAgent();
   const voiceOn = useVoiceOn('message');
   const voiceRow = useVoiceRow('message');
   return (
@@ -213,9 +213,11 @@ function MessageMode() {
         bare
         readOnly={voiceOn}
         placeholder={
-          working
+          agent === 'working'
             ? 'The agent is on your last message · what you send now waits in line'
-            : 'Message the agent · comments and answers go along'
+            : agent === 'quiet'
+              ? `No word from the agent for ${since} · what you send now waits in line`
+              : 'Message the agent · comments and answers go along'
         }
         value={message}
         onChange={(event) => setMessage(event.target.value)}

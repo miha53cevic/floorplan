@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
+import { agentState, formatSeconds, onIt, workingFor } from '../shared/agent.ts';
 import { plural } from '../shared/text.ts';
 import type { Delivery, PlanSummary } from '../shared/types.ts';
 import {
@@ -104,6 +104,7 @@ async function ps(): Promise<void> {
   const width = Math.max(...servers.map((server) => home(server.root).length));
   let listening = 0;
   let working = 0;
+  let quiet = 0;
   for (const server of servers) {
     let idle = '';
     let plans: PlanSummary[] = [];
@@ -125,16 +126,22 @@ async function ps(): Promise<void> {
       const agent = agentState(plan, now);
       if (agent === 'listening') listening++;
       if (agent === 'working') working++;
+      if (agent === 'quiet') quiet++;
       const doing =
         agent === 'listening'
           ? 'agent listening'
           : agent === 'working'
             ? `agent working · ${formatSeconds(workingFor(plan, now))}`
-            : 'no agent';
+            : agent === 'quiet'
+              ? `no word from agent · ${formatSeconds(workingFor(plan, now))}`
+              : 'no agent';
       console.log(`  ${plan.name.padEnd(nameWidth)}   ${plan.status.padEnd(6)}  ${doing}`);
     }
   }
-  console.log(`${plural(servers.length, 'planner')} · ${plural(listening, 'agent')} listening · ${working} working`);
+  const quietly = quiet ? ` · ${quiet} quiet` : '';
+  console.log(
+    `${plural(servers.length, 'planner')} · ${plural(listening, 'agent')} listening · ${working} working${quietly}`,
+  );
 }
 
 /** Stops a server and waits until it's gone, so a command run right after doesn't find it still up. */
@@ -188,14 +195,14 @@ async function update(): Promise<void> {
   await stopAll();
 }
 
-/** Plans whose agent is still working, on every running planner: their reply will find nothing. */
+/** Plans whose agent is still working (or quiet: maybe still at it), on every running planner. */
 async function workingPlans(): Promise<string[]> {
   const now = Date.now();
   const names: string[] = [];
   for (const server of await listServers()) {
     try {
       const plans = (await (await fetch(`${server.url}/api/plans`)).json()) as PlanSummary[];
-      for (const plan of plans) if (agentState(plan, now) === 'working') names.push(plan.name);
+      for (const plan of plans) if (onIt(agentState(plan, now))) names.push(plan.name);
     } catch {}
   }
   return names;

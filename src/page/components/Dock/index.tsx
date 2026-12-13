@@ -9,6 +9,7 @@ import { springUp } from '../../../ui/motion.ts';
 import { cssPx } from '../../../ui/zoom.ts';
 import { cn } from '../../../ui/cn.ts';
 import { closed } from '../../actions.ts';
+import { onIt } from '../../../shared/agent.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 import { AgentTab } from './AgentTab.tsx';
@@ -69,7 +70,7 @@ export function Dock() {
         <div ref={column} data-part='dock-column' className={COLUMN}>
           {isClosed ? (
             <>
-              {agent === 'working' && <AgentTab closed />}
+              {onIt(agent) && <AgentTab closed />}
               <Closed agent={agent} />
             </>
           ) : (

@@ -9,6 +9,7 @@ import { Skeleton } from '../../../ui/Skeleton.tsx';
 import { tipAttrs } from '../../../ui/Tip.tsx';
 import { cn } from '../../../ui/cn.ts';
 import { riseIn } from '../../../ui/motion.ts';
+import { onIt } from '../../../shared/agent.ts';
 import { isClosed } from '../../../shared/status.ts';
 import { plural } from '../../../shared/text.ts';
 import type { ConversationEntry } from '../../../shared/types.ts';
@@ -207,12 +208,29 @@ function Writing({ building, working, seconds }: { building: boolean; working: s
   );
 }
 
+/** Past WORKING_FOR_MS with no reply: still at it, or gone. The server can't tell, so it says only what it knows. */
+function Quiet({ building, working }: { building: boolean; working: string }) {
+  return (
+    <div key='quiet' ref={riseIn} data-part='agent' data-state='quiet' className='flex flex-col gap-2'>
+      <div className='flex items-center gap-2 text-xs text-muted'>
+        <span className='dot [--dot:var(--risk)]' />
+        agent
+        <span className='text-faint'>{`· ${building ? 'building' : 'writing'} · no word for ${working}`}</span>
+      </div>
+      <p className='m-0 text-xs text-muted'>
+        Still {building ? 'building' : 'writing'}, or the agent stopped. If it replies, the reply shows up here.
+      </p>
+    </div>
+  );
+}
+
 function Agent() {
   const view = usePlanner((state) => state.view);
   const { agent, working, seconds } = useAgent();
   const unread = (view?.state.outbox.length ?? 0) > 0;
   if (agent === 'working')
     return <Writing building={view?.state.status === 'built'} working={working} seconds={seconds} />;
+  if (agent === 'quiet') return <Quiet building={view?.state.status === 'built'} working={working} />;
   if (view && isClosed(view.state.status)) {
     return (
       <div data-part='agent' data-state={view.state.status} className='text-xs text-faint'>
@@ -241,8 +259,8 @@ export function Conversation() {
   const conversation = usePlanner((state) => state.view?.state.conversation ?? []);
   const outbox = usePlanner((state) => state.view?.state.outbox);
   const { agent } = useAgent();
-  // while the agent works, a send it hasn't taken (still in the outbox) waits under what it's writing
-  const waiting = new Set(agent === 'working' ? (outbox ?? []).map((delivery) => delivery.at) : []);
+  // while the agent works (or is quiet), a send it hasn't taken (still in the outbox) waits under what it's writing
+  const waiting = new Set(onIt(agent) ? (outbox ?? []).map((delivery) => delivery.at) : []);
   const isQueued = (entry: ConversationEntry) => entry.from === 'user' && waiting.has(entry.at);
   const all = conversation.slice(-30);
   const shown = all.filter((entry) => !isQueued(entry));

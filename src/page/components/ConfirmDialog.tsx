@@ -5,6 +5,7 @@ import { buildCarries } from '../../shared/text.ts';
 import { answerDecision, askConfirm, openPlan, send } from '../actions.ts';
 import { cancelVoice } from '../voice/actions.ts';
 import { getState } from '../store.ts';
+import { onIt } from '../../shared/agent.ts';
 import { useAgent } from '../hooks/useAgent.ts';
 import { usePlanner } from '../store.ts';
 import { Modal } from '../../ui/Modal.tsx';
@@ -18,7 +19,7 @@ export function ConfirmDialog() {
   const defaults = usePlanner((state) => state.defaults);
   const message = usePlanner((state) => state.message);
   const busy = usePlanner((state) => state.busy);
-  const { agent } = useAgent();
+  const { agent, working } = useAgent();
 
   const queued = view?.state.queue.length ?? 0;
   // a required one holds the build (the server refuses it too); the rest go on the recommendation
@@ -68,10 +69,12 @@ export function ConfirmDialog() {
           <p className='m-0 text-sm text-muted'>
             The agent starts changing code, and the plan closes: no more feedback on it.{' '}
             {buildCarries(answered, decisions.length, queued, Boolean(message.trim()))}
-            {agent === 'working' && (
+            {onIt(agent) && (
               <span data-part='confirm-busy'>
                 {' '}
-                The agent is still on your last message: it builds after that reply.
+                {agent === 'quiet'
+                  ? `The agent hasn't been heard from in ${working} on your last message: if it's still at it, it builds after that reply.`
+                  : 'The agent is still on your last message: it builds after that reply.'}
               </span>
             )}
           </p>

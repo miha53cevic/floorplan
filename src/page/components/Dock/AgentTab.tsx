@@ -1,16 +1,17 @@
 // The agent's state, as a tab on the top edge of the dock's card where the reader acts: listening, working (and for
-// how long), or nobody there. A new state morphs in: the tab glides to its new width, the words roll, the mark changes
-// shape; the card's border has a light running round it while the agent works (Composer). A send flies into the tab
-// (flyInto), and a reply grows out of it (ReplyPeek takes its place) and morphs back into it, the reply's mark
-// flying home into the tab's. On a closed plan the
-// tab shows only while the agent works (building it). On an open plan a click on the tab (or h) folds the composer
-// away: it drops past the pane's bottom edge, leaving a see-through handle (index.tsx, DockSheet.tsx).
+// how long), quiet (working past WORKING_FOR_MS: no word, the timer still counting), or nobody there. A new state
+// morphs in: the tab glides to its new width, the words roll, the mark changes shape; the card's border has a light
+// running round it while the agent works (Composer). A send flies into the tab (flyInto), and a reply grows out of it
+// (ReplyPeek takes its place) and morphs back into it, the reply's mark flying home into the tab's. On a closed plan
+// the tab shows only while the agent works (building it) or is quiet. On an open plan a click on the tab (or h) folds
+// the composer away: it drops past the pane's bottom edge, leaving a see-through handle (index.tsx, DockSheet.tsx).
 import { ChevronDown } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { cn } from '../../../ui/cn.ts';
 import { morphWidth, riseIn, rollLabel } from '../../../ui/motion.ts';
 import { Ticker } from '../../../ui/Ticker.tsx';
 import { tabPlace, toggleDock } from '../../actions.ts';
+import { onIt } from '../../../shared/agent.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
 
@@ -22,11 +23,13 @@ export function useAgentKind() {
   const dot =
     kind === 'working'
       ? 'var(--accent)'
-      : kind === 'listening'
-        ? 'var(--add)'
-        : kind === 'sent'
-          ? 'var(--risk)'
-          : 'var(--faint)';
+      : kind === 'quiet'
+        ? 'var(--risk)'
+        : kind === 'listening'
+          ? 'var(--add)'
+          : kind === 'sent'
+            ? 'var(--risk)'
+            : 'var(--faint)';
   return { agent, kind, dot, working };
 }
 
@@ -70,11 +73,13 @@ export function AgentTab({ closed = false }: { closed?: boolean }) {
       ? status === 'built'
         ? 'Agent building'
         : 'Agent working'
-      : kind === 'listening'
-        ? 'Agent listening'
-        : kind === 'sent'
-          ? 'Sent · no agent is listening'
-          : 'No agent listening';
+      : kind === 'quiet'
+        ? 'No word from the agent'
+        : kind === 'listening'
+          ? 'Agent listening'
+          : kind === 'sent'
+            ? 'Sent · no agent is listening'
+            : 'No agent listening';
   const className = cn(
     'agent-tab ml-4 inline-flex h-control-xs flex-none items-center gap-2 self-start overflow-hidden pl-2 text-xs whitespace-nowrap',
     closed ? 'bg-raised pr-3' : 'bg-surface pr-2',
@@ -87,7 +92,7 @@ export function AgentTab({ closed = false }: { closed?: boolean }) {
       <span className='relative inline-block'>
         <span ref={label} className='inline-block'>
           {words}
-          {agent === 'working' && (
+          {onIt(agent) && (
             <>
               {' · '}
               {/* only the digits that changed roll */}

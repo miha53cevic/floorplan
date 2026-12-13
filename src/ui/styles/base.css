@@ -135,7 +135,8 @@
   }
 
   /* the agent's mark, one element that changes shape with data-agent (set on it, with --dot): a dot that
-     breathes (listening), a spinning ring (working), an outline (nobody), a nudge (sent, nobody to take it) */
+     breathes (listening), a spinning ring (working), an outline (nobody; quiet, in --risk: no word for a while), a
+     nudge (sent, nobody to take it) */
   .agent-mark {
     display: inline-grid;
     flex: none;
@@ -169,7 +170,8 @@
     background: transparent;
     animation: spin 0.8s linear infinite;
   }
-  .agent-mark[data-agent='none'] > span {
+  .agent-mark[data-agent='none'] > span,
+  .agent-mark[data-agent='quiet'] > span {
     border-width: 1.5px;
     border-color: var(--dot);
     background: transparent;

@@ -4,7 +4,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { agentState } from '../shared/agent.ts';
+import { agentState, formatSeconds, workingFor } from '../shared/agent.ts';
 import { isClosed } from '../shared/status.ts';
 import type { ClearKindInfo, ClearPlan, ClearScope } from '../shared/types.ts';
 import { PlannerError, plansDir, relPath, stateDir, toPosix } from './paths.ts';
@@ -73,13 +73,21 @@ const plans: ClearKind = {
     }
     return cleared;
   },
-  // a built plan's agent may still be building: said, not refused, as lens says an unfinished run
+  // a built plan's agent may still be building: said, not refused, as lens says an unfinished run. One gone
+  // quiet may be too, or may be gone: said as that
   warning(at) {
     const now = Date.now();
-    const working = closedPlans(at, 'all').filter((plan) => agentState(plan, now) === 'working');
-    if (working.length === 0) return null;
-    const names = working.map((plan) => plan.name).join(', ');
-    return `An agent is still building ${names}: its reply will find no plan.`;
+    const plans = closedPlans(at, 'all');
+    const working = plans.filter((plan) => agentState(plan, now) === 'working').map((plan) => plan.name);
+    const quiet = plans.filter((plan) => agentState(plan, now) === 'quiet');
+    const lines = [
+      ...(working.length ? [`An agent is still building ${working.join(', ')}: its reply will find no plan.`] : []),
+      ...quiet.map(
+        (plan) =>
+          `No word for ${formatSeconds(workingFor(plan, now))} from the agent building ${plan.name}: if it's still at it, its reply will find no plan.`,
+      ),
+    ];
+    return lines.length ? lines.join(' ') : null;
   },
 };
 
