@@ -1,0 +1,14 @@
+{
+  "repo": "https://huggingface.co/ggerganov/whisper.cpp",
+  "models": [
+    {
+      "file": "ggml-large-v3-turbo-q5_0.bin",
+      "label": "Turbo",
+      "size": "574 MB",
+      "hint": "Best with accents and names · about 1–2 s a take",
+      "recommended": true
+    },
+    { "file": "ggml-small.en.bin", "label": "Small", "size": "488 MB", "hint": "Good · about 1 s a take" },
+    { "file": "ggml-base.en.bin", "label": "Base", "size": "148 MB", "hint": "Fastest · weakest with accents" }
+  ]
+}

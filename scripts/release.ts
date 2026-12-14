@@ -1,6 +1,7 @@
 // `bun run release <patch|minor|major>`: makes a release from this Mac, by hand (no CI).
 //
-//   1. Checks: on main, nothing uncommitted, level with origin/main, gh logged in, macOS.
+//   1. Checks: on main, nothing uncommitted, level with origin/main, gh logged in, macOS, and every
+//      model in src/shared/whisper-models.json still downloads (the Integrations dialog's commands).
 //   2. `bun run test`.
 //   3. Bumps package.json's version and builds the binary (`build`, below); a failure puts
 //      package.json back.
@@ -18,6 +19,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { bundles } from '../src/cli/bundle.ts';
 import { ASSET } from '../src/cli/update.ts';
+import { WHISPER_MODELS, WHISPER_REPO } from '../src/shared/voice.ts';
 
 const REPO = resolve(import.meta.dir, '..');
 const DIST = join(REPO, 'dist');
@@ -99,6 +101,18 @@ function notes(): string {
   return lines.length ? lines.join('\n') : '- No changes listed.';
 }
 
+/** Each listed model's download answers: a file moved or gone upstream would fail every reader's command. */
+async function checkModels(): Promise<void> {
+  for (const model of WHISPER_MODELS) {
+    const url = `${WHISPER_REPO}/resolve/main/${model.file}`;
+    const response = await fetch(url, { method: 'HEAD', headers: { 'user-agent': 'floorplan-release' } }).catch(
+      () => null,
+    );
+    if (!response?.ok) fail(`${model.file}: ${response?.status ?? 'no answer'}, fix src/shared/whisper-models.json`);
+  }
+  console.log(`Whisper models: all ${WHISPER_MODELS.length} download`);
+}
+
 async function release(level: Level): Promise<void> {
   if (process.platform !== 'darwin') fail('releases are made on macOS (the binary is signed there)');
   if (output('git', ['branch', '--show-current']) !== 'main') fail('not on main');
@@ -108,6 +122,7 @@ async function release(level: Level): Promise<void> {
     fail('main and origin/main differ; pull or push first');
   }
   if (output('gh', ['auth', 'status']) === null) fail('gh is not logged in (gh auth login)');
+  await checkModels();
 
   run('bun', ['run', 'test']);
 

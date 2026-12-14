@@ -55,8 +55,9 @@ export async function loadWhisper(): Promise<WhisperStatus | null> {
   }
 }
 
-export function openIntegrations(): void {
-  update({ integrationsOpen: true });
+/** `focus`: what it's opened for; 'whisper' (the mic, voice not set up) opens that card */
+export function openIntegrations(focus: 'whisper' | null = null): void {
+  update({ integrationsOpen: true, integrationsFocus: focus });
   void loadWhisper();
 }
 
@@ -115,7 +116,7 @@ async function startVoice(asked?: VoiceTarget): Promise<void> {
   if (voiceBusy(state) || (target !== 'try' && closed(state.view))) return;
   // asked fresh: a model installed a moment ago counts
   const whisper = state.whisper?.state === 'ready' ? state.whisper : await loadWhisper();
-  if (whisper?.state !== 'ready') return openIntegrations();
+  if (whisper?.state !== 'ready') return openIntegrations('whisper');
   let caret = 0;
   if (target !== 'try') {
     const box = document.querySelector<HTMLTextAreaElement>(`[name=${BOX[target]}]`);
@@ -204,7 +205,7 @@ async function transcribe(take: Take, after: string | null): Promise<void> {
     if (mine !== generation) return;
     if (response.status === 409) {
       setVoice({ phase: 'idle', notice: { text: "Whisper isn't set up.", setup: true } });
-      openIntegrations();
+      openIntegrations('whisper');
       return;
     }
     if (!response.ok) throw new Error(await errorOf(response));

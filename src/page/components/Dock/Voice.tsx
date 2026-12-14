@@ -81,7 +81,7 @@ export function Notice() {
         </Button>
       )}
       {notice.setup && (
-        <Button size='xs' onClick={openIntegrations}>
+        <Button size='xs' onClick={() => openIntegrations('whisper')}>
           <Settings2 size={12} /> Set up
         </Button>
       )}

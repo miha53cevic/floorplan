@@ -167,7 +167,7 @@ function MoreMenu() {
       <MenuItem id='show-keys' icon={<Keyboard size={14} />} shortcut='?' onSelect={() => showKeys(true)}>
         Keyboard shortcuts
       </MenuItem>
-      <MenuItem id='integrations' icon={<Plug size={14} />} onSelect={openIntegrations}>
+      <MenuItem id='integrations' icon={<Plug size={14} />} onSelect={() => openIntegrations()}>
         Integrations…
       </MenuItem>
       <MenuItem id='report-issue' icon={<Bug size={14} />} onSelect={openReport}>

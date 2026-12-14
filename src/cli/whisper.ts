@@ -3,7 +3,8 @@
 // model removed or installed by hand shows at once.
 // One whisper-cli run per clip, one at a time, with settings.voiceWords as the prompt and `-ojf`: each
 // token's `p` marks the doubtful words (`transcriptOf`).
-// A known model smaller than its pinned size (WHISPER_MODELS) is a download in progress, never used.
+// A model is a `ggml-*.bin` there: the download command writes `<file>.part` and renames it last, so a `.bin` is whole.
+// One that won't load (a half file from an older command, say) fails its run with a message that says so.
 import {
   existsSync,
   mkdirSync,
@@ -20,7 +21,6 @@ import {
   buildPrompt,
   cleanTranscript,
   isModelFile,
-  knownModel,
   segmentsOf,
   transcriptOf,
   type Transcript,
@@ -62,26 +62,17 @@ function versionOf(cli: string): string | null {
   }
 }
 
-/** The model files there, whole ones apart from a known model still being downloaded */
-function listModels(): { models: { file: string; bytes: number }[]; downloading: WhisperStatus['downloading'] } {
+/** The model files there, smallest first */
+function listModels(): { file: string; bytes: number }[] {
   const dir = whisperDir();
-  if (!existsSync(dir)) return { models: [], downloading: null };
-  const files = readdirSync(dir)
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
     .filter((file) => isModelFile(file) && file.startsWith('ggml-') && !file.includes('for-tests'))
     .flatMap((file) => {
       const stat = statSync(join(dir, file), { throwIfNoEntry: false });
       return stat?.isFile() ? [{ file, bytes: stat.size }] : [];
     })
     .sort((a, b) => a.bytes - b.bytes);
-  const partial = (item: { file: string; bytes: number }): boolean => {
-    const known = knownModel(item.file);
-    return known !== undefined && item.bytes < known.bytes;
-  };
-  const writing = files.find(partial);
-  return {
-    models: files.filter((item) => !partial(item)),
-    downloading: writing ? { file: writing.file, bytes: writing.bytes, of: knownModel(writing.file)!.bytes } : null,
-  };
 }
 
 /** As the reader would type it */
@@ -89,7 +80,7 @@ const shownDir = (dir: string): string => (dir.startsWith(homedir() + '/') ? '~'
 
 export function whisperStatus(): WhisperStatus {
   const cli = findCli();
-  const { models, downloading } = listModels();
+  const models = listModels();
   const chosen = readSettings().whisperModel;
   // the picked one while it's there; else the largest, which is the most accurate
   const model = models.find((item) => item.file === chosen)?.file ?? models.at(-1)?.file ?? null;
@@ -99,7 +90,6 @@ export function whisperStatus(): WhisperStatus {
     version: cli ? versionOf(cli) : null,
     dir: shownDir(whisperDir()),
     models,
-    downloading,
     model,
   };
 }
@@ -219,6 +209,11 @@ async function runOnce(wav: Uint8Array): Promise<Run> {
     }
     const [out, err] = await output;
     if (code !== 0) {
+      // a model whisper.cpp can't read: a half file, most likely; its backtrace follows, of no use to the reader
+      if (err.includes('failed to initialize whisper context'))
+        throw new PlannerError(
+          `couldn't load ${status.model}: the file may be incomplete. Run its download command again (⋯ → Integrations…)`,
+        );
       const last = err.trim().split('\n').at(-1) ?? '';
       throw new PlannerError(`whisper failed${last ? `: ${last.slice(0, 200)}` : ` (exit ${code})`}`);
     }

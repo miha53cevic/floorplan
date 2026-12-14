@@ -2,6 +2,8 @@
 // word list, the prompt Whisper is given from it, and the clean-up of what it hands back.
 // Also the doubtful words (under UNSURE_P), what each likely was (`suggestFixes`, from the reader's words), and
 // `shiftSpans`, which keeps a take's marks on their words as the box is edited.
+// The models offered for download come from whisper-models.json.
+import models from './whisper-models.json' with { type: 'json' };
 
 /** Whisper reads at most 224 prompt tokens; this leaves room for the sentence around the words */
 export const PROMPT_BUDGET = 200;
@@ -94,30 +96,32 @@ export function insertAt(text: string, at: number, insert: string): { text: stri
   return { text: joined + after, caret: joined.length, start: before.length + lead.length };
 }
 
-/**
- * The models the Integrations dialog offers, the recommended first, with their exact sizes on Hugging Face: curl writes
- * straight to the file, so a known model still smaller than its size is a download in progress, not a model.
- */
-export const WHISPER_MODELS = [
-  {
-    id: 'turbo',
-    file: 'ggml-large-v3-turbo-q5_0.bin',
-    label: 'Turbo',
-    bytes: 574_041_195,
-    hint: 'Best with accents and names · about 1–2 s a take',
-    recommended: true,
-  },
-  { id: 'small', file: 'ggml-small.en.bin', label: 'Small', bytes: 487_614_201, hint: 'Good · about 1 s a take' },
-  { id: 'base', file: 'ggml-base.en.bin', label: 'Base', bytes: 147_964_211, hint: 'Fastest · weakest with accents' },
-] as const;
+export type WhisperModel = { file: string; label: string; size: string; hint: string; recommended?: boolean };
 
-export const knownModel = (file: string) => WHISPER_MODELS.find((model) => model.file === file);
+/**
+ * The models the Integrations dialog offers, the recommended first (whisper-models.json, edited by hand and checked by
+ * `bun run release`). `size` is only a label: a model is whole once its `.bin` exists, as modelCommand renames it last.
+ */
+export const WHISPER_REPO: string = models.repo;
+export const WHISPER_MODELS: WhisperModel[] = models.models;
+
+export const knownModel = (file: string): WhisperModel | undefined =>
+  WHISPER_MODELS.find((model) => model.file === file);
 
 /** Decimal megabytes, as Hugging Face and Finder count them */
 export const megabytes = (bytes: number): string => `${Math.round(bytes / 1_000_000)} MB`;
 
+const MODELS_DIR = '~/.floorplan/whisper';
+
+/**
+ * The download, run by the reader: into `<file>.part`, renamed only once curl succeeds, so a `.bin` is always whole.
+ * `-f`: an HTTP error fails instead of being saved; `-C-`: run again, it carries on where it stopped.
+ */
 export const modelCommand = (file: string): string =>
-  `curl -L --create-dirs -o ~/.floorplan/whisper/${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${file}`;
+  `curl -fLC- --create-dirs -o ${MODELS_DIR}/${file}.part ${WHISPER_REPO}/resolve/main/${file} && mv ${MODELS_DIR}/${file}.part ${MODELS_DIR}/${file}`;
+
+/** A file name typed into Other model: a ggml model, nothing with a path */
+export const isOtherModel = (value: string): boolean => /^ggml-[\w.-]{1,110}\.bin$/.test(value);
 
 export const BREW_COMMAND = 'brew install whisper-cpp';
 

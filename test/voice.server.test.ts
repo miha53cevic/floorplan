@@ -7,8 +7,8 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
-  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
@@ -52,7 +52,7 @@ const TOKENS = {
 };
 
 /** The fake: logs its arguments, then does what MODE says */
-function fakeWhisper(mode: 'text' | 'json' | 'sleep' | 'fail' | 'slow' | 'hang'): void {
+function fakeWhisper(mode: 'text' | 'json' | 'sleep' | 'fail' | 'broken' | 'slow' | 'hang'): void {
   writeFileSync(
     cli,
     `#!/bin/sh
@@ -71,6 +71,7 @@ JSON
   sleep) sleep 0.3; echo " Done." ;;
   slow) sleep 0.3; echo " Slow." ;;
   fail) echo "error: failed to load model" >&2; exit 3 ;;
+  broken) printf 'error: failed to initialize whisper context\\n1 whisper-cli 0x0 abort\\n' >&2; exit 134 ;;
   hang) exec sleep 30 ;;
 esac
 echo "end $$" >> "${log}"
@@ -143,18 +144,14 @@ describe('status', () => {
     expect((await status(url)).model).toBe('ggml-medium.en.bin');
   });
 
-  test('a known model smaller than its size is a download in progress: shown, not used', async () => {
+  test('a download in progress (.part) is not a model until it is renamed, whatever its size', async () => {
     fakeWhisper('text');
-    model('ggml-base.en.bin', 1000);
+    model('ggml-base.en.bin.part', 1000);
     const url = await serve();
-    expect(await status(url)).toMatchObject({
-      state: 'nomodel',
-      models: [],
-      downloading: { file: 'ggml-base.en.bin', bytes: 1000, of: 147_964_211 },
-    });
-    // whole: a sparse file of the exact size, written in no time
-    truncateSync(join(models, 'ggml-base.en.bin'), 147_964_211);
-    expect(await status(url)).toMatchObject({ state: 'ready', model: 'ggml-base.en.bin', downloading: null });
+    expect(await status(url)).toMatchObject({ state: 'nomodel', models: [], model: null });
+    renameSync(join(models, 'ggml-base.en.bin.part'), join(models, 'ggml-base.en.bin'));
+    expect(await status(url)).toMatchObject({ state: 'ready', model: 'ggml-base.en.bin' });
+    expect((await status(url)).models).toEqual([{ file: 'ggml-base.en.bin', bytes: 1000 }]);
   });
 });
 
@@ -210,6 +207,17 @@ describe('transcribe', () => {
     expect(failed.status).toBe(400);
     expect(((await failed.json()) as { error: string }).error).toBe('whisper failed: error: failed to load model');
     expect(readdirSync(join(models, 'tmp'))).toEqual([]);
+  });
+
+  test("a model whisper can't load (a half file) says so, not its backtrace", async () => {
+    fakeWhisper('broken');
+    model('ggml-tiny.en.bin', 100);
+    const url = await serve();
+    const failed = await post(url, await clip());
+    expect(failed.status).toBe(400);
+    expect(((await failed.json()) as { error: string }).error).toBe(
+      "couldn't load ggml-tiny.en.bin: the file may be incomplete. Run its download command again (⋯ → Integrations…)",
+    );
   });
 
   test('a run that hangs is stopped', async () => {

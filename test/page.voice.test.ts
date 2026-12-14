@@ -2,7 +2,7 @@
 // audio (getUserMedia, MediaRecorder, AudioContext) is faked here, as happy-dom has none.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/dom';
-import { chmodSync, existsSync, mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot } from './helpers.ts';
 import {
@@ -154,17 +154,25 @@ describe('voice', () => {
     expect(must('[data-step="1"]').dataset.state).toBe('done');
     expect(must('[data-step="1"]').textContent).toContain(cli);
     expect(must('[data-step="2"]').textContent).toContain('ggml-large-v3-turbo-q5_0.bin');
+    // a newer model, typed in: its file's command, once the name is a model's
+    await click('[data-model="other"]');
+    await type('[data-part=model-other]', 'large-v3');
+    expect(must('[data-step="2"]').textContent).toContain('starts with ggml- and ends in .bin');
+    await type('[data-part=model-other]', 'ggml-large-v3.bin');
+    expect(must('[data-step="2"]').textContent).toContain('/resolve/main/ggml-large-v3.bin');
+
     await click('[data-model="ggml-base.en.bin"]');
     expect(must('[data-step="2"]').textContent).toContain('/resolve/main/ggml-base.en.bin');
+    expect(must('[data-step="2"]').textContent).toContain('-o ~/.floorplan/whisper/ggml-base.en.bin.part ');
 
-    // curl writing the file: a download, with progress, not a model yet
-    const file = join(planner.home, 'whisper', 'ggml-base.en.bin');
-    mkdirSync(join(planner.home, 'whisper'), { recursive: true });
-    writeFileSync(file, new Uint8Array(74_000_000));
+    // curl writing the .part: not a model yet, at any size; renamed, it is
+    const dir = join(planner.home, 'whisper');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'ggml-base.en.bin.part'), new Uint8Array(1000));
+    truncateSync(join(dir, 'ggml-base.en.bin.part'), 147_964_211);
     await click('[data-part=whisper-check]');
-    await until(() => $('[data-part=model-progress]'), 'the progress');
-    expect(text('[data-part=model-progress]')).toContain('74 MB of 148 MB · 50%');
-    truncateSync(file, 147_964_211);
+    expect(must('[data-part=whisper]').dataset.state).toBe('nomodel');
+    renameSync(join(dir, 'ggml-base.en.bin.part'), join(dir, 'ggml-base.en.bin'));
     await until(() => $('[data-part=whisper][data-state=ready]'), 'ready', 6000);
     expect(text('[data-part=whisper-state]')).toBe('Ready');
     expect(must('[data-step="2"]').textContent).toContain('ggml-base.en.bin · 148 MB');
@@ -190,10 +198,25 @@ describe('voice', () => {
     await click('[data-part=integrations-done]');
     await until(() => mic().dataset.state === 'ready', 'the mic ready');
 
-    // opened again, set up: the words box mounts before the dialog shows, and isn't measured at 0px (it couldn't be clicked)
+    // opened from the menu: the card is folded, and its steps (the words box too) mount only once it's opened, in a
+    // dialog already shown
     await click('#integrations');
+    await until(() => $('[data-part=whisper-toggle]'), 'the card');
+    expect(must('[data-part=whisper-toggle]').getAttribute('aria-expanded')).toBe('false');
+    expect($('#voice-words')).toBeNull();
+    await click('[data-part=whisper-toggle]');
     await until(() => $('#voice-words'), 'the words box');
-    expect(must('#voice-words').style.height).not.toBe('0px');
+
+    // a second model, while one is installed: the step notices it by itself
+    await click('[data-part=model-change]');
+    await click('[data-model="ggml-small.en.bin"]');
+    await until(() => $('[data-part=whisper-waiting]'), 'waiting for it');
+    writeFileSync(join(planner.home, 'whisper', 'ggml-small.en.bin'), new Uint8Array(100));
+    await until(
+      () => must('[data-model="ggml-small.en.bin"]').textContent?.includes('Installed'),
+      'the second model, by itself',
+      6000,
+    );
     await click('[data-part=integrations-done]');
   });
 

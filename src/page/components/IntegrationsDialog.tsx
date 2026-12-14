@@ -1,7 +1,9 @@
 // ⋯ → Integrations…: what floorplan can use that you install yourself. Whisper only, for now: its setup as three
-// numbered steps (install whisper.cpp, download a model, your words), each folding to one line once it's done. While a
-// step waits on the terminal, the dialog asks again every 2 s and when the window comes back, so it moves on by itself.
-import { AudioLines, Check, Loader2 } from 'lucide-react';
+// numbered steps (install whisper.cpp, download a model, your words), each folding to one line once it's done. The card
+// folds to its header: folded when opened from the menu, open when the mic sent the reader here to set voice up. While a
+// step waits on the terminal (Watching), it asks again every 2 s and when the window comes back, so it moves on by
+// itself. A download shows its progress in the terminal; the dialog only sees the model once its `.bin` is there.
+import { AudioLines, Check, ChevronDown, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { Choice } from '../../ui/Choice.tsx';
@@ -13,11 +15,13 @@ import type { WhisperStatus } from '../../shared/types.ts';
 import {
   BREW_COMMAND,
   buildPrompt,
+  isOtherModel,
   knownModel,
   megabytes,
   modelCommand,
   PROMPT_BUDGET,
   WHISPER_MODELS,
+  WHISPER_REPO,
   wordsOfText,
 } from '../../shared/voice.ts';
 import { saveSettings } from '../actions.ts';
@@ -55,20 +59,8 @@ export function IntegrationsDialog() {
   );
 }
 
-/** Mounted only while the dialog is open: while a step waits on the terminal, it asks again */
+/** Mounted only while the dialog is open */
 function Body() {
-  const waiting = usePlanner((state) => state.whisper !== null && state.whisper.state !== 'ready');
-  // a step waits on the terminal: look again now and then, and as soon as the reader comes back to this window
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => void loadWhisper(), POLL_MS);
-    const back = () => void loadWhisper();
-    window.addEventListener('focus', back);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', back);
-    };
-  }, [waiting]);
   return (
     <div className='py-2'>
       <Whisper />
@@ -126,6 +118,16 @@ function Step({
 /** A step waiting on the terminal: what for, and that it notices by itself */
 function Watching({ what }: { what: string }) {
   const [checking, setChecking] = useState(false);
+  // look again now and then, and as soon as the reader comes back to this window
+  useEffect(() => {
+    const timer = setInterval(() => void loadWhisper(), POLL_MS);
+    const back = () => void loadWhisper();
+    window.addEventListener('focus', back);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', back);
+    };
+  }, []);
   return (
     <div
       data-part='whisper-waiting'
@@ -152,6 +154,8 @@ function Watching({ what }: { what: string }) {
 
 function Whisper() {
   const whisper = usePlanner((state) => state.whisper);
+  // mounted with the dialog: folded unless the mic sent the reader here to set voice up
+  const [open, setOpen] = useState(() => getState().integrationsFocus === 'whisper');
   const [changing, setChanging] = useState(false);
   const state = whisper?.state;
   const ready = state === 'ready';
@@ -168,7 +172,16 @@ function Whisper() {
   const installed = whisper?.models.find((model) => model.file === whisper.model);
   return (
     <section data-part='whisper' data-state={state} className='flex flex-col rounded-lg border border-line bg-surface'>
-      <div className='flex items-center gap-3 border-b border-line px-5 py-4'>
+      <button
+        type='button'
+        data-part='whisper-toggle'
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          'flex w-full cursor-pointer items-center gap-3 rounded-lg px-5 py-4 text-left hover:bg-hover-bg',
+          open && 'rounded-b-none border-b border-line',
+        )}
+      >
         <span className='inline-grid size-control-lg flex-none place-items-center rounded-md bg-surface-2 text-accent'>
           <AudioLines size={18} />
         </span>
@@ -186,9 +199,13 @@ function Whisper() {
           {ready && <Check size={12} />}
           {pill}
         </span>
-      </div>
+        <ChevronDown
+          size={16}
+          className={cn('flex-none text-muted [transition:transform_var(--motion)]', open && 'rotate-180')}
+        />
+      </button>
 
-      {whisper && (
+      {open && whisper && (
         <ol className='m-0 list-none px-5 py-5'>
           <Step
             n={1}
@@ -241,9 +258,13 @@ function Whisper() {
   );
 }
 
-/** The models to pick from: the three we know, and any other .bin found in the folder */
+/** Other model's radio value: any ggml file from the repository, typed in */
+const OTHER = 'other';
+
+/** The models to pick from: ours (whisper-models.json), any other .bin found in the folder, and Other model */
 function Models({ whisper }: { whisper: WhisperStatus }) {
-  const [picked, setPicked] = useState<string>(whisper.model ?? whisper.downloading?.file ?? WHISPER_MODELS[0].file);
+  const [picked, setPicked] = useState<string>(whisper.model ?? WHISPER_MODELS[0]!.file);
+  const [other, setOther] = useState('');
   const have = (file: string) => whisper.models.find((model) => model.file === file);
   const others = whisper.models.filter((model) => !knownModel(model.file));
   const rows = [
@@ -251,24 +272,25 @@ function Models({ whisper }: { whisper: WhisperStatus }) {
       file: model.file,
       label: model.label,
       hint: model.hint,
-      bytes: model.bytes,
-      recommended: 'recommended' in model,
+      size: model.size,
+      recommended: model.recommended === true,
     })),
     ...others.map((model) => ({
       file: model.file,
       label: model.file,
       hint: 'in your folder',
-      bytes: model.bytes,
+      size: megabytes(model.bytes),
       recommended: false,
     })),
   ];
   const current = whisper.model ?? picked;
-  const shown = have(picked) ? (whisper.model ?? picked) : picked;
-  const downloading = whisper.downloading?.file === picked ? whisper.downloading : null;
-  const pick = (file: string) => {
-    setPicked(file);
+  const typed = other.trim();
+  // the file to get: the picked row's, or the one typed into Other model
+  const file = picked === OTHER ? typed : picked;
+  const pick = (next: string) => {
+    setPicked(next);
     // one that's here is used at once; another shows how to get it
-    if (have(file)) void pickModel(file);
+    if (have(next)) void pickModel(next);
   };
   return (
     <>
@@ -292,41 +314,55 @@ function Models({ whisper }: { whisper: WhisperStatus }) {
               </>
             }
             hint={row.hint}
-            meta={have(row.file) ? `Installed · ${megabytes(row.bytes)}` : megabytes(row.bytes)}
+            meta={have(row.file) ? `Installed · ${megabytes(have(row.file)!.bytes)}` : row.size}
           />
         ))}
+        <Choice
+          type='radio'
+          name='whisper-model'
+          data-model={OTHER}
+          checked={picked === OTHER}
+          onChange={() => setPicked(OTHER)}
+          className='rounded-none border-t border-line'
+          label='Other model'
+          hint='One not listed here, such as a newer one'
+        />
       </div>
-      {downloading ? (
-        <Progress bytes={downloading.bytes} of={downloading.of} />
-      ) : have(picked) ? (
+      {picked === OTHER && (
+        <div className='flex flex-col gap-1'>
+          <label htmlFor='whisper-other' className='text-sm text-muted'>
+            Its file name from{' '}
+            <a className='text-accent' href={`${WHISPER_REPO}/tree/main`} target='_blank' rel='noreferrer'>
+              huggingface.co/ggerganov/whisper.cpp
+            </a>{' '}
+            (the ggml-….bin files):
+          </label>
+          <input
+            id='whisper-other'
+            data-part='model-other'
+            value={other}
+            placeholder='ggml-large-v3.bin'
+            onChange={(event) => setOther(event.target.value)}
+            spellCheck={false}
+            autoComplete='off'
+            className='h-control w-full rounded-md border border-line-strong bg-surface px-3 font-mono text-sm text-text [transition:border-color_var(--motion)] placeholder:text-faint focus:border-field-focus focus:outline-none'
+          />
+        </div>
+      )}
+      {have(file) ? (
         <span className='text-sm text-muted'>
-          Using <span className='text-text'>{shown}</span>.
+          Using <span className='text-text'>{current}</span>.
         </span>
+      ) : picked === OTHER && !isOtherModel(typed) ? (
+        typed && <span className='text-sm text-muted'>A model's file name starts with ggml- and ends in .bin.</span>
       ) : (
         <>
           <span className='text-sm text-muted'>Run this to download it into {whisper.dir}:</span>
-          <CopyCommand block wrap command={modelCommand(picked)} />
+          <CopyCommand block wrap command={modelCommand(file)} />
           <Watching what='the model' />
         </>
       )}
     </>
-  );
-}
-
-function Progress({ bytes, of }: { bytes: number; of: number }) {
-  const percent = Math.min(100, Math.floor((bytes / of) * 100));
-  return (
-    <div data-part='model-progress' className='flex flex-col gap-1'>
-      <div className='h-1 overflow-hidden rounded-full bg-surface-2'>
-        <div
-          className='h-full rounded-full bg-accent [transition:width_var(--motion)]'
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      <span className='text-xs text-muted tabular-nums'>
-        Downloading… {megabytes(bytes)} of {megabytes(of)} · {percent}%
-      </span>
-    </div>
   );
 }
 

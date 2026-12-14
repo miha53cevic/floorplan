@@ -206,8 +206,6 @@ export type WhisperStatus = {
   /** Where models go, as the reader would type it (`~/.floorplan/whisper`) */
   dir: string;
   models: { file: string; bytes: number }[];
-  /** A known model still being written (curl in the terminal): not used until it's whole */
-  downloading: { file: string; bytes: number; of: number } | null;
   /** The model a recording uses */
   model: string | null;
 };

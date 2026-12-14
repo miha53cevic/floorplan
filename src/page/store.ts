@@ -92,6 +92,8 @@ export type PageState = {
   whisper: WhisperStatus | null;
   /** ⋯ → Integrations… is open */
   integrationsOpen: boolean;
+  /** What the dialog was opened for: 'whisper' (the mic, before voice is set up) opens that card */
+  integrationsFocus: 'whisper' | null;
   /** Try it's last transcript, and how long it took from stop to text */
   tryResult: { text: string; ms: number; unsure: string[] } | null;
   /** The last take's marks, in the box it went into; null once sent, closed or a new take starts */
@@ -161,6 +163,7 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   defaultMic: '',
   whisper: null,
   integrationsOpen: false,
+  integrationsFocus: null,
   tryResult: null,
   marks: null,
   openMark: null,
