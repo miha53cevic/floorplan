@@ -18,6 +18,8 @@ import {
   syncRevision,
 } from './store.ts';
 import { reportEnv } from './report.ts';
+import { isBinary } from './bundle.ts';
+import { installSkill, SKILL_TEXT, skillState, skillStatus } from './skill.ts';
 import { readSettings, saveSettings } from './settings.ts';
 import { record, recordAll, TIMING_SIDES, type TimingSide } from './timings.ts';
 import { MAX_WAV_BYTES, transcribe, whisperStatus, WhisperNotReady } from './whisper.ts';
@@ -212,7 +214,19 @@ const ROUTES: Route[] = [
   {
     method: 'GET',
     path: 'integrations',
-    handler: () => json({ whisper: whisperStatus() }),
+    handler: () => json({ whisper: whisperStatus(), skill: skillStatus(!isBinary()) }),
+  },
+  {
+    // the card's Install and Update: only while it's missing or out of date, and never from a checkout
+    method: 'POST',
+    path: 'skill',
+    handler: () => {
+      if (!isBinary())
+        throw new PlannerError('this floorplan runs from a checkout: `bun run install-local` links its skill');
+      const state = skillState(SKILL_TEXT);
+      if (state === 'missing' || state === 'stale') installSkill(SKILL_TEXT);
+      return json({ skill: skillStatus(false) });
+    },
   },
   {
     method: 'POST',

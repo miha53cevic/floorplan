@@ -8,6 +8,7 @@ import type {
   PlanSummary,
   PlanView,
   Target,
+  SkillStatus,
   WhisperStatus,
 } from '../shared/types.ts';
 import type { PageError, ReportEnv } from '../shared/report.ts';
@@ -90,6 +91,8 @@ export type PageState = {
   defaultMic: string;
   /** Whisper's setup, as last asked (cli/whisper.ts); null before the first answer */
   whisper: WhisperStatus | null;
+  /** The /floorplan skill's state, as last asked (cli/skill.ts); null before the first answer */
+  skill: SkillStatus | null;
   /** ⋯ → Integrations… is open */
   integrationsOpen: boolean;
   /** What the dialog was opened for: 'whisper' (the mic, before voice is set up) opens that card */
@@ -162,6 +165,7 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   mics: [],
   defaultMic: '',
   whisper: null,
+  skill: null,
   integrationsOpen: false,
   integrationsFocus: null,
   tryResult: null,

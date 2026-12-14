@@ -10,7 +10,8 @@
 #   3. Links it into the first writable folder on your PATH among /opt/homebrew/bin,
 #      /usr/local/bin, ~/.local/bin and ~/.bun/bin (FLOORPLAN_BIN_DIR picks another). Something
 #      else already there, such as a checkout's link from `bun run install-local`, is left alone.
-#   4. Runs `floorplan setup`, which writes the /floorplan skill to ~/.claude/skills/floorplan.
+#   4. Runs `floorplan setup`, which writes the /floorplan skill to ~/.claude/skills/floorplan and
+#      ~/.agents/skills/floorplan (the shared folder other agents read).
 #   5. On an update, stops running planners, so the next command starts the new one.
 #
 # What it doesn't do: use sudo, or touch anything but those files. `floorplan uninstall` removes them.

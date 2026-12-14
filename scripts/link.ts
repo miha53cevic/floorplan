@@ -1,5 +1,5 @@
 // `bun run install-local` / `bun run uninstall-local`: links this checkout's CLI onto the PATH and
-// its skill into ~/.claude/skills, or removes those links. It only ever removes or replaces a link
+// its skill into each agent skills folder (~/.claude/skills, ~/.agents/skills), or removes those links. It only ever removes or replaces a link
 // that points into this checkout, never a file or someone else's link.
 import {
   accessSync,
@@ -18,7 +18,8 @@ import { delimiter, join, resolve } from 'node:path';
 const REPO = resolve(import.meta.dir, '..');
 const CLI = join(REPO, 'src', 'cli', 'cli.ts');
 const SKILL = join(REPO, 'skills', 'floorplan');
-const SKILLS_DIR = join(homedir(), '.claude', 'skills');
+/** The agents' skills folders, as src/cli/skill.ts has them */
+const SKILLS_DIRS = [join(homedir(), '.claude', 'skills'), join(homedir(), '.agents', 'skills')];
 
 // where a command goes: an explicit folder, else the usual ones in PATH order (lens puts its own
 // `lens` in the first two too)
@@ -86,15 +87,17 @@ function install(): void {
       `  no writable folder on your PATH among ${CANDIDATES.join(', ')}; set FLOORPLAN_BIN_DIR to one and run again`,
     );
   }
-  mkdirSync(SKILLS_DIR, { recursive: true });
-  link(join(SKILLS_DIR, 'floorplan'), SKILL);
+  for (const dir of SKILLS_DIRS) {
+    mkdirSync(dir, { recursive: true });
+    link(join(dir, 'floorplan'), SKILL);
+  }
   console.log('Done. Start a new agent session to pick up /floorplan.');
 }
 
 function uninstall(): void {
   console.log('floorplan: uninstalling');
   for (const dir of CANDIDATES) unlink(join(dir, 'floorplan'), CLI);
-  unlink(join(SKILLS_DIR, 'floorplan'), SKILL);
+  for (const dir of SKILLS_DIRS) unlink(join(dir, 'floorplan'), SKILL);
   console.log("Done. Plans in your repositories' .floorplan/ are left as they are.");
 }
 

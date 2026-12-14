@@ -1,9 +1,12 @@
-// ⋯ → Integrations…: what floorplan can use that you install yourself. Whisper only, for now: its setup as three
-// numbered steps (install whisper.cpp, download a model, your words), each folding to one line once it's done. The card
-// folds to its header: folded when opened from the menu, open when the mic sent the reader here to set voice up. While a
-// step waits on the terminal (Watching), it asks again every 2 s and when the window comes back, so it moves on by
-// itself. A download shows its progress in the terminal; the dialog only sees the model once its `.bin` is there.
-import { AudioLines, Check, ChevronDown, Loader2 } from 'lucide-react';
+// ⋯ → Integrations…: what floorplan works with on this Mac. The agent skills first: the /floorplan skill's state in
+// the agents' skills folders (cli/skill.ts), with Install or Update only while it's missing or out of date; there's no
+// Uninstall (`floorplan uninstall` removes it), and a checkout's link, or a run from a checkout, gets no button. Then
+// Whisper: its setup as three numbered steps (install whisper.cpp, download a model, your words), each folding to one
+// line once it's done. Whisper's card folds to its header: folded when opened from the menu, open when the mic sent the
+// reader here to set voice up. While a step waits on the terminal (Watching), it asks again every 2 s and when the
+// window comes back, so it moves on by itself. A download shows its progress in the terminal; the dialog only sees the
+// model once its `.bin` is there.
+import { AudioLines, Check, ChevronDown, Loader2, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { Choice } from '../../ui/Choice.tsx';
@@ -11,7 +14,7 @@ import { CopyCommand } from '../../ui/CopyCommand.tsx';
 import { TextArea } from '../../ui/TextArea.tsx';
 import { cn } from '../../ui/cn.ts';
 import { Modal } from '../../ui/Modal.tsx';
-import type { WhisperStatus } from '../../shared/types.ts';
+import type { SkillStatus, WhisperStatus } from '../../shared/types.ts';
 import {
   BREW_COMMAND,
   buildPrompt,
@@ -26,7 +29,7 @@ import {
 } from '../../shared/voice.ts';
 import { saveSettings } from '../actions.ts';
 import { getState, usePlanner } from '../store.ts';
-import { closeIntegrations, loadWhisper, pickModel } from '../voice/actions.ts';
+import { closeIntegrations, installAgentSkills, loadIntegrations, pickModel, skillNeedsYou } from '../voice/actions.ts';
 import { MicButton, Notice } from './Dock/Voice.tsx';
 
 /** How often a step waiting on the terminal asks again */
@@ -42,7 +45,7 @@ export function IntegrationsDialog() {
       part='integrations'
       width='md'
       title='Integrations'
-      description='Tools floorplan uses that you install yourself. Nothing leaves this Mac.'
+      description='What floorplan works with on this Mac. Nothing leaves it.'
       footer={
         <>
           <span className='min-w-0 flex-1 text-xs text-faint'>
@@ -62,9 +65,89 @@ export function IntegrationsDialog() {
 /** Mounted only while the dialog is open */
 function Body() {
   return (
-    <div className='py-2'>
+    <div className='flex flex-col gap-3 py-2'>
+      <AgentSkills />
       <Whisper />
     </div>
+  );
+}
+
+const SKILL_LINE: Record<SkillStatus['state'], string> = {
+  installed: '/floorplan in your coding agent.',
+  stale: 'Older than this floorplan, or missing from one folder.',
+  missing: 'Not installed: your agent has no /floorplan.',
+  linked: 'Linked from a checkout.',
+};
+
+/** The /floorplan skill: its state, and Install or Update while there's something to do */
+function AgentSkills() {
+  const skill = usePlanner((state) => state.skill);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!skill) return null;
+  const needed = skillNeedsYou(skill);
+  const install = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await installAgentSkills();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const [pill, tone] =
+    skill.state === 'installed'
+      ? ['Installed', 'text-add']
+      : skill.state === 'stale'
+        ? ['Out of date', 'text-risk']
+        : skill.state === 'missing'
+          ? ['Not installed', 'text-muted']
+          : ['Checkout', 'text-muted'];
+  return (
+    <section
+      data-part='skill'
+      data-state={skill.state}
+      className='flex flex-col gap-3 rounded-lg border border-line bg-surface px-5 py-4'
+    >
+      <div className='flex w-full items-center gap-3'>
+        <span className='inline-grid size-control-lg flex-none place-items-center rounded-md bg-surface-2 text-accent'>
+          <Sparkles size={18} />
+        </span>
+        <span className='flex min-w-0 flex-1 flex-col'>
+          <span className='text-md font-semibold'>Agent skills</span>
+          <span className='text-sm text-muted'>{SKILL_LINE[skill.state]}</span>
+          <span className='text-xs [overflow-wrap:anywhere] text-faint'>{skill.where.join(' · ')}</span>
+        </span>
+        <span
+          data-part='skill-state'
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 text-xs leading-[1.6] whitespace-nowrap',
+            tone,
+          )}
+        >
+          {skill.state === 'installed' && <Check size={12} />}
+          {pill}
+        </span>
+        {needed && (
+          <Button data-part='skill-install' size='sm' variant='primary' disabled={busy} onClick={() => void install()}>
+            {skill.state === 'stale' ? 'Update' : 'Install'}
+          </Button>
+        )}
+      </div>
+      {skill.fromCheckout && skill.state !== 'linked' && skill.state !== 'installed' && (
+        <span className='flex flex-col gap-1 text-xs text-muted'>
+          From a checkout, link it instead:
+          <CopyCommand block command='bun run install-local' />
+        </span>
+      )}
+      {error && (
+        <span data-part='skill-error' className='text-xs text-risk'>
+          {error}
+        </span>
+      )}
+    </section>
   );
 }
 
@@ -120,8 +203,8 @@ function Watching({ what }: { what: string }) {
   const [checking, setChecking] = useState(false);
   // look again now and then, and as soon as the reader comes back to this window
   useEffect(() => {
-    const timer = setInterval(() => void loadWhisper(), POLL_MS);
-    const back = () => void loadWhisper();
+    const timer = setInterval(() => void loadIntegrations(), POLL_MS);
+    const back = () => void loadIntegrations();
     window.addEventListener('focus', back);
     return () => {
       clearInterval(timer);
@@ -142,7 +225,7 @@ function Watching({ what }: { what: string }) {
         disabled={checking}
         onClick={async () => {
           setChecking(true);
-          await loadWhisper();
+          await loadIntegrations();
           setChecking(false);
         }}
       >

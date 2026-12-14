@@ -1,10 +1,10 @@
-// `floorplan update` and `floorplan setup`, for the released binary (install.sh installs it). A
+// `floorplan update`, for the released binary (install.sh installs it). A
 // release is made by hand with `bun run release` (scripts/release.ts): a GitHub Release tagged
 // v<x.y.z> with one asset, the macOS (Apple silicon) binary. Update asks GitHub for the latest one,
 // and when it's newer downloads it beside this binary and renames it over (running planners keep
 // the old file open). It only ever downloads from this repository's releases.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PlannerError } from './paths.ts';
 
@@ -107,23 +107,4 @@ export async function replaceBinary(target: string, release: Release): Promise<v
   } finally {
     rmSync(temp, { force: true });
   }
-}
-
-export type SkillResult = 'written' | 'unchanged' | 'linked';
-
-/**
- * Writes the skill to `<skillsDir>/floorplan/SKILL.md`. A link there is a checkout's
- * (`bun run install-local`) and is left alone: writing through it would change the checkout.
- */
-export function installSkill(skill: string, skillsDir: string): SkillResult {
-  const dir = join(skillsDir, 'floorplan');
-  try {
-    if (lstatSync(dir).isSymbolicLink()) return 'linked';
-  } catch {}
-  const file = join(dir, 'SKILL.md');
-  if (existsSync(file) && readFileSync(file, 'utf8') === skill) return 'unchanged';
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(`${file}.tmp`, skill);
-  renameSync(`${file}.tmp`, file);
-  return 'written';
 }

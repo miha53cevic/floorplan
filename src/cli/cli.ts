@@ -3,7 +3,6 @@
 // starting it when needed.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { agentState, formatSeconds, onIt, workingFor } from '../shared/agent.ts';
 import { plural } from '../shared/text.ts';
@@ -36,12 +35,12 @@ import { findRoot, planArg, planFile, PlannerError, relPath } from './paths.ts';
 import { rememberedPort, rememberPort } from './ports.ts';
 import { startServer } from './server.ts';
 import { timingsReport } from './timings.ts';
-import { installSkill, isNewer, latestRelease, replaceBinary } from './update.ts';
+import { installSkill, SKILL_TEXT, skillsDirs } from './skill.ts';
+import { isNewer, latestRelease, replaceBinary } from './update.ts';
 import { plannerHome, readSettings } from './settings.ts';
 import { newerRelease, saveUpdate } from './updateCheck.ts';
 import { confirmUninstall, installBinDirs, removeTargets, uninstallListing, uninstallTargets } from './uninstall.ts';
 import pkg from '../../package.json' with { type: 'json' };
-import skill from '../../skills/floorplan/SKILL.md' with { type: 'text' };
 
 const HELP = `floorplan: plan with your agent in the browser
 
@@ -79,7 +78,6 @@ const IDLE_MS = 30 * 60_000;
 const VERSION = pkg.version;
 /** The checkout this runs from, when it isn't the binary */
 const CHECKOUT = join(import.meta.dir, '..', '..');
-const SKILLS_DIR = join(homedir(), '.claude', 'skills');
 
 const STOPPED =
   "STOPPED — the user stopped the planner. Stop listening, and don't start it again unless they ask. Nothing sent was lost.";
@@ -171,10 +169,11 @@ const fromCheckout = (what: string): PlannerError =>
 /** `floorplan setup`: the skill, from the binary. */
 function setup(): void {
   if (!isBinary()) throw fromCheckout('`bun run install-local` links its skill');
-  const result = installSkill(skill, SKILLS_DIR);
-  const dir = home(join(SKILLS_DIR, 'floorplan'));
-  if (result === 'linked') console.log(`Left ${dir}: it links to a checkout (bun run uninstall-local there first).`);
-  else console.log(result === 'written' ? `Installed the skill in ${dir}.` : `The skill in ${dir} is current.`);
+  const dirs = skillsDirs();
+  const result = installSkill(SKILL_TEXT, dirs);
+  const where = dirs.map((dir) => home(join(dir, 'floorplan'))).join(' and ');
+  if (result === 'linked') console.log(`Left ${where}: one links to a checkout (bun run uninstall-local there first).`);
+  else console.log(result === 'written' ? `Installed the skill in ${where}.` : `The skill in ${where} is current.`);
 }
 
 /** `floorplan update`: the latest release over this binary, its skill, and every planner restarted. */
@@ -211,7 +210,7 @@ async function workingPlans(): Promise<string[]> {
 /** `floorplan uninstall`: the PATH link, the skill and ~/.floorplan, after asking. Plans stay. */
 async function uninstall(yes: boolean): Promise<void> {
   if (!isBinary()) throw fromCheckout('`bun run uninstall-local` there removes its links');
-  const targets = uninstallTargets({ home: plannerHome(), skillsDir: SKILLS_DIR, binDirs: installBinDirs() });
+  const targets = uninstallTargets({ home: plannerHome(), skillsDirs: skillsDirs(), binDirs: installBinDirs() });
   if (targets.length === 0) return console.log('Nothing of floorplan is left to remove.');
   console.log(uninstallListing(targets, home, await workingPlans()));
   console.log('');

@@ -25,7 +25,7 @@ import {
   watchStamp,
 } from './actions.ts';
 import { onKeyDown, runKey } from './keys.ts';
-import { loadWhisper, refreshMics, voiceBusy } from './voice/actions.ts';
+import { loadIntegrations, refreshMics, voiceBusy } from './voice/actions.ts';
 import { App } from './components/App.tsx';
 import { getState, initialState, update, usePlanner } from './store.ts';
 import { faviconHref, unseenFaviconHref } from '../shared/mark.ts';
@@ -95,7 +95,7 @@ window.addEventListener('unhandledrejection', (event) => recordError('script', e
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void refreshMics());
 void watchStamp();
 // the mic shows whether Whisper is set up; Integrations asks again whenever it opens
-void loadWhisper();
+void loadIntegrations();
 
 const root = document.getElementById('root')!;
 createRoot(root).render(

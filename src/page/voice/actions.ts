@@ -5,7 +5,7 @@
 // `listen` prints "(dictated: may contain mishearings)".
 import { cleanWords, insertAt, type Unsure } from '../../shared/voice.ts';
 import { errorOf } from '../../shared/text.ts';
-import type { Integrations, WhisperStatus } from '../../shared/types.ts';
+import type { Integrations, SkillStatus, WhisperStatus } from '../../shared/types.ts';
 import { api, closed, saveSettings, setEditText, setMessage, setPickText } from '../actions.ts';
 import {
   getState,
@@ -43,12 +43,12 @@ const setVoice = (change: Partial<VoiceState>): void => update((state) => ({ voi
 /** A take is being recorded or transcribed: the page doesn't reload or switch plans under it */
 export const voiceBusy = (state: PageState): boolean => state.voice.phase !== 'idle';
 
-// ---- Whisper's setup and the Integrations dialog ----
+// ---- the Integrations dialog: Whisper's setup and the agent skills ----
 
-export async function loadWhisper(): Promise<WhisperStatus | null> {
+export async function loadIntegrations(): Promise<WhisperStatus | null> {
   try {
-    const { whisper } = await api<Integrations>('GET', '/api/integrations');
-    update({ whisper });
+    const { whisper, skill } = await api<Integrations>('GET', '/api/integrations');
+    update({ whisper, skill });
     return whisper;
   } catch {
     return null;
@@ -58,7 +58,7 @@ export async function loadWhisper(): Promise<WhisperStatus | null> {
 /** `focus`: what it's opened for; 'whisper' (the mic, voice not set up) opens that card */
 export function openIntegrations(focus: 'whisper' | null = null): void {
   update({ integrationsOpen: true, integrationsFocus: focus });
-  void loadWhisper();
+  void loadIntegrations();
 }
 
 /** Closing it (Done, ×, Esc) throws away a Try it take still on */
@@ -68,9 +68,19 @@ export function closeIntegrations(): void {
   update({ integrationsOpen: false, tryResult: null });
 }
 
+/** The skill card's Install or Update; its failure is the card's to show */
+export async function installAgentSkills(): Promise<void> {
+  const { skill } = await api<{ skill: SkillStatus }>('POST', '/api/skill');
+  update({ skill });
+}
+
+/** Whether the skill card has something for the reader to do: install it, or update it */
+export const skillNeedsYou = (skill: SkillStatus | null): boolean =>
+  !!skill && !skill.fromCheckout && (skill.state === 'missing' || skill.state === 'stale');
+
 export async function pickModel(whisperModel: string): Promise<void> {
   await saveSettings({ whisperModel });
-  await loadWhisper();
+  await loadIntegrations();
 }
 
 // ---- microphones ----
@@ -115,7 +125,7 @@ async function startVoice(asked?: VoiceTarget): Promise<void> {
   const target = asked ?? targetNow(state);
   if (voiceBusy(state) || (target !== 'try' && closed(state.view))) return;
   // asked fresh: a model installed a moment ago counts
-  const whisper = state.whisper?.state === 'ready' ? state.whisper : await loadWhisper();
+  const whisper = state.whisper?.state === 'ready' ? state.whisper : await loadIntegrations();
   if (whisper?.state !== 'ready') return openIntegrations('whisper');
   let caret = 0;
   if (target !== 'try') {

@@ -44,7 +44,7 @@ import {
   stepZoom,
 } from '../actions.ts';
 import { usePlanner } from '../store.ts';
-import { openIntegrations } from '../voice/actions.ts';
+import { openIntegrations, skillNeedsYou } from '../voice/actions.ts';
 import { PanelToggle } from './PanelToggle.tsx';
 
 const THEME_OPTIONS: ThemeOption[] = THEMES.map(({ name, bg, accent }) => ({ name, bg, accent }));
@@ -133,19 +133,27 @@ function MoreMenu() {
   const updateCheck = usePlanner((state) => state.settings.updateCheck);
   // turning checks off hides it at once; the server stops sending it with the next stamp
   const newRelease = usePlanner((state) => (state.settings.updateCheck ? state.newRelease : null));
+  // the /floorplan skill missing or out of date: the mark leads to Integrations…, where the card fixes it
+  const skillNeeded = usePlanner((state) => (skillNeedsYou(state.skill) ? state.skill!.state : null));
   const trigger = (
     <span className='relative inline-flex'>
       <Ellipsis size={16} />
       {newRelease && <span id='update-dot' className='absolute -top-1 -right-1 size-2 rounded-full bg-accent' />}
+      {skillNeeded && !newRelease && (
+        <span id='skill-dot' className='absolute -top-1 -right-1 size-2 rounded-full bg-risk' />
+      )}
     </span>
   );
+  const label = [
+    'More',
+    newRelease && `floorplan ${newRelease} is out`,
+    skillNeeded &&
+      (skillNeeded === 'stale' ? 'the /floorplan skill is out of date' : 'the /floorplan skill is missing'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <Menu
-      id='more-btn'
-      label={newRelease ? `More · floorplan ${newRelease} is out` : 'More'}
-      trigger={trigger}
-      className='w-[260px]'
-    >
+    <Menu id='more-btn' label={label} trigger={trigger} className='w-[260px]'>
       {newRelease && (
         <>
           <MenuItem
@@ -168,7 +176,10 @@ function MoreMenu() {
         Keyboard shortcuts
       </MenuItem>
       <MenuItem id='integrations' icon={<Plug size={14} />} onSelect={() => openIntegrations()}>
-        Integrations…
+        <span className='flex items-center gap-2'>
+          Integrations…
+          {skillNeeded && <span data-part='skill-mark' className='dot [--dot:var(--risk)]' />}
+        </span>
       </MenuItem>
       <MenuItem id='report-issue' icon={<Bug size={14} />} onSelect={openReport}>
         Report an issue…

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bump } from '../scripts/release.ts';
-import { ASSET, installSkill, isNewer, latestRelease, parseRelease, replaceBinary } from '../src/cli/update.ts';
+import { ASSET, isNewer, latestRelease, parseRelease, replaceBinary } from '../src/cli/update.ts';
 import { tempRoot } from './helpers.ts';
 
 const PREFIX = 'https://github.com/miha53cevic/floorplan/releases/download/';
@@ -97,27 +97,6 @@ describe('downloading a release', () => {
   test('a release whose binary is elsewhere is refused', async () => {
     const { latest } = github('0.2.0', '0.2.0');
     await expect(latestRelease(latest)).rejects.toThrow('has no');
-  });
-});
-
-describe('installSkill', () => {
-  test('writes the skill, then finds it current', () => {
-    const skills = join(tempRoot(), 'skills');
-    expect(installSkill('one', skills)).toBe('written');
-    expect(installSkill('one', skills)).toBe('unchanged');
-    expect(installSkill('two', skills)).toBe('written');
-    expect(readFileSync(join(skills, 'floorplan', 'SKILL.md'), 'utf8')).toBe('two');
-  });
-  test("leaves a checkout's link alone", () => {
-    const root = tempRoot();
-    const checkout = join(root, 'checkout');
-    mkdirSync(checkout);
-    writeFileSync(join(checkout, 'SKILL.md'), 'mine');
-    const skills = join(root, 'skills');
-    mkdirSync(skills);
-    symlinkSync(checkout, join(skills, 'floorplan'));
-    expect(installSkill('theirs', skills)).toBe('linked');
-    expect(readFileSync(join(checkout, 'SKILL.md'), 'utf8')).toBe('mine');
   });
 });
 

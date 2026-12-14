@@ -210,5 +210,15 @@ export type WhisperStatus = {
   model: string | null;
 };
 
-/** The integrations' setup: Whisper's only, for now */
-export type Integrations = { whisper: WhisperStatus };
+/** The /floorplan skill in the agents' skills folders, as the Integrations dialog shows it (cli/skill.ts) */
+export type SkillStatus = {
+  /** installed: current in every folder · stale: older, or in only some · missing: in none · linked: a checkout's */
+  state: 'installed' | 'stale' | 'missing' | 'linked';
+  /** The folders, as the reader would type them (`~/.claude/skills`) */
+  where: string[];
+  /** Run from a checkout: it installs with `bun run install-local`, not from the card */
+  fromCheckout: boolean;
+};
+
+/** The integrations' setup, each found fresh on every ask */
+export type Integrations = { whisper: WhisperStatus; skill: SkillStatus };

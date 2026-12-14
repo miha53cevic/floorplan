@@ -15,7 +15,7 @@ macOS (Apple silicon):
 curl -fsSL https://raw.githubusercontent.com/miha53cevic/floorplan/main/install.sh | sh
 ```
 
-Installs the `floorplan` command and the `/floorplan` skill. Update later with `floorplan update`. Once a day the planner asks GitHub whether a newer release is out and marks the ⋯ menu when one is; ⋯ → Check for updates turns that off.
+Installs the `floorplan` command and the `/floorplan` skill (in `~/.claude/skills` and the shared `~/.agents/skills`; ⋯ → Integrations… shows whether it's there and current). Update later with `floorplan update`. Once a day the planner asks GitHub whether a newer release is out and marks the ⋯ menu when one is; ⋯ → Check for updates turns that off.
 
 ## Use it
 
