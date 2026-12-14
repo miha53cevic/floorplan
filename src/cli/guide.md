@@ -151,8 +151,11 @@ run in a browser (no web UI, native code): then the real rendered markup with a 
 behaviour being decided, or a switch between rendered states.
 <!-- /mocks:live -->
 
-Plans may load scripts from their `.assets/` folder. When a decision changes the mock, have your
-script redraw it from the picked option, and from the recommended one while nothing is checked.
+Plans may load scripts from their `.assets/` folder, as classic scripts: bundle to an IIFE and load
+it with `<script src="<name>.assets/mock.js">`, never `type="module"`. The plan's frame has no
+origin, so a module script from `.assets/` is blocked and the mock stays empty. When a decision
+changes the mock, have your script redraw it from the picked option, and from the recommended one
+while nothing is checked.
 
 Try first, pick after: a visual option is a `<label>`, so any click on its mock picks it. Mocks
 inside options stay static. To let the user try the options, put one interactive preview above the
