@@ -648,6 +648,25 @@ describe('keys, as lens has them', () => {
     await until(() => $$('[data-part=key-row]').length === 0, 'the keys closed');
   });
 
+  test('a closing dialog keeps its content until its exit has played', async () => {
+    let finish = () => {};
+    const exit = { finished: new Promise<void>((resolve) => (finish = resolve)) };
+    const proto = HTMLElement.prototype as unknown as { getAnimations?: () => unknown[] };
+    const before = proto.getAnimations;
+    proto.getAnimations = () => [exit];
+    try {
+      await key('body', '?');
+      await until(() => $$('[data-part=key-row]').length > 5, 'the keys');
+      await click('[data-part=keys-close]');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect($$('[data-part=key-row]').length).toBeGreaterThan(5);
+      finish();
+      await until(() => $$('[data-part=key-row]').length === 0, 'the keys gone after the exit');
+    } finally {
+      proto.getAnimations = before;
+    }
+  });
+
   test('a click on the dim closes a dialog; a drag out of it that ends there doesn’t', async () => {
     await key('body', '?');
     await until(() => $$('[data-part=key-row]').length > 5, 'the keys');

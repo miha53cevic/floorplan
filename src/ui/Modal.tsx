@@ -1,8 +1,10 @@
 // Every planner dialog: a modal <dialog> with a fixed header (title, a muted line), a body that is the only part that
 // scrolls, and a fixed footer (its buttons). It shows with showModal() and closes with close(); Esc, and a click on the dim
 // around it, call onClose. The click counts only when the press began on the dim too: a drag that selects text in a field
-// and ends outside clicks the dialog as well. Without showModal (happy-dom) it falls back to the open attribute. What's inside mounts only while it's open, so each opening
-// starts fresh. On opening it focuses the element marked data-autofocus, else the footer's first enabled button: never
+// and ends outside clicks the dialog as well. Without showModal (happy-dom) it falls back to the open attribute. What's
+// inside mounts as it opens and unmounts once its exit has played (getAnimations: at once with less motion, or in
+// happy-dom), so each opening starts fresh; through the exit it shows the props it last had open, since a closed
+// dialog's parent passes null children. On opening it focuses the element marked data-autofocus, else the footer's first enabled button: never
 // the body, which a browser would pick first because a scroller is focusable (React's autoFocus runs before showModal
 // and is lost). The lines under the header and over the footer show only while the body has text hidden under them.
 //
@@ -38,7 +40,16 @@ interface ModalProps {
   children: ReactNode;
 }
 
-export function Modal({ open, onClose, part, width = 'sm', title, description, footer, data, children }: ModalProps) {
+export function Modal(props: ModalProps) {
+  const { open, onClose, part, width = 'sm' } = props;
+  // the content stays mounted from opening until the exit has played
+  const [shown, setShown] = useState(open);
+  if (open && !shown) setShown(true);
+  // what it shows: the props while open, the last open ones while it plays its exit (a closed dialog's parent passes
+  // null children and its closed title), the current ones once it's gone
+  const last = useRef(props);
+  if (open) last.current = props;
+  const { title, description, footer, data, children } = open || shown ? last.current : props;
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const pressedDim = useRef(false);
@@ -54,7 +65,18 @@ export function Modal({ open, onClose, part, width = 'sm', title, description, f
         dialog.querySelector<HTMLElement>('[data-part="modal-foot"] button:not(:disabled)');
       first?.focus();
     }
-    if (!open && dialog.open) dialog.close();
+    if (open) return;
+    // closed by us, or already by the browser (Esc): either way its exit transitions are running now
+    if (dialog.open) dialog.close();
+    const exits = dialog.getAnimations?.() ?? [];
+    let cancelled = false;
+    Promise.all(exits.map((exit) => exit.finished)).then(
+      () => !cancelled && setShown(false),
+      () => {}, // reopened mid-exit: the transition was cancelled, and the content stays
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   const measure = () => {
@@ -88,7 +110,7 @@ export function Modal({ open, onClose, part, width = 'sm', title, description, f
       onClick={(event) => pressedDim.current && event.target === event.currentTarget && onClose()}
       className={`${DIALOG} ${WIDTH[width]} overflow-hidden [&[open]]:flex [&[open]]:flex-col`}
     >
-      {open && (
+      {shown && (
         <form method='dialog' className='flex min-h-0 flex-1 flex-col' onSubmit={(event) => event.preventDefault()}>
           <div
             data-part='modal-head'
