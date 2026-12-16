@@ -465,20 +465,23 @@ function reveal(selector: string): void {
   if (element) flash(element);
 }
 
-/** Scrolls an element's top to just below the frame's top, and rings it for a moment. */
+/**
+ * Scrolls an element's top to just below the top of whatever holds it, and rings it for a moment. Not
+ * window.scrollTo: a plan whose body or main is its own scrolling box (a page's `html, body { height: 100%;
+ * overflow-x: hidden }`) has no window scroll, and the ring would play off screen.
+ */
 export function flash(element: Element): void {
-  // not scrollIntoView's `start`: flush to the edge, it cuts off the ring (outline-offset 4px)
-  const top = element.getBoundingClientRect().top + window.scrollY - FLASH_GAP;
-  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   element.classList.remove(`${PREFIX}-flash`);
   void (element as HTMLElement).offsetWidth;
+  // the class first: it carries the scroll-margin that keeps the ring (outline-offset 4px) clear of the edge
   element.classList.add(`${PREFIX}-flash`);
+  element.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 /** Room under the plan, so its last lines scroll clear of the planner's dock (the composer over the pane's bottom) */
 const DOCK_ROOM = 200;
 
-/** The room left above a block flash() scrolls to */
+/** The room left above a block flash() scrolls to (the flash class's scroll-margin) */
 export const FLASH_GAP = 16;
 
 const STYLE = `
@@ -507,7 +510,7 @@ html { padding-bottom: ${DOCK_ROOM}px !important; }
 .${PREFIX}-hover { outline: 2px dashed #8fb3ff !important; outline-offset: 2px; cursor: crosshair !important; }
 .${PREFIX}-changed:not(.app-mock) { box-shadow: inset 3px 0 0 #e0b45c !important; padding-left: 12px; }
 .app-mock.${PREFIX}-changed { box-shadow: -4px 0 0 0 #e0b45c !important; }
-.${PREFIX}-flash { animation: ${PREFIX}-flash 1.2s ease-out; }
+.${PREFIX}-flash { animation: ${PREFIX}-flash 1.2s ease-out; scroll-margin-top: ${FLASH_GAP}px; }
 @keyframes ${PREFIX}-flash { 0%, 40% { outline: 3px solid #8fb3ff; outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
 .${PREFIX}-quote { position: absolute; z-index: 2147483647; height: 26px; padding: 0 10px; border-radius: 5px;
   border: 0; background: #8fb3ff; color: #1b1e24; font: 600 12px ui-sans-serif, system-ui, sans-serif;

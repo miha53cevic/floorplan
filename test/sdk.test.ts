@@ -169,19 +169,15 @@ describe('changed since the previous revision', () => {
 });
 
 describe('stepping to a block', () => {
-  test('flash() scrolls its top to just below the frame’s top, and rings it', () => {
+  test('flash() scrolls the block into view in whatever box holds it, ringed and clear of the edge', () => {
     load('<main><p id="x">x</p></main>');
     const element = document.getElementById('x')!;
-    element.getBoundingClientRect = () => ({ top: 500 }) as DOMRect;
-    const calls: ScrollToOptions[] = [];
-    const scrollTo = window.scrollTo;
-    window.scrollTo = ((options: ScrollToOptions) => calls.push(options)) as typeof window.scrollTo;
-    try {
-      sdk.flash(element);
-    } finally {
-      window.scrollTo = scrollTo;
-    }
-    expect(calls).toEqual([{ top: window.scrollY + 500 - sdk.FLASH_GAP, behavior: 'smooth' }]);
+    const calls: { options: ScrollIntoViewOptions; flashed: boolean }[] = [];
+    element.scrollIntoView = ((options: ScrollIntoViewOptions) =>
+      calls.push({ options, flashed: element.classList.contains('__lp-flash') })) as typeof element.scrollIntoView;
+    sdk.flash(element);
+    // the flash class carries the scroll-margin, so it must be on before the scroll
+    expect(calls).toEqual([{ options: { block: 'start', behavior: 'smooth' }, flashed: true }]);
     expect(element.classList.contains('__lp-flash')).toBe(true);
   });
 });

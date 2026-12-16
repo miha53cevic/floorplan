@@ -62,6 +62,8 @@ meaning, and ask when a word doesn't fit rather than building on it.
 - Give an SVG chart a `viewBox` about the width it's shown at, so its text reads at the page's size.
 - Give sections an `id` or a heading: comments and the changed-since marks find blocks by them.
 - No layout that scrolls sideways: `minmax(0, 1fr)` columns, `min-width: 0`, wrap long code.
+- Let the page scroll: no full-height layout with its own scrolling box. A mock of a full-height
+  app gets a fixed height inside `.app-mock`, not the plan's body.
 - Everything stays in `main`'s 1152px column, text and wide content alike: a wide table, mock or
   diagram is laid out at the column's width. A plan that is mostly a mock of the whole app at its
   real width, or a big board: `<main class="full">`, the window's width. Not for one wide table.
