@@ -1,5 +1,5 @@
 // An image on its own, as big as the window allows (fit, never upscaled), over the dimmed page, with × in its corner.
-// Esc, ×, or a click on the dim closes it. A modal <dialog> with Modal's scrim and fade, and none of its header, body
+// Esc, ×, or a click on the dim closes it (a press that began on the dim, as in Modal). A modal <dialog> with Modal's scrim and fade, and none of its header, body
 // or footer. Without showModal (happy-dom) it falls back to the open attribute.
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -10,6 +10,7 @@ const DIALOG =
 /** `src`: the image shown, null when closed */
 export function Lightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedDim = useRef(false);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -29,7 +30,8 @@ export function Lightbox({ src, onClose }: { src: string | null; onClose: () => 
       className={DIALOG}
       onClose={onClose}
       // the dialog itself is only the dim around the image
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onPointerDown={(event) => (pressedDim.current = event.target === event.currentTarget)}
+      onClick={(event) => pressedDim.current && event.target === event.currentTarget && onClose()}
     >
       {src && (
         <div className='relative'>

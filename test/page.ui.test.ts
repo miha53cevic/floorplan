@@ -647,6 +647,19 @@ describe('keys, as lens has them', () => {
     await click('[data-part=keys-close]');
     await until(() => $$('[data-part=key-row]').length === 0, 'the keys closed');
   });
+
+  test('a click on the dim closes a dialog; a drag out of it that ends there doesn’t', async () => {
+    await key('body', '?');
+    await until(() => $$('[data-part=key-row]').length > 5, 'the keys');
+    const dialog = must('[data-part=keys]');
+    fireEvent.pointerDown(must('[data-part=keys-list]'));
+    fireEvent.click(dialog);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect($$('[data-part=key-row]').length).toBeGreaterThan(5);
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(dialog);
+    await until(() => $$('[data-part=key-row]').length === 0, 'the keys closed');
+  });
 });
 
 describe('UI size', () => {

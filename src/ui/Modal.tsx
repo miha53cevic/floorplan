@@ -1,6 +1,7 @@
 // Every planner dialog: a modal <dialog> with a fixed header (title, a muted line), a body that is the only part that
-// scrolls, and a fixed footer (its buttons). It shows with showModal() and closes with close(); Esc calls onClose. Without
-// showModal (happy-dom) it falls back to the open attribute. What's inside mounts only while it's open, so each opening
+// scrolls, and a fixed footer (its buttons). It shows with showModal() and closes with close(); Esc, and a click on the dim
+// around it, call onClose. The click counts only when the press began on the dim too: a drag that selects text in a field
+// and ends outside clicks the dialog as well. Without showModal (happy-dom) it falls back to the open attribute. What's inside mounts only while it's open, so each opening
 // starts fresh. On opening it focuses the element marked data-autofocus, else the footer's first enabled button: never
 // the body, which a browser would pick first because a scroller is focusable (React's autoFocus runs before showModal
 // and is lost). The lines under the header and over the footer show only while the body has text hidden under them.
@@ -20,7 +21,7 @@ const WIDTH = {
 
 interface ModalProps {
   open: boolean;
-  /** Esc, and whatever the footer's buttons do to close it */
+  /** Esc, a click on the dim, and whatever the footer's buttons do to close it */
   onClose: () => void;
   /** data-part on the <dialog> */
   part: string;
@@ -40,6 +41,7 @@ interface ModalProps {
 export function Modal({ open, onClose, part, width = 'sm', title, description, footer, data, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const pressedDim = useRef(false);
   const [edges, setEdges] = useState({ top: false, bottom: false });
 
   useEffect(() => {
@@ -81,6 +83,9 @@ export function Modal({ open, onClose, part, width = 'sm', title, description, f
       {...data}
       open={open && !ref.current?.showModal ? true : undefined}
       onClose={onClose}
+      // the form fills the dialog, so a target of the dialog itself is the dim
+      onPointerDown={(event) => (pressedDim.current = event.target === event.currentTarget)}
+      onClick={(event) => pressedDim.current && event.target === event.currentTarget && onClose()}
       className={`${DIALOG} ${WIDTH[width]} overflow-hidden [&[open]]:flex [&[open]]:flex-col`}
     >
       {open && (
