@@ -1,8 +1,9 @@
 // The chat, as a thread: your sends are bubbles on the right (the message, then the decisions and the
 // comments under their own headers), the agent's replies open prose on the left, a rule above the reply
-// that moved the plan to a new revision; then what the agent is doing now. Comments not sent yet are the
+// that moved the plan to a new revision; then what the agent is doing now. Attached files show after the message
+// (and under a comment's text) as thumbnails and chips (Dock/Attachments.tsx). Comments not sent yet are the
 // dock's tray and the plan's pins, not here.
-import { Clock, Hammer, MessageSquare, Mic, Power, SquareCheck } from 'lucide-react';
+import { Clock, Hammer, MessageSquare, Mic, Paperclip, Power, SquareCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CopyCommand } from '../../../ui/CopyCommand.tsx';
 import { Skeleton } from '../../../ui/Skeleton.tsx';
@@ -18,6 +19,8 @@ import { useAgent } from '../../hooks/useAgent.ts';
 import { Markdown } from '../../markdown.tsx';
 import { usePlanner } from '../../store.ts';
 import { Receipt } from './Receipt.tsx';
+import { AttachmentTile } from '../Dock/Attachments.tsx';
+import type { Attachment } from '../../../shared/types.ts';
 
 type UserEntry = Extract<ConversationEntry, { from: 'user' }>;
 type AgentEntry = Extract<ConversationEntry, { from: 'agent' }>;
@@ -56,6 +59,25 @@ const Dictated = () => (
   </span>
 );
 
+const Tiles = ({ attachments }: { attachments: Attachment[] }) => (
+  <div data-part='sent-attachments' className='flex flex-wrap gap-2'>
+    {attachments.map((attachment) => (
+      <AttachmentTile key={attachment.id} attachment={attachment} big />
+    ))}
+  </div>
+);
+
+function Attachments({ attachments }: { attachments: Attachment[] }) {
+  return (
+    <div className='flex flex-col gap-2'>
+      <Header icon={<Paperclip size={13} />} className='text-muted'>
+        {plural(attachments.length, 'attachment')}
+      </Header>
+      <Tiles attachments={attachments} />
+    </div>
+  );
+}
+
 function Comments({ entry }: { entry: UserEntry }) {
   return (
     <div className='flex flex-col gap-2'>
@@ -75,6 +97,11 @@ function Comments({ entry }: { entry: UserEntry }) {
             {comment.dictated && <Dictated />}
             {comment.text}
           </span>
+          {comment.attachments?.length ? (
+            <div className='mt-1'>
+              <Tiles attachments={comment.attachments} />
+            </div>
+          ) : null}
         </div>
       ))}
     </div>
@@ -101,6 +128,7 @@ function Sent({ entry, queued = false }: { entry: UserEntry; queued?: boolean })
         {entry.message}
       </div>
     ),
+    entry.attachments?.length && <Attachments key='attachments' attachments={entry.attachments} />,
     entry.decided.length > 0 && <Decisions key='decided' entry={entry} />,
     entry.comments.length > 0 && <Comments key='comments' entry={entry} />,
   ].filter(Boolean);

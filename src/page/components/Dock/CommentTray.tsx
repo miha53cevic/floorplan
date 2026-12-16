@@ -2,7 +2,7 @@
 // composer's card, folded until its comments chip unfolds it. A row opens its comment in the composer to
 // edit, × removes it. The one being edited has none: the composer has Delete for that, and its mode chip's
 // × (back to the message) sits just below, where a second × would read as the same thing.
-import { X } from 'lucide-react';
+import { Paperclip, X } from 'lucide-react';
 import { IconButton } from '../../../ui/IconButton.tsx';
 import { cn } from '../../../ui/cn.ts';
 import { removeComment, startEdit } from '../../actions.ts';
@@ -50,6 +50,16 @@ export function CommentList() {
           >
             {comment.text}
           </button>
+          {comment.attachments?.length ? (
+            <span
+              data-part='comment-attachments'
+              aria-label={`${comment.attachments.length} attached`}
+              className='inline-flex flex-none items-center gap-1 text-xs text-muted'
+            >
+              <Paperclip size={12} />
+              {comment.attachments.length}
+            </span>
+          ) : null}
           {editing === comment.id ? (
             <span aria-hidden className='size-control-xs flex-none' />
           ) : (

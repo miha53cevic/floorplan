@@ -107,6 +107,10 @@ export type PageState = {
   dictated: Partial<Record<VoiceBox, true>>;
   /** The queued comment being rewritten, and its text so far */
   editing: { id: string; text: string } | null;
+  /** What the composer says it left out of the last attach (too big); null once dismissed, or on the next attach or send */
+  attachRefused: string | null;
+  /** The image the lightbox shows (its URL); null when it's closed */
+  lightbox: string | null;
   /** The drawer's side: shown when it's open (settings.railOpen), and the one it opens on */
   drawerTab: DrawerTab;
   /** Agent replies that came while the chat wasn't open: the dock's peek shows the latest; 0 once seen or dismissed */
@@ -173,6 +177,8 @@ export const initialState = (settings: Settings = DEFAULT_SETTINGS): PageState =
   openMark: null,
   dictated: {},
   editing: null,
+  attachRefused: null,
+  lightbox: null,
   drawerTab: 'chat',
   unseenReplies: 0,
   trayOpen: false,

@@ -5,10 +5,14 @@ import type { Answers, Decision, PlanView, SendKind, Target } from '../shared/ty
 import { clearKinds, describeKinds } from './clear.ts';
 import { exportPlan } from './export.ts';
 import { checkName, PlannerError } from './paths.ts';
+import { isImage, MAX_ATTACHMENT_BYTES } from '../shared/attachments.ts';
 import {
+  addAttachment,
   addComment,
   editComment,
+  findAttachment,
   listPlans,
+  removeAttachment,
   removeComment,
   reply,
   revisionHtml,
@@ -57,6 +61,15 @@ async function bytes(request: Request, max: number): Promise<Uint8Array> {
 }
 
 const isString = (value: unknown): value is string => typeof value === 'string';
+
+/** The `x-filename` header: the page encodes it (headers are ASCII); a broken one is just “file” */
+function headerName(value: string | null): string {
+  try {
+    return decodeURIComponent(value ?? '').replace(/[\0-\x1f/\\]/g, '_');
+  } catch {
+    return 'file';
+  }
+}
 
 function commentText(value: unknown): string {
   const text = isString(value) ? value.trim().slice(0, 8000) : '';
@@ -332,6 +345,60 @@ const ROUTES: Route[] = [
       removeComment(server.root, name, id);
       server.bump();
       return json({ ok: true });
+    },
+  },
+  {
+    method: 'POST',
+    path: 'plans/:name/attachments',
+    handler: async (server, request, url, { name }) => {
+      const comment = url.searchParams.get('comment');
+      const kind = url.searchParams.get('for');
+      if (!comment && kind !== 'message' && kind !== 'pick') throw new PlannerError('for must be message or pick');
+      const data = await bytes(request, MAX_ATTACHMENT_BYTES).catch((error: unknown) => {
+        throw error instanceof PlannerError ? new PlannerError('the file is over the 20 MB limit') : error;
+      });
+      const attachment = addAttachment(
+        server.root,
+        name,
+        data,
+        (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase(),
+        headerName(request.headers.get('x-filename')),
+        comment ? { comment } : (kind as 'message' | 'pick'),
+      );
+      server.bump();
+      return json(attachment);
+    },
+  },
+  {
+    method: 'DELETE',
+    path: 'plans/:name/attachments/:id',
+    handler: (server, _request, _url, { name, id }) => {
+      removeAttachment(server.root, name, id);
+      server.bump();
+      return json({ ok: true });
+    },
+  },
+  {
+    method: 'GET',
+    path: 'plans/:name/attachments/:id',
+    handler: (server, _request, _url, { name, id }) => {
+      const found = findAttachment(server.root, name, id);
+      if (!found) return fail('no such attachment', 404);
+      const { attachment, path } = found;
+      const image = isImage(attachment);
+      return new Response(Bun.file(path), {
+        headers: {
+          'content-type': image ? attachment.type : 'application/octet-stream',
+          // an image is shown; anything else is saved, never rendered by the browser
+          ...(!image && {
+            'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+          }),
+          // an SVG opened on its own runs nothing
+          'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'private, max-age=31536000, immutable',
+        },
+      });
     },
   },
   {

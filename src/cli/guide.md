@@ -32,6 +32,9 @@ and the older prints `STOPPED` and exits.
 A message or comment marked `(dictated: may contain mishearings)` was spoken: read it for its
 meaning, and ask when a word doesn't fit rather than building on it.
 
+Files the user attached are listed by path, under `## Attachments` for the message and as
+`Attached:` under a comment: open each one (screenshots, logs) before you act on what it's about.
+
 ## Writing the plan
 
 - Plain HTML, self-contained. Start from:

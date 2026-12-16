@@ -1,21 +1,27 @@
 // A plan's state on disk. Everything is synchronous: the server is one process, so one mutation
-// runs whole before the next starts, with no locks.
+// runs whole before the next starts, with no locks. Attached files live beside the state, in
+// `attachments/<id>[.<ext>]`: waiting in `attachments` (the message's, or the comment being written's),
+// on a queued comment, then in a delivery and the conversation once sent. They stay until a clear.
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   Answers,
+  AttachFor,
+  Attachment,
   Comment,
   Decision,
   Delivery,
   PlanState,
+  PendingAttachment,
   PlanSummary,
   SendKind,
   Target,
 } from '../shared/types.ts';
 import { answerLabel, changedAnswers, openRequired } from '../shared/answers.ts';
+import { MAX_ATTACHMENT_BYTES } from '../shared/attachments.ts';
 import { isClosed } from '../shared/status.ts';
-import { checkName, planFile, PlannerError, plansDir, stateDir } from './paths.ts';
+import { checkName, inside, planFile, PlannerError, plansDir, relPath, stateDir } from './paths.ts';
 
 const emptyState = (): PlanState => ({
   version: 1,
@@ -25,6 +31,7 @@ const emptyState = (): PlanState => ({
   answers: {},
   defaults: {},
   queue: [],
+  attachments: [],
   outbox: [],
   handing: [],
   conversation: [],
@@ -139,10 +146,14 @@ function requireOpen(root: string, name: string): void {
   }
 }
 
+/** A new comment; what was attached while it was written (`for: 'pick'`) goes onto it. */
 export function addComment(root: string, name: string, target: Target, text: string, dictated = false): Comment {
   requireOpen(root, name);
-  const comment: Comment = { id: newId(), target, text, at: now(), ...(dictated && { dictated: true as const }) };
+  let comment: Comment = { id: newId(), target, text, at: now(), ...(dictated && { dictated: true as const }) };
   change(root, name, (state) => {
+    const attachments = state.attachments.filter((pending) => pending.for === 'pick').map(sent);
+    if (attachments.length) comment = { ...comment, attachments };
+    state.attachments = state.attachments.filter((pending) => pending.for !== 'pick');
     state.queue.push(comment);
   });
   return comment;
@@ -164,8 +175,114 @@ export function editComment(root: string, name: string, id: string, text: string
 export function removeComment(root: string, name: string, id: string): PlanState {
   requireOpen(root, name);
   return change(root, name, (state) => {
+    for (const attachment of state.queue.find((comment) => comment.id === id)?.attachments ?? []) {
+      dropFile(root, name, attachment);
+    }
     state.queue = state.queue.filter((comment) => comment.id !== id);
   });
+}
+
+const attachmentsDir = (root: string, name: string): string => join(stateDir(root, name), 'attachments');
+
+/** The reader's file name's extension when it's plain (1–10 letters or digits), so the agent's tools know the kind */
+function extensionOf(filename: string): string {
+  const match = /\.([A-Za-z0-9]{1,10})$/.exec(filename);
+  return match ? `.${match[1]!.toLowerCase()}` : '';
+}
+
+/** A pending attachment as it's sent: without what it waited for */
+const sent = ({ for: _for, ...attachment }: PendingAttachment): Attachment => attachment;
+
+/** An attachment's file, only ever inside its plan's attachments folder */
+function attachmentFile(root: string, name: string, attachment: Attachment): string | null {
+  return inside(attachmentsDir(root, name), attachment.file.split('/').pop() ?? '');
+}
+
+function dropFile(root: string, name: string, attachment: Attachment): void {
+  const file = attachmentFile(root, name, attachment);
+  if (file) rmSync(file, { force: true });
+}
+
+/**
+ * A file the reader attached: written to the plan's attachments folder, then waiting for the message or the
+ * comment being written (`to` a kind), or added to a queued comment at once (`to` its id).
+ */
+export function addAttachment(
+  root: string,
+  name: string,
+  data: Uint8Array,
+  type: string,
+  filename: string,
+  to: AttachFor | { comment: string },
+): Attachment {
+  requireOpen(root, name);
+  const shown = filename.trim().slice(0, 200) || 'file';
+  if (data.byteLength === 0) throw new PlannerError(`${shown} is empty`);
+  if (data.byteLength > MAX_ATTACHMENT_BYTES) throw new PlannerError(`${shown} is over the 20 MB limit`);
+  if (typeof to !== 'string' && !readState(root, name).queue.some((comment) => comment.id === to.comment)) {
+    throw new PlannerError('no such comment waiting to be sent');
+  }
+  const id = newId();
+  const dir = attachmentsDir(root, name);
+  const file = join(dir, `${id}${extensionOf(shown)}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, data);
+  const attachment: Attachment = {
+    id,
+    name: shown,
+    type: type.slice(0, 100) || 'application/octet-stream',
+    bytes: data.byteLength,
+    file: relPath(root, file),
+  };
+  change(root, name, (state) => {
+    if (typeof to === 'string') state.attachments.push({ ...attachment, for: to });
+    else
+      state.queue = state.queue.map((comment) =>
+        comment.id === to.comment ? { ...comment, attachments: [...(comment.attachments ?? []), attachment] } : comment,
+      );
+  });
+  return attachment;
+}
+
+/** An attachment not sent yet, taken back: from the waiting ones or a queued comment, and its file deleted. */
+export function removeAttachment(root: string, name: string, id: string): PlanState {
+  requireOpen(root, name);
+  const state = readState(root, name);
+  const attachment = [...state.attachments, ...state.queue.flatMap((comment) => comment.attachments ?? [])].find(
+    (one) => one.id === id,
+  );
+  if (!attachment) throw new PlannerError('no such attachment waiting to be sent');
+  dropFile(root, name, attachment);
+  return change(root, name, (next) => {
+    next.attachments = next.attachments.filter((one) => one.id !== id);
+    next.queue = next.queue.map((comment) =>
+      comment.attachments?.some((one) => one.id === id)
+        ? { ...comment, attachments: comment.attachments.filter((one) => one.id !== id) }
+        : comment,
+    );
+  });
+}
+
+/** Where an attachment of the plan's is on disk, sent or not; null when there's no such one (or its file is gone). */
+export function findAttachment(
+  root: string,
+  name: string,
+  id: string,
+): { attachment: Attachment; path: string } | null {
+  requirePlan(root, name);
+  const state = readState(root, name);
+  const all: Attachment[] = [
+    ...state.attachments,
+    ...state.queue.flatMap((comment) => comment.attachments ?? []),
+    ...state.conversation.flatMap((entry) =>
+      entry.from === 'user'
+        ? [...(entry.attachments ?? []), ...entry.comments.flatMap((comment) => comment.attachments ?? [])]
+        : [],
+    ),
+  ];
+  const attachment = all.find((one) => one.id === id);
+  const path = attachment && attachmentFile(root, name, attachment);
+  return attachment && path && existsSync(path) ? { attachment, path } : null;
 }
 
 /**
@@ -180,8 +297,9 @@ export function send(root: string, name: string, kind: SendKind, message: string
   const state = readState(root, name).revision === 0 ? syncRevision(root, name) : readState(root, name);
   const text = message.trim();
   const changed = changedAnswers(state.decisions, state.answers, state.sentAnswers);
-  if (kind === 'feedback' && !text && state.queue.length === 0 && changed.length === 0) {
-    throw new PlannerError('nothing new to send: add a comment, change an answer or write a message');
+  const attachments = state.attachments.filter((pending) => pending.for === 'message').map(sent);
+  if (kind === 'feedback' && !text && state.queue.length === 0 && changed.length === 0 && !attachments.length) {
+    throw new PlannerError('nothing new to send: add a comment, change an answer, write a message or attach a file');
   }
   // only a build waits on them: talking a required decision through, or ending, never does
   const open = kind === 'build' ? openRequired(state.decisions, state.answers) : [];
@@ -198,10 +316,12 @@ export function send(root: string, name: string, kind: SendKind, message: string
     comments: state.queue,
     message: text,
     ...(dictated && text && { dictated: true as const }),
+    ...(attachments.length > 0 && { attachments }),
     at: now(),
   };
   change(root, name, (next) => {
     next.queue = [];
+    next.attachments = next.attachments.filter((pending) => pending.for !== 'message');
     next.sentAnswers = state.answers;
     next.outbox.push(delivery);
     next.status = kind === 'build' ? 'built' : kind === 'end' ? 'ended' : 'open';
@@ -224,6 +344,7 @@ export function send(root: string, name: string, kind: SendKind, message: string
       comments: state.queue,
       message: text,
       ...(delivery.dictated && { dictated: true as const }),
+      ...(delivery.attachments && { attachments: delivery.attachments }),
     });
   });
   return delivery;

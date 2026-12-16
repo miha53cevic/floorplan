@@ -28,8 +28,33 @@ export type Target = {
   quote: string | null;
 };
 
+/** A file the reader attached to the message or a comment (cli/store.ts addAttachment): kept in the plan's state folder */
+export type Attachment = {
+  id: string;
+  /** the name it had on the reader's disk (or `pasted.png`): only ever shown, never a path */
+  name: string;
+  /** its MIME type: `image/*` shows as a thumbnail, anything else as a chip */
+  type: string;
+  bytes: number;
+  /** repo-relative, `/`-separated: `.floorplan/<plan>/attachments/<id>[.<ext>]` */
+  file: string;
+};
+
+/** Where a file attached while writing waits: the message's, or the new comment's (one pick at a time) */
+export type AttachFor = 'message' | 'pick';
+
+/** An attachment not sent yet, and what it's waiting for */
+export type PendingAttachment = Attachment & { for: AttachFor };
+
 /** `dictated`: some of its text came from voice, so it may hold a mishearing */
-export type Comment = { id: string; target: Target; text: string; at: string; dictated?: true };
+export type Comment = {
+  id: string;
+  target: Target;
+  text: string;
+  at: string;
+  dictated?: true;
+  attachments?: Attachment[];
+};
 
 export type SendKind = 'feedback' | 'build' | 'end';
 
@@ -46,6 +71,8 @@ export type Delivery = {
   message: string;
   /** some of the message came from voice */
   dictated?: true;
+  /** the files attached to the message */
+  attachments?: Attachment[];
   at: string;
 };
 
@@ -63,6 +90,7 @@ export type ConversationEntry =
       comments: Comment[];
       message: string;
       dictated?: true;
+      attachments?: Attachment[];
     }
   | { from: 'agent'; text: string; revision: number; at: string };
 
@@ -82,6 +110,8 @@ export type PlanState = {
   defaults: Answers;
   /** comments queued in the page, not sent yet */
   queue: Comment[];
+  /** files attached to the message or the comment being written, not sent yet */
+  attachments: PendingAttachment[];
   /** sends `listen` hasn't handed to an agent yet, oldest first */
   outbox: Delivery[];
   /** sends a `listen` took whose agent hasn't replied yet: the reply confirms them, and a listen before it gets them again */

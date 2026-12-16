@@ -2,8 +2,20 @@
 // with it), a new comment on what was picked in the plan (Enter adds it), or a queued comment being edited
 // from its pin or its row (Enter saves). Esc or × goes back to the message, which was kept as typed. The
 // queued comments' list lives in the same card, above the text, while the comments chip has it unfolded.
+// Each mode has its own attachments (Attachments.tsx) above its text: files pasted into the box or dropped on the
+// card go to the mode it's in.
 import { ArrowUp, ChevronDown, ChevronUp, MessageSquare, Pencil, SquareCheck, Trash2, X } from 'lucide-react';
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '../../../ui/Button.tsx';
 import { IconButton } from '../../../ui/IconButton.tsx';
 import { Roll } from '../../../ui/Roll.tsx';
@@ -13,6 +25,8 @@ import { tipAttrs } from '../../../ui/Tip.tsx';
 import { changedAnswers } from '../../../shared/answers.ts';
 import {
   addComment,
+  attachFiles,
+  attachTarget,
   cancelEdit,
   cancelPick,
   removeComment,
@@ -27,6 +41,7 @@ import {
 } from '../../actions.ts';
 import { useAgent } from '../../hooks/useAgent.ts';
 import { usePlanner } from '../../store.ts';
+import { AttachButton, AttachmentRow } from './Attachments.tsx';
 import { CommentList } from './CommentTray.tsx';
 import { MicButton, useVoiceOn, useVoiceRow, VoiceRow, VoiceText } from './Voice.tsx';
 import { getState } from '../../store.ts';
@@ -100,6 +115,43 @@ function KeptMessage() {
   return kept ? <span className='flex-none text-2xs text-faint'>Your message is kept</span> : null;
 }
 
+/** A file is being dragged over the card: the box says where it goes */
+const Dragging = createContext(false);
+const DROP_HINT = 'Drop to attach';
+
+/** A paste with files in it attaches them; a paste of text stays the box's */
+function pasteFiles(event: ClipboardEvent<HTMLTextAreaElement>): void {
+  const files = [...event.clipboardData.files];
+  if (!files.length) return;
+  event.preventDefault();
+  void attachFiles(files);
+}
+
+/** The card takes dropped files for the mode it's in. A leave into the card's own parts isn't leaving it. */
+function useDrop(): { dragging: boolean; handlers: Record<string, (event: DragEvent<HTMLDivElement>) => void> } {
+  const [dragging, setDragging] = useState(false);
+  const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+  return {
+    dragging,
+    handlers: {
+      onDragOver: (event) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      },
+      onDragLeave: (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      },
+      onDrop: (event) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        setDragging(false);
+        void attachFiles([...event.dataTransfer.files], attachTarget());
+      },
+    },
+  };
+}
+
 const Hint = ({ children }: { children: ReactNode }) => <span className='flex-1 text-2xs text-faint'>{children}</span>;
 
 function EditMode() {
@@ -109,6 +161,7 @@ function EditMode() {
   const queue = usePlanner((state) => state.view?.state.queue ?? []);
   const at = queue.findIndex((comment) => comment.id === editing.id);
   const comment = queue[at];
+  const dragging = useContext(Dragging);
   return (
     <div ref={riseIn} className={PAD}>
       <ModeTitle onBack={cancelEdit}>
@@ -116,6 +169,7 @@ function EditMode() {
         <span className='font-medium text-text'>Editing comment {at + 1}</span>
         <span className='text-muted'> on “{comment?.target.label}”</span>
       </ModeTitle>
+      <AttachmentRow to={{ comment: editing.id }} />
       <VoiceText
         box='edit'
         name='edit-text'
@@ -123,6 +177,8 @@ function EditMode() {
         bare
         autoFocus
         readOnly={voiceOn}
+        placeholder={dragging ? DROP_HINT : undefined}
+        onPaste={pasteFiles}
         value={editing.text}
         onChange={(event) => setEditText(event.target.value)}
         onKeyDown={keys(() => void saveEdit(), cancelEdit)}
@@ -130,6 +186,7 @@ function EditMode() {
       <span className='flex items-center gap-2'>
         <VoiceRow target='edit' />
         {!voiceRow && <Hint>Enter saves · Esc cancels</Hint>}
+        <AttachButton to={{ comment: editing.id }} />
         <MicButton target='edit' />
         <Button size='xs' variant='ghost' data-part='delete-comment' onClick={() => void removeComment(editing.id)}>
           <Trash2 size={12} /> Delete
@@ -147,6 +204,7 @@ function PickMode() {
   const next = usePlanner((state) => (state.view?.state.queue.length ?? 0) + 1);
   const voiceOn = useVoiceOn('pick');
   const voiceRow = useVoiceRow('pick');
+  const dragging = useContext(Dragging);
   return (
     <div ref={riseIn} className={PAD}>
       <ModeTitle onBack={cancelPick}>
@@ -159,13 +217,15 @@ function PickMode() {
           {pick.target.quote}
         </blockquote>
       )}
+      <AttachmentRow to='pick' />
       <VoiceText
         box='pick'
         name='pick-text'
         rows={2}
         bare
         autoFocus
-        placeholder='What should change here?'
+        placeholder={dragging ? DROP_HINT : 'What should change here?'}
+        onPaste={pasteFiles}
         readOnly={voiceOn}
         value={pick.text}
         onChange={(event) => setPickText(event.target.value)}
@@ -174,6 +234,7 @@ function PickMode() {
       <span className='flex items-center gap-2'>
         <VoiceRow target='pick' />
         {!voiceRow && <Hint>Enter adds · Esc cancels</Hint>}
+        <AttachButton to='pick' />
         <MicButton target='pick' />
         <Button
           size='xs'
@@ -204,20 +265,25 @@ function MessageMode() {
   const { agent, working: since } = useAgent();
   const voiceOn = useVoiceOn('message');
   const voiceRow = useVoiceRow('message');
+  const dragging = useContext(Dragging);
   return (
     <div ref={riseIn} className={PAD}>
+      <AttachmentRow to='message' />
       <VoiceText
         box='message'
         name='message'
         rows={2}
         bare
         readOnly={voiceOn}
+        onPaste={pasteFiles}
         placeholder={
-          agent === 'working'
-            ? 'The agent is on your last message · what you send now waits in line'
-            : agent === 'quiet'
-              ? `No word from the agent for ${since} · what you send now waits in line`
-              : 'Message the agent · comments and answers go along'
+          dragging
+            ? DROP_HINT
+            : agent === 'working'
+              ? 'The agent is on your last message · what you send now waits in line'
+              : agent === 'quiet'
+                ? `No word from the agent for ${since} · what you send now waits in line`
+                : 'Message the agent · comments and answers go along'
         }
         value={message}
         onChange={(event) => setMessage(event.target.value)}
@@ -243,6 +309,7 @@ function MessageMode() {
             </Chip>
           )}
         </div>
+        <AttachButton to='message' />
         <MicButton target='message' />
         <button
           type='button'
@@ -264,6 +331,7 @@ export function Composer() {
   const mode = usePlanner((state) => (state.editing ? 'edit' : state.pick ? 'comment' : 'message'));
   const listed = usePlanner((state) => (state.trayOpen ? (state.view?.state.queue.length ?? 0) : 0));
   const { agent } = useAgent();
+  const drop = useDrop();
   // a new mode or the list folding glides the card to its new height; typing doesn't
   const card = useRef<HTMLDivElement>(null);
   const last = useRef<{ shape: string; height: number } | null>(null);
@@ -281,13 +349,19 @@ export function Composer() {
       data-part='composer'
       data-mode={mode}
       data-agent={agent}
+      data-dragging={drop.dragging || undefined}
+      {...drop.handlers}
       className={cn(
         BOX,
-        mode === 'message' ? 'border-line-strong focus-within:border-field-focus' : 'border-field-focus',
+        mode === 'message' && !drop.dragging
+          ? 'border-line-strong focus-within:border-field-focus'
+          : 'border-field-focus',
       )}
     >
       <CommentList />
-      {mode === 'edit' ? <EditMode /> : mode === 'comment' ? <PickMode /> : <MessageMode />}
+      <Dragging.Provider value={drop.dragging}>
+        {mode === 'edit' ? <EditMode /> : mode === 'comment' ? <PickMode /> : <MessageMode />}
+      </Dragging.Provider>
     </div>
   );
 }

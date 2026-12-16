@@ -282,7 +282,7 @@ async function listen(root: string, name: string): Promise<void> {
       answer.liveMocks === undefined
         ? undefined
         : liveMocksNote(answer.liveMocks, mocksPassages(guide, answer.liveMocks));
-    console.log(formatDelivery(mergeDeliveries(deliveries), name, file, note));
+    console.log(formatDelivery(mergeDeliveries(deliveries), name, file, note, root));
     return;
   }
 }

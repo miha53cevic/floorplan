@@ -1,6 +1,7 @@
 // What `listen` prints for the agent. The first line names the kind, so the plan-only rule is the
 // planner's and not something the agent has to remember.
-import type { Delivery } from '../shared/types.ts';
+import { join } from 'node:path';
+import type { Attachment, Delivery } from '../shared/types.ts';
 import { answerLabel } from '../shared/answers.ts';
 
 /** What `reply` prints when the user ended the plan: the reply wasn't posted. */
@@ -62,8 +63,15 @@ export function mergeDeliveries(deliveries: Delivery[]): Delivery {
       .filter(Boolean)
       .join('\n\n'),
     ...(deliveries.some((delivery) => delivery.dictated && delivery.message.trim()) && { dictated: true as const }),
+    ...(deliveries.some((delivery) => delivery.attachments?.length) && {
+      attachments: deliveries.flatMap((delivery) => delivery.attachments ?? []),
+    }),
   };
 }
+
+/** An attachment as the agent opens it: the absolute path (when `root` is known), then the reader's name for it */
+const attached = (attachment: Attachment, root: string): string =>
+  `${root ? join(root, attachment.file) : attachment.file} (${attachment.name})`;
 
 /** What follows a send when the user flipped Live mocks after the agent loaded the guide. */
 export function liveMocksNote(liveMocks: boolean, passages: string): string {
@@ -77,8 +85,8 @@ export function liveMocksNote(liveMocks: boolean, passages: string): string {
   ].join('\n');
 }
 
-/** `note`: a section of its own before "Next:" (liveMocksNote). */
-export function formatDelivery(delivery: Delivery, name: string, file: string, note?: string): string {
+/** `note`: a section of its own before "Next:" (liveMocksNote). `root`: the repository, so attachments print absolute. */
+export function formatDelivery(delivery: Delivery, name: string, file: string, note?: string, root = ''): string {
   const out: string[] = [HEADS[delivery.kind], `plan: ${file} (revision ${delivery.revision})`];
 
   if (delivery.decisions.length) {
@@ -107,12 +115,17 @@ export function formatDelivery(delivery: Delivery, name: string, file: string, n
       out.push(
         `${index + 1}. On “${quote(comment.target.label)}”${where}${quoted}${said}:`,
         indent(comment.text, '   '),
+        ...(comment.attachments ?? []).map((attachment) => `   Attached: ${attached(attachment, root)}`),
       );
     });
   }
 
   if (delivery.message)
     out.push('', delivery.dictated ? `## Message ${DICTATED}` : '## Message', delivery.message.trim());
+  if (delivery.attachments?.length) {
+    out.push('', '## Attachments', 'Files the user attached; open each one:');
+    for (const attachment of delivery.attachments) out.push(`- ${attached(attachment, root)}`);
+  }
   if (note) out.push('', note);
 
   out.push('');

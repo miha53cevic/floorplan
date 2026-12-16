@@ -15,6 +15,7 @@ import {
 } from '../ui/motion.ts';
 import { cssPx } from '../ui/zoom.ts';
 import { changedAnswers, hasAnswer } from '../shared/answers.ts';
+import { MAX_ATTACHMENT_BYTES, tooBig } from '../shared/attachments.ts';
 import { shiftSpans } from '../shared/voice.ts';
 import { DEFAULT_SETTINGS, clampDrawerWidth, steppedZoom, type Settings } from '../shared/settings.ts';
 import { isClosed } from '../shared/status.ts';
@@ -396,11 +397,14 @@ export async function setAnswer(id: string, answer: Answer | undefined): Promise
 export function startEdit(id: string): void {
   const comment = getState().view?.state.queue.find((queued) => queued.id === id);
   if (!comment) return;
+  const hadPick = getState().pick !== null;
   update((state) => ({
     editing: { id, text: comment.text },
     pick: null,
+    attachRefused: null,
     ...dropTake(state, 'edit', 'pick'),
   }));
+  if (hadPick) void dropPickAttachments();
   focusComposer('edit-text');
 }
 
@@ -409,7 +413,8 @@ export const setEditText = (text: string): void => {
   if (editing) update({ editing: { ...editing, text }, ...shiftMarks('edit', editing.text, text) });
 };
 
-export const cancelEdit = (): void => update((state) => ({ editing: null, ...dropTake(state, 'edit') }));
+export const cancelEdit = (): void =>
+  update((state) => ({ editing: null, attachRefused: null, ...dropTake(state, 'edit') }));
 
 export async function saveEdit(): Promise<void> {
   const { view, editing } = getState();
@@ -529,7 +534,10 @@ export function setPickText(text: string): void {
   if (pick) update({ pick: { ...pick, text }, ...shiftMarks('pick', pick.text, text) });
 }
 
-export const cancelPick = (): void => update((state) => ({ pick: null, ...dropTake(state, 'pick') }));
+export const cancelPick = (): void => {
+  update((state) => ({ pick: null, attachRefused: null, ...dropTake(state, 'pick') }));
+  void dropPickAttachments();
+};
 
 /** Typing in a box with a take's marks: the marks after the edit move, one it went through goes */
 function shiftMarks(box: VoiceBox, before: string, after: string): Partial<PageState> {
@@ -559,7 +567,7 @@ export async function addComment(): Promise<void> {
       text: pick.text.trim(),
       dictated: getState().dictated.pick === true,
     });
-    update((state) => ({ pick: null, ...dropTake(state, 'pick') }));
+    update((state) => ({ pick: null, attachRefused: null, ...dropTake(state, 'pick') }));
     await refresh();
   });
 }
@@ -583,6 +591,63 @@ export async function removeComment(id: string): Promise<void> {
   });
 }
 
+// ---- attachments: uploaded as they're attached, so the browser keeps none of them ----
+
+/** Where the composer's attachments go: the message's, the new comment's, or straight onto the comment being edited */
+export type AttachTo = 'message' | 'pick' | { comment: string };
+
+/** The composer's mode as an attachment target */
+export function attachTarget(): AttachTo {
+  const { editing, pick } = getState();
+  return editing ? { comment: editing.id } : pick ? 'pick' : 'message';
+}
+
+/** An attachment's file, as the page shows it (an image's thumbnail and lightbox, any other file's download) */
+export const attachmentUrl = (name: string, id: string): string => `${planPath(name)}/attachments/${enc(id)}`;
+
+/** Files pasted, dropped or picked: each up to the limit is uploaded, one by one; the box says what was too big. */
+export async function attachFiles(files: File[], to: AttachTo = attachTarget()): Promise<void> {
+  const { view } = getState();
+  if (!view || closed(view) || !files.length) return;
+  const big = files.filter((file) => file.size > MAX_ATTACHMENT_BYTES);
+  update({ attachRefused: big.length ? tooBig(big) : null });
+  const query = typeof to === 'string' ? `for=${to}` : `comment=${enc(to.comment)}`;
+  await guard(async () => {
+    for (const file of files.filter((one) => one.size <= MAX_ATTACHMENT_BYTES)) {
+      const response = await fetch(`${planPath(view.name)}/attachments?${query}`, {
+        method: 'POST',
+        headers: {
+          'x-planner': '1',
+          'content-type': file.type || 'application/octet-stream',
+          'x-filename': enc(file.name || 'pasted'),
+        },
+        body: file,
+      });
+      if (!response.ok) throw new Error(await errorOf(response));
+    }
+    await refresh();
+  });
+}
+
+export async function removeAttachment(id: string): Promise<void> {
+  const { view } = getState();
+  if (!view) return;
+  await guard(async () => {
+    await api('DELETE', attachmentUrl(view.name, id));
+    await refresh();
+  });
+}
+
+/** The comment being written is dropped: what was attached to it goes too */
+async function dropPickAttachments(): Promise<void> {
+  const picks = getState().view?.state.attachments.filter((pending) => pending.for === 'pick') ?? [];
+  for (const pending of picks) await removeAttachment(pending.id);
+}
+
+export const dismissRefused = (): void => update({ attachRefused: null });
+export const openLightbox = (url: string): void => update({ lightbox: url });
+export const closeLightbox = (): void => update({ lightbox: null });
+
 export const setMessage = (message: string): void =>
   update({ message, ...shiftMarks('message', getState().message, message) });
 
@@ -591,6 +656,7 @@ export function hasFeedback({ view, message, decisions, answers }: PageState): b
   return (
     (view?.state.queue.length ?? 0) > 0 ||
     Boolean(message.trim()) ||
+    (view?.state.attachments ?? []).some((pending) => pending.for === 'message') ||
     changedAnswers(decisions, answers, view?.state.sentAnswers ?? {}).length > 0
   );
 }
@@ -620,10 +686,13 @@ export async function send(kind: SendKind): Promise<void> {
     document.querySelector('[data-part="composer"] textarea[name="message"]'),
     document.querySelector('[data-part="send"] svg'),
   );
+  // a comment being written with no text yet isn't sent: what was attached to it goes with it
+  const hadPick = getState().pick !== null;
   const sent = await guard(async () => {
     await api('POST', `${planPath(view.name)}/send`, { kind, message, dictated: getState().dictated.message === true });
-    update((state) => ({ message: '', pick: null, ...dropTake(state, 'message', 'pick') }));
+    update((state) => ({ message: '', pick: null, attachRefused: null, ...dropTake(state, 'message', 'pick') }));
     await refresh();
+    if (hadPick) await dropPickAttachments();
   });
   update({ busy: false });
   back();

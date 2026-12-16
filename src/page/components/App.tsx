@@ -8,6 +8,8 @@ import { IntegrationsDialog } from './IntegrationsDialog.tsx';
 import { KeysDialog } from './KeysDialog.tsx';
 import { PlanFrame } from './PlanFrame.tsx';
 import { ReportDialog } from './ReportDialog.tsx';
+import { Lightbox } from '../../ui/Lightbox.tsx';
+import { closeLightbox } from '../actions.ts';
 import { TopSkeleton } from './PlannerSkeleton.tsx';
 import { Top } from './Top.tsx';
 
@@ -38,6 +40,13 @@ export function App() {
       <ClearDialog />
       <IntegrationsDialog />
       <ReportDialog />
+      <LightboxHost />
     </div>
   );
+}
+
+/** The one lightbox: the composer's and the chat's thumbnails open it */
+function LightboxHost() {
+  const src = usePlanner((state) => state.lightbox);
+  return <Lightbox src={src} onClose={closeLightbox} />;
 }

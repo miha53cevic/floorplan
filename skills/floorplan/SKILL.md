@@ -19,6 +19,7 @@ the chat. Answering, approving or ending a plan is not that.
    if you can (it shows the plan, then exits when the user sends).
 4. Do what `listen` prints, and go back to listening, until it prints `ENDED` or `BUILD`. Text marked
    `(dictated: …)` was spoken: read it for its meaning, and ask when a word doesn't fit.
+   Files the user attached are listed by path (`## Attachments`, `Attached:`): open each one.
 
 If the guide below is a shell error, `floorplan` isn't installed or isn't on the PATH: tell the user so.
 
